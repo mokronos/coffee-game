@@ -314,6 +314,8 @@ ICONS = {
     "field": (["..k..", ".krk.", "krrrk", ".krk."], {"k": "leaf1", "r": "red2"}), "river": (["..w..", ".www.", "wwwww", ".www."], {"w": "water2"}),
     "roast": (["..f..", ".fff.", "fyyf.", ".ff.."], {"f": "fire0", "y": "fire2"}), "market": ([".ggg.", "gGggg", "gGggg", ".ggg."], {"g": "gold1", "G": "gold3"}),
     "forest": (["..l..", ".lll.", "lllll", "..t.."], {"l": "leaf2", "t": "wood1"}),
+    "home": (["..r..", ".rrr.", "rrrrr", ".wdw."], {"r": "red2", "w": "cream3", "d": "teal1"}), "clay": ([".ccc.", "..c..", ".cCc.", ".ccc."], {"c": "dirt1", "C": "cream3"}),
+    "wood": (["mmm..", "mmmh.", "..h..", ".h..."], {"m": "metal1", "h": "wood1"}), "cafe": (["cccc.", "cCccc", "cCcc.", ".cc.."], {"c": "cream4", "C": "teal2"}),
 }
 
 
@@ -335,56 +337,6 @@ def sign():
             c.px(x, y, "wood1")
         out[name] = (1, [c.blit(big)])
     return out
-
-
-def table():
-    c = Canvas(40, 36)
-    _shadow(c, 20, 32, 12, 3)
-    b = Canvas(40, 36)
-    b.rect(18, 16, 5, 14, "wood2"); b.rect(18, 16, 1, 14, "wood3"); b.ellipse(20, 31, 9, 2.6, "wood1")
-    b.ellipse(20, 14.5, 17, 7.4, "wood1")
-    b.ellipse(20, 12, 17, 7.4, lambda nx, ny: "wood5" if nx * nx + ny * ny > 0.86 and ny < 0 else "wood4" if math.sin(ny * 9 + math.sin(nx * 4)) > 0.4 else "wood3")
-    c.blit(b.outline())
-    v = Canvas(40, 36)
-    v.rect(19, 5, 4, 5, "blue2"); v.rect(19, 5, 1, 5, "blue1")
-    c.blit(v.outline())
-    for x, y, col in ((18, 1, "bloom4"), (22, 0, "gold2"), (24, 3, "fffaea")):
-        c.rect(x, y, 2, 2, col); c.px(x + 1, y + 2, "leaf2")
-    return {"table": (1, [c])}
-
-
-def parasol():
-    frames = []
-    for f in range(6):
-        c = Canvas(76, 84)
-        s = math.sin(TAU * f / 6)
-        b = Canvas(76, 84)
-        b.rect(37, 28, 3, 50, "wood3"); b.rect(37, 28, 1, 50, "wood5"); b.rect(32, 77, 13, 4, "stone2"); b.rect(32, 77, 13, 1, "stone4")
-        c.blit(b.outline())
-        t = Canvas(76, 84)
-        for x in range(4, 73):
-            nx = (x - 38) / 34
-            top = 6 + 20 * nx * nx
-            seg = int((nx + 1) * 3.999)
-            scallop = 2.6 * abs(math.sin((nx + 1) * 4 * math.pi)) + 0.8 * s * math.sin(nx * 5 + f)
-            for y in range(int(top), int(30 + scallop - 4 * nx * nx * 0)):
-                lit = 0 if y < 24 else 1
-                col = ("cream4", "cream2")[lit] if seg % 2 else ("teal3", "teal2")[lit]
-                t.px(x, y, col)
-        t.rect(37, 3, 3, 4, "gold2")
-        c.blit(t.outline())
-        frames.append(c)
-    return {"flutter": (6, frames)}
-
-
-def chair():
-    c = Canvas(20, 28)
-    b = Canvas(20, 28)
-    for x in (4, 14):
-        b.rect(x, 14, 2, 12, "wood2")
-    b.rect(3, 13, 14, 5, "red2"); b.rect(3, 13, 14, 1, "red4"); b.rect(3, 17, 14, 1, "red0")
-    b.rect(3, 2, 2, 12, "wood3"); b.rect(15, 2, 2, 12, "wood3"); b.rect(3, 3, 14, 3, "wood4"); b.rect(3, 8, 14, 2, "wood3")
-    return {"chair": (1, [c.blit(b.outline()), c.flip()])}
 
 
 def stall():
@@ -581,6 +533,5 @@ def chalkboard():
 TOWN = {
     "back_bar": back_bar, "grinder": grinder, "well": well, "chalkboard": chalkboard,
     "cafe_wall": cafe_wall, "cafe_front": cafe_front, "counter": counter, "cottage": cottage, "roast_shed": roast_shed, "sack": sack,
-    "crate": crate, "barrel": barrel, "fence": fence, "lantern": lantern, "sign": sign, "table": table, "parasol": parasol, "chair": chair,
-    "stall": stall, "water_mill": water_mill, "drying_bed": drying_bed, "plot": plot,
+    "crate": crate, "barrel": barrel, "fence": fence, "lantern": lantern, "sign": sign, "stall": stall, "water_mill": water_mill, "drying_bed": drying_bed, "plot": plot,
 }

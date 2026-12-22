@@ -1,0 +1,100 @@
+{
+ "frames": [
+  {
+   "filename": "birch_tree 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 64,
+    "h": 96
+   },
+   "duration": 167
+  },
+  {
+   "filename": "birch_tree 1.aseprite",
+   "frame": {
+    "x": 64,
+    "y": 0,
+    "w": 64,
+    "h": 96
+   },
+   "duration": 167
+  },
+  {
+   "filename": "birch_tree 2.aseprite",
+   "frame": {
+    "x": 128,
+    "y": 0,
+    "w": 64,
+    "h": 96
+   },
+   "duration": 167
+  },
+  {
+   "filename": "birch_tree 3.aseprite",
+   "frame": {
+    "x": 192,
+    "y": 0,
+    "w": 64,
+    "h": 96
+   },
+   "duration": 167
+  },
+  {
+   "filename": "birch_tree 4.aseprite",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 64,
+    "h": 96
+   },
+   "duration": 167
+  },
+  {
+   "filename": "birch_tree 5.aseprite",
+   "frame": {
+    "x": 320,
+    "y": 0,
+    "w": 64,
+    "h": 96
+   },
+   "duration": 167
+  },
+  {
+   "filename": "birch_tree 6.aseprite",
+   "frame": {
+    "x": 384,
+    "y": 0,
+    "w": 64,
+    "h": 96
+   },
+   "duration": 167
+  },
+  {
+   "filename": "birch_tree 7.aseprite",
+   "frame": {
+    "x": 448,
+    "y": 0,
+    "w": 64,
+    "h": 96
+   },
+   "duration": 167
+  }
+ ],
+ "meta": {
+  "image": "birch_tree.png",
+  "size": {
+   "w": 512,
+   "h": 96
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "sway",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ]
+ }
+}

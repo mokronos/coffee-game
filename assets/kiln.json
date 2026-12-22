@@ -1,0 +1,116 @@
+{
+ "frames": [
+  {
+   "filename": "kiln 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 76,
+    "h": 92
+   },
+   "duration": 100
+  },
+  {
+   "filename": "kiln 1.aseprite",
+   "frame": {
+    "x": 76,
+    "y": 0,
+    "w": 76,
+    "h": 92
+   },
+   "duration": 100
+  },
+  {
+   "filename": "kiln 2.aseprite",
+   "frame": {
+    "x": 152,
+    "y": 0,
+    "w": 76,
+    "h": 92
+   },
+   "duration": 100
+  },
+  {
+   "filename": "kiln 3.aseprite",
+   "frame": {
+    "x": 228,
+    "y": 0,
+    "w": 76,
+    "h": 92
+   },
+   "duration": 100
+  },
+  {
+   "filename": "kiln 4.aseprite",
+   "frame": {
+    "x": 304,
+    "y": 0,
+    "w": 76,
+    "h": 92
+   },
+   "duration": 100
+  },
+  {
+   "filename": "kiln 5.aseprite",
+   "frame": {
+    "x": 380,
+    "y": 0,
+    "w": 76,
+    "h": 92
+   },
+   "duration": 100
+  },
+  {
+   "filename": "kiln 6.aseprite",
+   "frame": {
+    "x": 456,
+    "y": 0,
+    "w": 76,
+    "h": 92
+   },
+   "duration": 100
+  },
+  {
+   "filename": "kiln 7.aseprite",
+   "frame": {
+    "x": 532,
+    "y": 0,
+    "w": 76,
+    "h": 92
+   },
+   "duration": 100
+  },
+  {
+   "filename": "kiln 8.aseprite",
+   "frame": {
+    "x": 608,
+    "y": 0,
+    "w": 76,
+    "h": 92
+   },
+   "duration": 100
+  }
+ ],
+ "meta": {
+  "image": "kiln.png",
+  "size": {
+   "w": 684,
+   "h": 92
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "cold",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   },
+   {
+    "name": "fire",
+    "from": 1,
+    "to": 8,
+    "direction": "forward"
+   }
+  ]
+ }
+}

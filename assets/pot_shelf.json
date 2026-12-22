@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "pot_shelf 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 72,
+    "h": 72
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "pot_shelf.png",
+  "size": {
+   "w": 72,
+   "h": 72
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "rack",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

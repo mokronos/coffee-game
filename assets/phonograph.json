@@ -1,0 +1,358 @@
+{
+ "frames": [
+  {
+   "filename": "phonograph 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 1.aseprite",
+   "frame": {
+    "x": 40,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 2.aseprite",
+   "frame": {
+    "x": 80,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 3.aseprite",
+   "frame": {
+    "x": 120,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 4.aseprite",
+   "frame": {
+    "x": 160,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 5.aseprite",
+   "frame": {
+    "x": 200,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 6.aseprite",
+   "frame": {
+    "x": 240,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 7.aseprite",
+   "frame": {
+    "x": 280,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 8.aseprite",
+   "frame": {
+    "x": 320,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 9.aseprite",
+   "frame": {
+    "x": 360,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 10.aseprite",
+   "frame": {
+    "x": 400,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 11.aseprite",
+   "frame": {
+    "x": 440,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 12.aseprite",
+   "frame": {
+    "x": 480,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 13.aseprite",
+   "frame": {
+    "x": 520,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 14.aseprite",
+   "frame": {
+    "x": 560,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 15.aseprite",
+   "frame": {
+    "x": 600,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 16.aseprite",
+   "frame": {
+    "x": 640,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 17.aseprite",
+   "frame": {
+    "x": 680,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 18.aseprite",
+   "frame": {
+    "x": 720,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 19.aseprite",
+   "frame": {
+    "x": 760,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 20.aseprite",
+   "frame": {
+    "x": 800,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 21.aseprite",
+   "frame": {
+    "x": 840,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 22.aseprite",
+   "frame": {
+    "x": 880,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 23.aseprite",
+   "frame": {
+    "x": 920,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 24.aseprite",
+   "frame": {
+    "x": 960,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 25.aseprite",
+   "frame": {
+    "x": 1000,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 26.aseprite",
+   "frame": {
+    "x": 1040,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 27.aseprite",
+   "frame": {
+    "x": 1080,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 28.aseprite",
+   "frame": {
+    "x": 1120,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 29.aseprite",
+   "frame": {
+    "x": 1160,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 30.aseprite",
+   "frame": {
+    "x": 1200,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  },
+  {
+   "filename": "phonograph 31.aseprite",
+   "frame": {
+    "x": 1240,
+    "y": 0,
+    "w": 40,
+    "h": 60
+   },
+   "duration": 125
+  }
+ ],
+ "meta": {
+  "image": "phonograph.png",
+  "size": {
+   "w": 1280,
+   "h": 60
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "red",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   },
+   {
+    "name": "teal",
+    "from": 8,
+    "to": 15,
+    "direction": "forward"
+   },
+   {
+    "name": "blue",
+    "from": 16,
+    "to": 23,
+    "direction": "forward"
+   },
+   {
+    "name": "gold",
+    "from": 24,
+    "to": 31,
+    "direction": "forward"
+   }
+  ]
+ }
+}

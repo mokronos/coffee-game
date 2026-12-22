@@ -1,0 +1,100 @@
+{
+ "frames": [
+  {
+   "filename": "boat 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 64,
+    "h": 40
+   },
+   "duration": 200
+  },
+  {
+   "filename": "boat 1.aseprite",
+   "frame": {
+    "x": 64,
+    "y": 0,
+    "w": 64,
+    "h": 40
+   },
+   "duration": 200
+  },
+  {
+   "filename": "boat 2.aseprite",
+   "frame": {
+    "x": 128,
+    "y": 0,
+    "w": 64,
+    "h": 40
+   },
+   "duration": 200
+  },
+  {
+   "filename": "boat 3.aseprite",
+   "frame": {
+    "x": 192,
+    "y": 0,
+    "w": 64,
+    "h": 40
+   },
+   "duration": 200
+  },
+  {
+   "filename": "boat 4.aseprite",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 64,
+    "h": 40
+   },
+   "duration": 200
+  },
+  {
+   "filename": "boat 5.aseprite",
+   "frame": {
+    "x": 320,
+    "y": 0,
+    "w": 64,
+    "h": 40
+   },
+   "duration": 200
+  },
+  {
+   "filename": "boat 6.aseprite",
+   "frame": {
+    "x": 384,
+    "y": 0,
+    "w": 64,
+    "h": 40
+   },
+   "duration": 200
+  },
+  {
+   "filename": "boat 7.aseprite",
+   "frame": {
+    "x": 448,
+    "y": 0,
+    "w": 64,
+    "h": 40
+   },
+   "duration": 200
+  }
+ ],
+ "meta": {
+  "image": "boat.png",
+  "size": {
+   "w": 512,
+   "h": 40
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "bob",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ]
+ }
+}

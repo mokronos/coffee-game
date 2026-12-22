@@ -1,0 +1,50 @@
+{
+ "frames": [
+  {
+   "filename": "veg_bed 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 64,
+    "h": 34
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "veg_bed 1.aseprite",
+   "frame": {
+    "x": 64,
+    "y": 0,
+    "w": 64,
+    "h": 34
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "veg_bed 2.aseprite",
+   "frame": {
+    "x": 128,
+    "y": 0,
+    "w": 64,
+    "h": 34
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "veg_bed.png",
+  "size": {
+   "w": 192,
+   "h": 34
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "beds",
+    "from": 0,
+    "to": 2,
+    "direction": "forward"
+   }
+  ]
+ }
+}

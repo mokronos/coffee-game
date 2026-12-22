@@ -19,6 +19,7 @@ RAMPS = {  # dark -> light, hue-shifted: shadows lean purple, lights lean yellow
     "gold": ["8a4a26", "c07f2e", "efb845", "ffe58a"],
     "fire": ["d9431f", "f58a25", "ffd34d", "fff6c2"],
     "leaf": ["1d3b34", "2b5a3c", "437a3f", "6ba046", "9cc552", "d3e27a"],
+    "birch": ["3d5a2c", "648238", "8fa845", "b5c456", "d9da74", "f2eda0"],
     "pine": ["152c38", "1d4447", "2a6055", "3f7f62", "68a578", "a4cf97"],
     "bloom": ["6b2f52", "a04a72", "d2749a", "f0a3bb", "fbd0d6", "fff0ee"],
     "amber": ["5c2a24", "94452a", "cc6b2f", "ea9a3e", "f7c65c", "fde79a"],

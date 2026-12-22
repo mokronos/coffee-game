@@ -1,0 +1,60 @@
+{
+ "frames": [
+  {
+   "filename": "rug 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 48
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "rug 1.aseprite",
+   "frame": {
+    "x": 104,
+    "y": 0,
+    "w": 104,
+    "h": 48
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "rug 2.aseprite",
+   "frame": {
+    "x": 208,
+    "y": 0,
+    "w": 104,
+    "h": 48
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "rug 3.aseprite",
+   "frame": {
+    "x": 312,
+    "y": 0,
+    "w": 104,
+    "h": 48
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "rug.png",
+  "size": {
+   "w": 416,
+   "h": 48
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "rug",
+    "from": 0,
+    "to": 3,
+    "direction": "forward"
+   }
+  ]
+ }
+}

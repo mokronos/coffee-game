@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "workbench 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 72,
+    "h": 48
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "workbench.png",
+  "size": {
+   "w": 72,
+   "h": 48
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "bench",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

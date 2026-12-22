@@ -1,0 +1,278 @@
+{
+ "frames": [
+  {
+   "filename": "lamp 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 34,
+    "h": 62
+   },
+   "duration": 250
+  },
+  {
+   "filename": "lamp 1.aseprite",
+   "frame": {
+    "x": 34,
+    "y": 0,
+    "w": 34,
+    "h": 62
+   },
+   "duration": 250
+  },
+  {
+   "filename": "lamp 2.aseprite",
+   "frame": {
+    "x": 68,
+    "y": 0,
+    "w": 34,
+    "h": 62
+   },
+   "duration": 250
+  },
+  {
+   "filename": "lamp 3.aseprite",
+   "frame": {
+    "x": 102,
+    "y": 0,
+    "w": 34,
+    "h": 62
+   },
+   "duration": 250
+  },
+  {
+   "filename": "lamp 4.aseprite",
+   "frame": {
+    "x": 136,
+    "y": 0,
+    "w": 34,
+    "h": 62
+   },
+   "duration": 250
+  },
+  {
+   "filename": "lamp 5.aseprite",
+   "frame": {
+    "x": 170,
+    "y": 0,
+    "w": 34,
+    "h": 62
+   },
+   "duration": 250
+  },
+  {
+   "filename": "lamp 6.aseprite",
+   "frame": {
+    "x": 204,
+    "y": 0,
+    "w": 34,
+    "h": 62
+   },
+   "duration": 250
+  },
+  {
+   "filename": "lamp 7.aseprite",
+   "frame": {
+    "x": 238,
+    "y": 0,
+    "w": 34,
+    "h": 62
+   },
+   "duration": 250
+  },
+  {
+   "filename": "lamp 8.aseprite",
+   "frame": {
+    "x": 272,
+    "y": 0,
+    "w": 34,
+    "h": 62
+   },
+   "duration": 250
+  },
+  {
+   "filename": "lamp 9.aseprite",
+   "frame": {
+    "x": 306,
+    "y": 0,
+    "w": 34,
+    "h": 62
+   },
+   "duration": 250
+  },
+  {
+   "filename": "lamp 10.aseprite",
+   "frame": {
+    "x": 340,
+    "y": 0,
+    "w": 34,
+    "h": 62
+   },
+   "duration": 250
+  },
+  {
+   "filename": "lamp 11.aseprite",
+   "frame": {
+    "x": 374,
+    "y": 0,
+    "w": 34,
+    "h": 62
+   },
+   "duration": 250
+  },
+  {
+   "filename": "lamp 12.aseprite",
+   "frame": {
+    "x": 408,
+    "y": 0,
+    "w": 34,
+    "h": 62
+   },
+   "duration": 250
+  },
+  {
+   "filename": "lamp 13.aseprite",
+   "frame": {
+    "x": 442,
+    "y": 0,
+    "w": 34,
+    "h": 62
+   },
+   "duration": 250
+  },
+  {
+   "filename": "lamp 14.aseprite",
+   "frame": {
+    "x": 476,
+    "y": 0,
+    "w": 34,
+    "h": 62
+   },
+   "duration": 250
+  },
+  {
+   "filename": "lamp 15.aseprite",
+   "frame": {
+    "x": 510,
+    "y": 0,
+    "w": 34,
+    "h": 62
+   },
+   "duration": 250
+  },
+  {
+   "filename": "lamp 16.aseprite",
+   "frame": {
+    "x": 544,
+    "y": 0,
+    "w": 34,
+    "h": 62
+   },
+   "duration": 250
+  },
+  {
+   "filename": "lamp 17.aseprite",
+   "frame": {
+    "x": 578,
+    "y": 0,
+    "w": 34,
+    "h": 62
+   },
+   "duration": 250
+  },
+  {
+   "filename": "lamp 18.aseprite",
+   "frame": {
+    "x": 612,
+    "y": 0,
+    "w": 34,
+    "h": 62
+   },
+   "duration": 250
+  },
+  {
+   "filename": "lamp 19.aseprite",
+   "frame": {
+    "x": 646,
+    "y": 0,
+    "w": 34,
+    "h": 62
+   },
+   "duration": 250
+  },
+  {
+   "filename": "lamp 20.aseprite",
+   "frame": {
+    "x": 680,
+    "y": 0,
+    "w": 34,
+    "h": 62
+   },
+   "duration": 250
+  },
+  {
+   "filename": "lamp 21.aseprite",
+   "frame": {
+    "x": 714,
+    "y": 0,
+    "w": 34,
+    "h": 62
+   },
+   "duration": 250
+  },
+  {
+   "filename": "lamp 22.aseprite",
+   "frame": {
+    "x": 748,
+    "y": 0,
+    "w": 34,
+    "h": 62
+   },
+   "duration": 250
+  },
+  {
+   "filename": "lamp 23.aseprite",
+   "frame": {
+    "x": 782,
+    "y": 0,
+    "w": 34,
+    "h": 62
+   },
+   "duration": 250
+  }
+ ],
+ "meta": {
+  "image": "lamp.png",
+  "size": {
+   "w": 816,
+   "h": 62
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "red",
+    "from": 0,
+    "to": 5,
+    "direction": "forward"
+   },
+   {
+    "name": "teal",
+    "from": 6,
+    "to": 11,
+    "direction": "forward"
+   },
+   {
+    "name": "blue",
+    "from": 12,
+    "to": 17,
+    "direction": "forward"
+   },
+   {
+    "name": "gold",
+    "from": 18,
+    "to": 23,
+    "direction": "forward"
+   }
+  ]
+ }
+}

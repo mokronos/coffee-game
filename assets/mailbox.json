@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "mailbox 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 34
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "mailbox.png",
+  "size": {
+   "w": 24,
+   "h": 34
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "box",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

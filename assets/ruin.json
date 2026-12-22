@@ -1,0 +1,50 @@
+{
+ "frames": [
+  {
+   "filename": "ruin 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 72,
+    "h": 72
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "ruin 1.aseprite",
+   "frame": {
+    "x": 72,
+    "y": 0,
+    "w": 72,
+    "h": 72
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "ruin 2.aseprite",
+   "frame": {
+    "x": 144,
+    "y": 0,
+    "w": 72,
+    "h": 72
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "ruin.png",
+  "size": {
+   "w": 216,
+   "h": 72
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "ruins",
+    "from": 0,
+    "to": 2,
+    "direction": "forward"
+   }
+  ]
+ }
+}

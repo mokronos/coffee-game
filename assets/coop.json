@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "coop 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 72,
+    "h": 68
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "coop.png",
+  "size": {
+   "w": 72,
+   "h": 68
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "coop",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

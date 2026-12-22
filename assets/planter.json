@@ -1,0 +1,278 @@
+{
+ "frames": [
+  {
+   "filename": "planter 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 167
+  },
+  {
+   "filename": "planter 1.aseprite",
+   "frame": {
+    "x": 40,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 167
+  },
+  {
+   "filename": "planter 2.aseprite",
+   "frame": {
+    "x": 80,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 167
+  },
+  {
+   "filename": "planter 3.aseprite",
+   "frame": {
+    "x": 120,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 167
+  },
+  {
+   "filename": "planter 4.aseprite",
+   "frame": {
+    "x": 160,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 167
+  },
+  {
+   "filename": "planter 5.aseprite",
+   "frame": {
+    "x": 200,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 167
+  },
+  {
+   "filename": "planter 6.aseprite",
+   "frame": {
+    "x": 240,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 167
+  },
+  {
+   "filename": "planter 7.aseprite",
+   "frame": {
+    "x": 280,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 167
+  },
+  {
+   "filename": "planter 8.aseprite",
+   "frame": {
+    "x": 320,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 167
+  },
+  {
+   "filename": "planter 9.aseprite",
+   "frame": {
+    "x": 360,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 167
+  },
+  {
+   "filename": "planter 10.aseprite",
+   "frame": {
+    "x": 400,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 167
+  },
+  {
+   "filename": "planter 11.aseprite",
+   "frame": {
+    "x": 440,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 167
+  },
+  {
+   "filename": "planter 12.aseprite",
+   "frame": {
+    "x": 480,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 167
+  },
+  {
+   "filename": "planter 13.aseprite",
+   "frame": {
+    "x": 520,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 167
+  },
+  {
+   "filename": "planter 14.aseprite",
+   "frame": {
+    "x": 560,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 167
+  },
+  {
+   "filename": "planter 15.aseprite",
+   "frame": {
+    "x": 600,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 167
+  },
+  {
+   "filename": "planter 16.aseprite",
+   "frame": {
+    "x": 640,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 167
+  },
+  {
+   "filename": "planter 17.aseprite",
+   "frame": {
+    "x": 680,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 167
+  },
+  {
+   "filename": "planter 18.aseprite",
+   "frame": {
+    "x": 720,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 167
+  },
+  {
+   "filename": "planter 19.aseprite",
+   "frame": {
+    "x": 760,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 167
+  },
+  {
+   "filename": "planter 20.aseprite",
+   "frame": {
+    "x": 800,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 167
+  },
+  {
+   "filename": "planter 21.aseprite",
+   "frame": {
+    "x": 840,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 167
+  },
+  {
+   "filename": "planter 22.aseprite",
+   "frame": {
+    "x": 880,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 167
+  },
+  {
+   "filename": "planter 23.aseprite",
+   "frame": {
+    "x": 920,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 167
+  }
+ ],
+ "meta": {
+  "image": "planter.png",
+  "size": {
+   "w": 960,
+   "h": 36
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "red",
+    "from": 0,
+    "to": 5,
+    "direction": "forward"
+   },
+   {
+    "name": "teal",
+    "from": 6,
+    "to": 11,
+    "direction": "forward"
+   },
+   {
+    "name": "blue",
+    "from": 12,
+    "to": 17,
+    "direction": "forward"
+   },
+   {
+    "name": "gold",
+    "from": 18,
+    "to": 23,
+    "direction": "forward"
+   }
+  ]
+ }
+}

@@ -1,0 +1,100 @@
+{
+ "frames": [
+  {
+   "filename": "fountain 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 72
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fountain 1.aseprite",
+   "frame": {
+    "x": 84,
+    "y": 0,
+    "w": 84,
+    "h": 72
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fountain 2.aseprite",
+   "frame": {
+    "x": 168,
+    "y": 0,
+    "w": 84,
+    "h": 72
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fountain 3.aseprite",
+   "frame": {
+    "x": 252,
+    "y": 0,
+    "w": 84,
+    "h": 72
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fountain 4.aseprite",
+   "frame": {
+    "x": 336,
+    "y": 0,
+    "w": 84,
+    "h": 72
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fountain 5.aseprite",
+   "frame": {
+    "x": 420,
+    "y": 0,
+    "w": 84,
+    "h": 72
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fountain 6.aseprite",
+   "frame": {
+    "x": 504,
+    "y": 0,
+    "w": 84,
+    "h": 72
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fountain 7.aseprite",
+   "frame": {
+    "x": 588,
+    "y": 0,
+    "w": 84,
+    "h": 72
+   },
+   "duration": 83
+  }
+ ],
+ "meta": {
+  "image": "fountain.png",
+  "size": {
+   "w": 672,
+   "h": 72
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "splash",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ]
+ }
+}

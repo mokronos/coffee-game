@@ -1,0 +1,96 @@
+{
+ "frames": [
+  {
+   "filename": "potters_wheel 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 52
+   },
+   "duration": 83
+  },
+  {
+   "filename": "potters_wheel 1.aseprite",
+   "frame": {
+    "x": 56,
+    "y": 0,
+    "w": 56,
+    "h": 52
+   },
+   "duration": 83
+  },
+  {
+   "filename": "potters_wheel 2.aseprite",
+   "frame": {
+    "x": 112,
+    "y": 0,
+    "w": 56,
+    "h": 52
+   },
+   "duration": 83
+  },
+  {
+   "filename": "potters_wheel 3.aseprite",
+   "frame": {
+    "x": 168,
+    "y": 0,
+    "w": 56,
+    "h": 52
+   },
+   "duration": 83
+  },
+  {
+   "filename": "potters_wheel 4.aseprite",
+   "frame": {
+    "x": 224,
+    "y": 0,
+    "w": 56,
+    "h": 52
+   },
+   "duration": 83
+  },
+  {
+   "filename": "potters_wheel 5.aseprite",
+   "frame": {
+    "x": 280,
+    "y": 0,
+    "w": 56,
+    "h": 52
+   },
+   "duration": 83
+  },
+  {
+   "filename": "potters_wheel 6.aseprite",
+   "frame": {
+    "x": 336,
+    "y": 0,
+    "w": 56,
+    "h": 52
+   },
+   "duration": 83
+  }
+ ],
+ "meta": {
+  "image": "potters_wheel.png",
+  "size": {
+   "w": 392,
+   "h": 52
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "still",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   },
+   {
+    "name": "spin",
+    "from": 1,
+    "to": 6,
+    "direction": "forward"
+   }
+  ]
+ }
+}

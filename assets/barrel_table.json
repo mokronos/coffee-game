@@ -1,0 +1,60 @@
+{
+ "frames": [
+  {
+   "filename": "barrel_table 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 38
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "barrel_table 1.aseprite",
+   "frame": {
+    "x": 32,
+    "y": 0,
+    "w": 32,
+    "h": 38
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "barrel_table 2.aseprite",
+   "frame": {
+    "x": 64,
+    "y": 0,
+    "w": 32,
+    "h": 38
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "barrel_table 3.aseprite",
+   "frame": {
+    "x": 96,
+    "y": 0,
+    "w": 32,
+    "h": 38
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "barrel_table.png",
+  "size": {
+   "w": 128,
+   "h": 38
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "table",
+    "from": 0,
+    "to": 3,
+    "direction": "forward"
+   }
+  ]
+ }
+}

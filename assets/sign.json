@@ -49,12 +49,52 @@
     "h": 36
    },
    "duration": 1000
+  },
+  {
+   "filename": "sign 5.aseprite",
+   "frame": {
+    "x": 160,
+    "y": 0,
+    "w": 32,
+    "h": 36
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "sign 6.aseprite",
+   "frame": {
+    "x": 192,
+    "y": 0,
+    "w": 32,
+    "h": 36
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "sign 7.aseprite",
+   "frame": {
+    "x": 224,
+    "y": 0,
+    "w": 32,
+    "h": 36
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "sign 8.aseprite",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 32,
+    "h": 36
+   },
+   "duration": 1000
   }
  ],
  "meta": {
   "image": "sign.png",
   "size": {
-   "w": 160,
+   "w": 288,
    "h": 36
   },
   "scale": "1",
@@ -87,6 +127,30 @@
     "name": "forest",
     "from": 4,
     "to": 4,
+    "direction": "forward"
+   },
+   {
+    "name": "home",
+    "from": 5,
+    "to": 5,
+    "direction": "forward"
+   },
+   {
+    "name": "clay",
+    "from": 6,
+    "to": 6,
+    "direction": "forward"
+   },
+   {
+    "name": "wood",
+    "from": 7,
+    "to": 7,
+    "direction": "forward"
+   },
+   {
+    "name": "cafe",
+    "from": 8,
+    "to": 8,
     "direction": "forward"
    }
   ]

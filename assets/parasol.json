@@ -59,20 +59,218 @@
     "h": 84
    },
    "duration": 167
+  },
+  {
+   "filename": "parasol 6.aseprite",
+   "frame": {
+    "x": 456,
+    "y": 0,
+    "w": 76,
+    "h": 84
+   },
+   "duration": 167
+  },
+  {
+   "filename": "parasol 7.aseprite",
+   "frame": {
+    "x": 532,
+    "y": 0,
+    "w": 76,
+    "h": 84
+   },
+   "duration": 167
+  },
+  {
+   "filename": "parasol 8.aseprite",
+   "frame": {
+    "x": 608,
+    "y": 0,
+    "w": 76,
+    "h": 84
+   },
+   "duration": 167
+  },
+  {
+   "filename": "parasol 9.aseprite",
+   "frame": {
+    "x": 684,
+    "y": 0,
+    "w": 76,
+    "h": 84
+   },
+   "duration": 167
+  },
+  {
+   "filename": "parasol 10.aseprite",
+   "frame": {
+    "x": 760,
+    "y": 0,
+    "w": 76,
+    "h": 84
+   },
+   "duration": 167
+  },
+  {
+   "filename": "parasol 11.aseprite",
+   "frame": {
+    "x": 836,
+    "y": 0,
+    "w": 76,
+    "h": 84
+   },
+   "duration": 167
+  },
+  {
+   "filename": "parasol 12.aseprite",
+   "frame": {
+    "x": 912,
+    "y": 0,
+    "w": 76,
+    "h": 84
+   },
+   "duration": 167
+  },
+  {
+   "filename": "parasol 13.aseprite",
+   "frame": {
+    "x": 988,
+    "y": 0,
+    "w": 76,
+    "h": 84
+   },
+   "duration": 167
+  },
+  {
+   "filename": "parasol 14.aseprite",
+   "frame": {
+    "x": 1064,
+    "y": 0,
+    "w": 76,
+    "h": 84
+   },
+   "duration": 167
+  },
+  {
+   "filename": "parasol 15.aseprite",
+   "frame": {
+    "x": 1140,
+    "y": 0,
+    "w": 76,
+    "h": 84
+   },
+   "duration": 167
+  },
+  {
+   "filename": "parasol 16.aseprite",
+   "frame": {
+    "x": 1216,
+    "y": 0,
+    "w": 76,
+    "h": 84
+   },
+   "duration": 167
+  },
+  {
+   "filename": "parasol 17.aseprite",
+   "frame": {
+    "x": 1292,
+    "y": 0,
+    "w": 76,
+    "h": 84
+   },
+   "duration": 167
+  },
+  {
+   "filename": "parasol 18.aseprite",
+   "frame": {
+    "x": 1368,
+    "y": 0,
+    "w": 76,
+    "h": 84
+   },
+   "duration": 167
+  },
+  {
+   "filename": "parasol 19.aseprite",
+   "frame": {
+    "x": 1444,
+    "y": 0,
+    "w": 76,
+    "h": 84
+   },
+   "duration": 167
+  },
+  {
+   "filename": "parasol 20.aseprite",
+   "frame": {
+    "x": 1520,
+    "y": 0,
+    "w": 76,
+    "h": 84
+   },
+   "duration": 167
+  },
+  {
+   "filename": "parasol 21.aseprite",
+   "frame": {
+    "x": 1596,
+    "y": 0,
+    "w": 76,
+    "h": 84
+   },
+   "duration": 167
+  },
+  {
+   "filename": "parasol 22.aseprite",
+   "frame": {
+    "x": 1672,
+    "y": 0,
+    "w": 76,
+    "h": 84
+   },
+   "duration": 167
+  },
+  {
+   "filename": "parasol 23.aseprite",
+   "frame": {
+    "x": 1748,
+    "y": 0,
+    "w": 76,
+    "h": 84
+   },
+   "duration": 167
   }
  ],
  "meta": {
   "image": "parasol.png",
   "size": {
-   "w": 456,
+   "w": 1824,
    "h": 84
   },
   "scale": "1",
   "frameTags": [
    {
-    "name": "flutter",
+    "name": "red",
     "from": 0,
     "to": 5,
+    "direction": "forward"
+   },
+   {
+    "name": "teal",
+    "from": 6,
+    "to": 11,
+    "direction": "forward"
+   },
+   {
+    "name": "blue",
+    "from": 12,
+    "to": 17,
+    "direction": "forward"
+   },
+   {
+    "name": "gold",
+    "from": 18,
+    "to": 23,
     "direction": "forward"
    }
   ]

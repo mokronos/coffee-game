@@ -19,12 +19,32 @@
     "h": 28
    },
    "duration": 1000
+  },
+  {
+   "filename": "chair 2.aseprite",
+   "frame": {
+    "x": 40,
+    "y": 0,
+    "w": 20,
+    "h": 28
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "chair 3.aseprite",
+   "frame": {
+    "x": 60,
+    "y": 0,
+    "w": 20,
+    "h": 28
+   },
+   "duration": 1000
   }
  ],
  "meta": {
   "image": "chair.png",
   "size": {
-   "w": 40,
+   "w": 80,
    "h": 28
   },
   "scale": "1",
@@ -32,7 +52,7 @@
    {
     "name": "chair",
     "from": 0,
-    "to": 1,
+    "to": 3,
     "direction": "forward"
    }
   ]

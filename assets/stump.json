@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "stump 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 28,
+    "h": 24
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "stump.png",
+  "size": {
+   "w": 28,
+   "h": 24
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "stump",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

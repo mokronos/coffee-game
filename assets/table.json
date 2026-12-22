@@ -9,12 +9,42 @@
     "h": 36
    },
    "duration": 1000
+  },
+  {
+   "filename": "table 1.aseprite",
+   "frame": {
+    "x": 40,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "table 2.aseprite",
+   "frame": {
+    "x": 80,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "table 3.aseprite",
+   "frame": {
+    "x": 120,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 1000
   }
  ],
  "meta": {
   "image": "table.png",
   "size": {
-   "w": 40,
+   "w": 160,
    "h": 36
   },
   "scale": "1",
@@ -22,7 +52,7 @@
    {
     "name": "table",
     "from": 0,
-    "to": 0,
+    "to": 3,
     "direction": "forward"
    }
   ]

@@ -159,13 +159,13 @@ fn neighbours(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
 fn finds(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
     for material in Material::ALL {
         let place = match material {
-            Material::Wood => "At the birch walk, the carpenter's clearing and in the orchard.",
-            Material::Stone => "At the old ruins, the duck pond and the river mill.",
-            Material::Flower => "In the flower meadow, the orchard and the quiet clearing.",
-            Material::Berry => "In the quiet clearing, at the birch walk and the duck pond.",
-            Material::Glowcap => "Up in the cloud forest.",
-            Material::Clay => "At the potter's bank, down by the water.",
-            Material::Kaolin => "High up by the river, at the east end of the cloud forest.",
+            Material::Wood => "Birch walk, carpenter's clearing, orchard.",
+            Material::Stone => "Old ruins, duck pond, river mill.",
+            Material::Flower => "Flower meadow, orchard, quiet clearing.",
+            Material::Berry => "Quiet clearing, birch walk, duck pond.",
+            Material::Glowcap => "Cloud forest.",
+            Material::Clay => "Potter's bank, down by the water.",
+            Material::Kaolin => "Cloud forest, at its east end by the river.",
         };
         let text = format!("{} {place}", material.about());
         entry(paper, ui, ui.icon(material.id(), 3.0), material.name(), &text, &format!("you have {}", play.materials(material)));

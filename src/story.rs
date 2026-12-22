@@ -60,8 +60,8 @@ fn open(mut commands: Commands, ui: Ui, play: Res<Play>, map: Res<Map>, sheets: 
         let middle = map.spot(SpotKind::Stones, 0).at();
         player.at = middle + Vec2::Y * 10.0;
         for (i, villager) in VILLAGERS.iter().enumerate() {
-            let angle = std::f32::consts::TAU * (i as f32 + 0.5) / VILLAGERS.len() as f32;
-            let at = middle + Vec2::from_angle(angle) * Vec2::new(62.0, 34.0) + Vec2::Y * 4.0;
+            let angle = std::f32::consts::PI * (1.0 + i as f32 / (VILLAGERS.len() - 1) as f32);
+            let at = middle + Vec2::from_angle(angle) * Vec2::new(40.0, 22.0) + Vec2::Y * 6.0;
             commands.spawn((DespawnOnExit(Mode::Story), Neighbour, sheets.looping_from(villager.id, "idle", i as f32 * 0.4), Transform::from_translation(place(at))));
         }
     }

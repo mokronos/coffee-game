@@ -1,5 +1,5 @@
 //! A scripted player for checking the game without a person:
-//! `COFFEE_DEMO=<folder> COFFEE_PART=<tour|farm|cafe|craft|gadgets|story|paper|festival|soak> cargo dev` plays one part with real key presses,
+//! `COFFEE_DEMO=<folder> COFFEE_PART=<tour|farm|beans|cafe|craft|gadgets|story|paper|festival|soak> cargo dev` plays one part with real key presses,
 //! saves screenshots, logs frame rate and memory, and quits. Its save lives in the same folder, so use an empty one for each run.
 
 use std::collections::VecDeque;
@@ -19,7 +19,7 @@ use coffee_sim::{
 use crate::{
     Mode, Play,
     controls::{self, Control, Controls},
-    games::pour::{Autopilot, Hand},
+    games::{Outcome, pour::{Autopilot, Hand}},
     guests::{Guest, Phase},
     list,
     player::Player,
@@ -50,6 +50,7 @@ pub fn plugin(app: &mut App) {
     }
     let steps = match std::env::var("COFFEE_PART").as_deref() {
         Ok("farm") => farm(),
+        Ok("beans") => beans(),
         Ok("cafe") => cafe(),
         Ok("craft") => craft(),
         Ok("gadgets") => gadgets(),
@@ -100,10 +101,14 @@ fn wait(seconds: f32) -> Step {
     Box::new(move |_, t| t >= seconds)
 }
 
+/// Even in a very long frame the press comes first and the release later.
 fn hold(code: Control, seconds: f32) -> Step {
+    let mut pressed = false;
     Box::new(move |world, t| {
-        key(world, code, t < seconds);
-        t >= seconds
+        let over = pressed && t >= seconds;
+        pressed = true;
+        key(world, code, !over);
+        over
     })
 }
 
@@ -116,6 +121,15 @@ fn pulse(code: Control, beat: f32, share: f32, seconds: f32) -> Step {
     Box::new(move |world, t| {
         key(world, code, t < seconds && t % beat < beat * share);
         t >= seconds
+    })
+}
+
+/// Presses a key for part of every beat until the game shows its result, then reads it.
+fn play_out(code: Control, beat: f32, share: f32) -> Step {
+    Box::new(move |world, t| {
+        let over = !world.query::<&Outcome>().iter(world).next().is_none();
+        key(world, code, !over && t % beat < beat * share);
+        over
     })
 }
 
@@ -360,16 +374,26 @@ fn farm() -> Vec<Step> {
         act(|w| w.resource_mut::<Play>().pantry = Pantry::default()), jump(SpotKind::Plot, 3), wait(0.4),
         hold(Use, 0.45), shot("farm_water"), wait(0.5), check("the third bush was watered", |p| p.plots[3].watered),
         walk(SpotKind::Plot, 4), tap(Use), wait(0.6), check("a seed was planted", |p| p.plots[4].bush.is_some()),
-        walk(SpotKind::Plot, 1), tap(Use), until(Mode::Pick), wait(1.5), shot("farm_pick_start"), pulse(Space, 1.15, 0.2, 5.2), shot("farm_pick"), pulse(Space, 1.0, 0.2, 9.0),
-        wait(0.6), shot("farm_pick_done"), tap(Use), until(Mode::World), check("cherries are in the bag", |p| p.pantry.count(|f| f == Form::Cherry) >= 8),
-        jump(SpotKind::Wash, 0), wait(0.5), tap(Use), until(Mode::Wash), hold(Space, 0.85), pulse(Space, 0.3, 0.5, 3.0), shot("farm_wash"), pulse(Space, 0.3, 0.5, 9.0),
-        shot("farm_wash_done"), tap(Use), until(Mode::World), check("the beans are washed", |p| p.pantry.count(|f| f == Form::Washed) >= 8),
-        jump(SpotKind::Bed, 0), wait(0.4), tap(Use), wait(0.9), shot("farm_bed"), check("the bed is full", |p| p.beds[0].beans.is_some()),
-        act(|w| w.resource_mut::<Play>().pass(1.8)), wait(0.3), tap(Use), wait(0.45), shot("farm_rake"), wait(0.4), check("the beans were turned", |p| p.beds[0].still_hours < 0.5),
+        walk(SpotKind::Plot, 1), tap(Use), until(Mode::Pick), wait(1.5), shot("farm_pick_start"), pulse(Space, 1.15, 0.2, 5.2), shot("farm_pick"), play_out(Space, 1.0, 0.2),
+        wait(1.5), shot("farm_pick_done"), tap(Use), until(Mode::World), check("cherries are in the bag", |p| p.pantry.count(|f| f == Form::Cherry) >= 8),
+    ])
+}
+
+fn beans() -> Vec<Step> {
+    use Control::*;
+    after_start(vec![
+        act(|w| {
+            let mut play = w.resource_mut::<Play>();
+            play.pantry = Pantry::default();
+            play.pantry.add(Beans { variety: Variety::Valley, form: Form::Cherry, quality: 0.9, amount: 10 });
+        }),
+        jump(SpotKind::Wash, 0), wait(0.5), tap(Use), until(Mode::Wash), hold(Space, 0.85), pulse(Space, 0.3, 0.5, 3.0), shot("beans_wash"), play_out(Space, 0.3, 0.5),
+        wait(1.5), shot("beans_wash_done"), tap(Use), until(Mode::World), check("the beans are washed", |p| p.pantry.count(|f| f == Form::Washed) >= 8),
+        jump(SpotKind::Bed, 0), wait(0.4), tap(Use), wait(0.9), shot("beans_bed"), check("the bed is full", |p| p.beds[0].beans.is_some()),
+        act(|w| w.resource_mut::<Play>().pass(1.8)), wait(0.3), tap(Use), wait(0.45), shot("beans_rake"), wait(0.4), check("the beans were turned", |p| p.beds[0].still_hours < 0.5),
         act(|w| w.resource_mut::<Play>().beds[0].dryness = 1.0), wait(0.3), tap(Use), wait(0.7), check("green beans are in the bag", |p| p.pantry.count(|f| f == Form::Green) >= 8),
-        jump(SpotKind::Roast, 0), wait(0.5), tap(Use), until(Mode::Roast), hold(Space, 4.2), pulse(Space, 0.4, 0.42, 5.0), shot("farm_roast"), pulse(Space, 0.4, 0.42, 3.5),
-        tap(Use), wait(0.6), shot("farm_roast_done"), tap(Use), until(Mode::World), check("roasted beans are in the bag", |p| p.pantry.count(|f| matches!(f, Form::Roasted(_))) >= 8),
-        wait(0.3),
+        jump(SpotKind::Roast, 0), wait(0.5), tap(Use), until(Mode::Roast), hold(Space, 4.2), pulse(Space, 0.4, 0.42, 5.0), shot("beans_roast"), pulse(Space, 0.4, 0.42, 3.5),
+        tap(Use), wait(1.5), shot("beans_roast_done"), tap(Use), until(Mode::World), check("roasted beans are in the bag", |p| p.pantry.count(|f| matches!(f, Form::Roasted(_))) >= 8),
     ])
 }
 
@@ -432,7 +456,7 @@ fn cafe() -> Vec<Step> {
         }),
         meet(|p| p == Phase::Ordering, Vec2::new(0.0, -62.0)), wait(1.0), shot("cafe_queue"), tap(Use), until(Mode::Talk), wait(0.5), shot("cafe_talk"), tap(Use), until(Mode::World),
         wait(0.3), walk(SpotKind::Brew, 0), wait(0.2), tap(Use), until(Mode::Brew), wait(0.8), shot("cafe_menu"), tap(Use), wait(0.3),
-        hold(Space, 2.62), wait(0.2), shot("cafe_tamp"), wait(0.35), tap(Space), wait(5.0), shot("cafe_shot"), tap(Space), until(Mode::Pour), pour(), shot("cafe_pour"), tap(Use), wait(0.8),
+        hold(Space, 2.62), wait(0.2), shot("cafe_tamp"), wait(0.35), tap(Space), wait(5.0), shot("cafe_shot"), tap(Space), until(Mode::Pour), pour(), shot("cafe_pour"), tap(Use), wait(1.5),
         shot("cafe_latte"), tap(Use), until(Mode::World), check("a latte is in your hands", |p| p.cup.is_some()), wait(0.5), hold(Right, 0.4), shot("cafe_carry"),
         meet(|p| p == Phase::Waiting, Vec2::new(0.0, 16.0)), wait(1.0), tap(Use), wait(0.6), shot("cafe_serve"), check("the guest paid", |p| p.today.cups == 1 && p.coins > 25), wait(0.8),
         jump(SpotKind::Market, 0), wait(0.4), tap(Use), until(Mode::Market), wait(0.4), tap(Use), wait(0.2), shot("cafe_market"), check("milk was bought", |p| p.milk == 4), tap(Back),

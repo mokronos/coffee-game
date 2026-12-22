@@ -250,6 +250,7 @@ fn brew(
     fx.sounds.play(if score > 0.6 { "success" } else { "dull" });
     if before == Step::Tamp {
         fx.sounds.play("tamp");
+        fx.sounds.play("machine");
         fx.shake.0 = 0.45;
     }
     if shot.step != Step::Done {

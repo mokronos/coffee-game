@@ -62,7 +62,7 @@ fn enter(mut commands: Commands, ui: Ui, play: Res<Play>, map: Res<Map>, mut foc
             ],
         );
         let scorch = (SCORCH_TEMP - HEAT.0) / (HEAT.1 - HEAT.0);
-        gauge(panel, &ui, 1, "Heat. Hold the mouse or Space for more flame. E: stop. The stars show what you would get now.", &[Zone { from: scorch, to: 1.0, color: Color::srgb_u8(0xd9, 0x43, 0x1f), label: "scorching" }]);
+        gauge(panel, &ui, 1, "Heat. Hold the mouse or Space for more flame. E: stop.", &[Zone { from: scorch, to: 1.0, color: Color::srgb_u8(0xd9, 0x43, 0x1f), label: "scorching" }]);
     });
 }
 

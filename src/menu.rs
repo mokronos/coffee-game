@@ -44,7 +44,7 @@ pub fn plugin(app: &mut App) {
 fn open_market(mut commands: Commands, ui: Ui, play: Res<Play>, mut remark: ResMut<Remark>, mut list: ResMut<List>) {
     remark.0 = "Fresh seeds, cold milk, bad puns! What will it be?";
     *list = List::new(play.wares().len());
-    commands.spawn((DespawnOnExit(Mode::Market), Panel, ui.window(860.0, 690.0)));
+    commands.spawn((DespawnOnExit(Mode::Market), Panel, ui.window(860.0, 740.0)));
 }
 
 fn trade(controls: Res<Controls>, mut list: ResMut<List>, mut remark: ResMut<Remark>, mut play: ResMut<Play>, mut next: ResMut<NextState<Mode>>, mut sounds: Sounds) {

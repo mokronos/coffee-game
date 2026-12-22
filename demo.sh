@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Plays scripted parts on an invisible display and prints what happened.
-# Usage: ./demo.sh <empty folder> [tour farm cafe craft gadgets story paper festival soak]
+# Usage: ./demo.sh <empty folder> [tour farm beans cafe craft gadgets story paper festival soak]
 set -euo pipefail
 folder=$(realpath "$1"); shift
-parts=("$@"); [ ${#parts[@]} -gt 0 ] || parts=(tour farm cafe craft gadgets story paper festival)
+parts=("$@"); [ ${#parts[@]} -gt 0 ] || parts=(tour farm beans cafe craft gadgets story paper festival)
 cargo build --quiet --features dev
 play() {
   local part=$1

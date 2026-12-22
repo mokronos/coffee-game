@@ -64,7 +64,7 @@ pub struct Overlay;
 
 /// How it went. The stars ring one after the other.
 #[derive(Component)]
-struct Outcome {
+pub struct Outcome {
     stars: usize,
     rung: usize,
     time: f32,
@@ -139,9 +139,9 @@ fn ring(time: Res<Time>, outcome: Option<Single<&mut Outcome>>, mut sounds: Soun
 }
 
 fn leave(controls: Res<Controls>, outcome: Option<Single<&Outcome>>, mut next: ResMut<NextState<Mode>>) {
-    // The key press that ended the game must not also close its result.
+    // Somebody still busy with the game must not close its result by accident.
     let go_on = controls.any_just_pressed(YES) || controls.just_pressed(Control::Back);
-    if go_on && outcome.is_some_and(|o| o.time > 0.4) {
+    if go_on && outcome.is_some_and(|o| o.time > 0.9) {
         next.set(Mode::World);
     }
 }

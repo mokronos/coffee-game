@@ -5,7 +5,7 @@ use crate::{
     controls::{Control, Controls, YES},
     settings::{Settings, TEXT_SPEEDS},
     sound::Sounds,
-    ui::{CREAM, INK, RUST, Ui},
+    ui::{INK, RUST, Ui},
 };
 
 pub enum Face {
@@ -86,8 +86,8 @@ fn open(mut commands: Commands, ui: Ui, talk: Res<Talk>, mut sounds: Sounds) {
             });
             column.spawn((Typed::new(&talk.text, voice), ui.text("", 32.0, INK)));
         });
+        panel.spawn((ui.text("E: continue", 22.0, RUST), Node { position_type: PositionType::Absolute, bottom: px(16), right: px(36), ..default() }));
     });
-    commands.spawn((DespawnOnExit(Mode::Talk), Node { position_type: PositionType::Absolute, bottom: px(6), right: px(280), ..default() }, children![ui.text("E: continue", 22.0, CREAM)]));
 }
 
 fn go_on(controls: Res<Controls>, mouse: Res<ButtonInput<MouseButton>>, mut line: Single<&mut Typed>, mut next: ResMut<NextState<Mode>>) {

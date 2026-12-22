@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "pitcher 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 44,
+    "h": 60
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "pitcher.png",
+  "size": {
+   "w": 44,
+   "h": 60
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "pitcher",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

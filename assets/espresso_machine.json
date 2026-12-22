@@ -1,0 +1,140 @@
+{
+ "frames": [
+  {
+   "filename": "espresso_machine 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 52
+   },
+   "duration": 111
+  },
+  {
+   "filename": "espresso_machine 1.aseprite",
+   "frame": {
+    "x": 60,
+    "y": 0,
+    "w": 60,
+    "h": 52
+   },
+   "duration": 111
+  },
+  {
+   "filename": "espresso_machine 2.aseprite",
+   "frame": {
+    "x": 120,
+    "y": 0,
+    "w": 60,
+    "h": 52
+   },
+   "duration": 111
+  },
+  {
+   "filename": "espresso_machine 3.aseprite",
+   "frame": {
+    "x": 180,
+    "y": 0,
+    "w": 60,
+    "h": 52
+   },
+   "duration": 111
+  },
+  {
+   "filename": "espresso_machine 4.aseprite",
+   "frame": {
+    "x": 240,
+    "y": 0,
+    "w": 60,
+    "h": 52
+   },
+   "duration": 111
+  },
+  {
+   "filename": "espresso_machine 5.aseprite",
+   "frame": {
+    "x": 300,
+    "y": 0,
+    "w": 60,
+    "h": 52
+   },
+   "duration": 111
+  },
+  {
+   "filename": "espresso_machine 6.aseprite",
+   "frame": {
+    "x": 360,
+    "y": 0,
+    "w": 60,
+    "h": 52
+   },
+   "duration": 111
+  },
+  {
+   "filename": "espresso_machine 7.aseprite",
+   "frame": {
+    "x": 420,
+    "y": 0,
+    "w": 60,
+    "h": 52
+   },
+   "duration": 111
+  },
+  {
+   "filename": "espresso_machine 8.aseprite",
+   "frame": {
+    "x": 480,
+    "y": 0,
+    "w": 60,
+    "h": 52
+   },
+   "duration": 111
+  },
+  {
+   "filename": "espresso_machine 9.aseprite",
+   "frame": {
+    "x": 540,
+    "y": 0,
+    "w": 60,
+    "h": 52
+   },
+   "duration": 111
+  },
+  {
+   "filename": "espresso_machine 10.aseprite",
+   "frame": {
+    "x": 600,
+    "y": 0,
+    "w": 60,
+    "h": 52
+   },
+   "duration": 111
+  },
+  {
+   "filename": "espresso_machine 11.aseprite",
+   "frame": {
+    "x": 660,
+    "y": 0,
+    "w": 60,
+    "h": 52
+   },
+   "duration": 111
+  }
+ ],
+ "meta": {
+  "image": "espresso_machine.png",
+  "size": {
+   "w": 720,
+   "h": 52
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "brew",
+    "from": 0,
+    "to": 11,
+    "direction": "forward"
+   }
+  ]
+ }
+}

@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "table_top 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 480,
+    "h": 270
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "table_top.png",
+  "size": {
+   "w": 480,
+   "h": 270
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "table_top",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

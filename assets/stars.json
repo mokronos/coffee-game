@@ -1,0 +1,60 @@
+{
+ "frames": [
+  {
+   "filename": "stars 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 17,
+    "h": 17
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "stars 1.aseprite",
+   "frame": {
+    "x": 17,
+    "y": 0,
+    "w": 17,
+    "h": 17
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "stars 2.aseprite",
+   "frame": {
+    "x": 34,
+    "y": 0,
+    "w": 17,
+    "h": 17
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "stars 3.aseprite",
+   "frame": {
+    "x": 51,
+    "y": 0,
+    "w": 17,
+    "h": 17
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "stars.png",
+  "size": {
+   "w": 68,
+   "h": 17
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "stars",
+    "from": 0,
+    "to": 3,
+    "direction": "forward"
+   }
+  ]
+ }
+}

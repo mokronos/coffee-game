@@ -1,0 +1,156 @@
+{
+ "frames": [
+  {
+   "filename": "coffee_plant 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 44,
+    "h": 48
+   },
+   "duration": 667
+  },
+  {
+   "filename": "coffee_plant 1.aseprite",
+   "frame": {
+    "x": 44,
+    "y": 0,
+    "w": 44,
+    "h": 48
+   },
+   "duration": 667
+  },
+  {
+   "filename": "coffee_plant 2.aseprite",
+   "frame": {
+    "x": 88,
+    "y": 0,
+    "w": 44,
+    "h": 48
+   },
+   "duration": 667
+  },
+  {
+   "filename": "coffee_plant 3.aseprite",
+   "frame": {
+    "x": 132,
+    "y": 0,
+    "w": 44,
+    "h": 48
+   },
+   "duration": 667
+  },
+  {
+   "filename": "coffee_plant 4.aseprite",
+   "frame": {
+    "x": 176,
+    "y": 0,
+    "w": 44,
+    "h": 48
+   },
+   "duration": 667
+  },
+  {
+   "filename": "coffee_plant 5.aseprite",
+   "frame": {
+    "x": 220,
+    "y": 0,
+    "w": 44,
+    "h": 48
+   },
+   "duration": 143
+  },
+  {
+   "filename": "coffee_plant 6.aseprite",
+   "frame": {
+    "x": 264,
+    "y": 0,
+    "w": 44,
+    "h": 48
+   },
+   "duration": 143
+  },
+  {
+   "filename": "coffee_plant 7.aseprite",
+   "frame": {
+    "x": 308,
+    "y": 0,
+    "w": 44,
+    "h": 48
+   },
+   "duration": 143
+  },
+  {
+   "filename": "coffee_plant 8.aseprite",
+   "frame": {
+    "x": 352,
+    "y": 0,
+    "w": 44,
+    "h": 48
+   },
+   "duration": 143
+  },
+  {
+   "filename": "coffee_plant 9.aseprite",
+   "frame": {
+    "x": 396,
+    "y": 0,
+    "w": 44,
+    "h": 48
+   },
+   "duration": 143
+  },
+  {
+   "filename": "coffee_plant 10.aseprite",
+   "frame": {
+    "x": 440,
+    "y": 0,
+    "w": 44,
+    "h": 48
+   },
+   "duration": 143
+  },
+  {
+   "filename": "coffee_plant 11.aseprite",
+   "frame": {
+    "x": 484,
+    "y": 0,
+    "w": 44,
+    "h": 48
+   },
+   "duration": 143
+  },
+  {
+   "filename": "coffee_plant 12.aseprite",
+   "frame": {
+    "x": 528,
+    "y": 0,
+    "w": 44,
+    "h": 48
+   },
+   "duration": 143
+  }
+ ],
+ "meta": {
+  "image": "coffee_plant.png",
+  "size": {
+   "w": 572,
+   "h": 48
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "grow",
+    "from": 0,
+    "to": 4,
+    "direction": "forward"
+   },
+   {
+    "name": "sway",
+    "from": 5,
+    "to": 12,
+    "direction": "forward"
+   }
+  ]
+ }
+}

@@ -1,0 +1,180 @@
+{
+ "frames": [
+  {
+   "filename": "cafe_corner 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 72,
+    "h": 56
+   },
+   "duration": 125
+  },
+  {
+   "filename": "cafe_corner 1.aseprite",
+   "frame": {
+    "x": 72,
+    "y": 0,
+    "w": 72,
+    "h": 56
+   },
+   "duration": 125
+  },
+  {
+   "filename": "cafe_corner 2.aseprite",
+   "frame": {
+    "x": 144,
+    "y": 0,
+    "w": 72,
+    "h": 56
+   },
+   "duration": 125
+  },
+  {
+   "filename": "cafe_corner 3.aseprite",
+   "frame": {
+    "x": 216,
+    "y": 0,
+    "w": 72,
+    "h": 56
+   },
+   "duration": 125
+  },
+  {
+   "filename": "cafe_corner 4.aseprite",
+   "frame": {
+    "x": 288,
+    "y": 0,
+    "w": 72,
+    "h": 56
+   },
+   "duration": 125
+  },
+  {
+   "filename": "cafe_corner 5.aseprite",
+   "frame": {
+    "x": 360,
+    "y": 0,
+    "w": 72,
+    "h": 56
+   },
+   "duration": 125
+  },
+  {
+   "filename": "cafe_corner 6.aseprite",
+   "frame": {
+    "x": 432,
+    "y": 0,
+    "w": 72,
+    "h": 56
+   },
+   "duration": 125
+  },
+  {
+   "filename": "cafe_corner 7.aseprite",
+   "frame": {
+    "x": 504,
+    "y": 0,
+    "w": 72,
+    "h": 56
+   },
+   "duration": 125
+  },
+  {
+   "filename": "cafe_corner 8.aseprite",
+   "frame": {
+    "x": 576,
+    "y": 0,
+    "w": 72,
+    "h": 56
+   },
+   "duration": 125
+  },
+  {
+   "filename": "cafe_corner 9.aseprite",
+   "frame": {
+    "x": 648,
+    "y": 0,
+    "w": 72,
+    "h": 56
+   },
+   "duration": 125
+  },
+  {
+   "filename": "cafe_corner 10.aseprite",
+   "frame": {
+    "x": 720,
+    "y": 0,
+    "w": 72,
+    "h": 56
+   },
+   "duration": 125
+  },
+  {
+   "filename": "cafe_corner 11.aseprite",
+   "frame": {
+    "x": 792,
+    "y": 0,
+    "w": 72,
+    "h": 56
+   },
+   "duration": 125
+  },
+  {
+   "filename": "cafe_corner 12.aseprite",
+   "frame": {
+    "x": 864,
+    "y": 0,
+    "w": 72,
+    "h": 56
+   },
+   "duration": 125
+  },
+  {
+   "filename": "cafe_corner 13.aseprite",
+   "frame": {
+    "x": 936,
+    "y": 0,
+    "w": 72,
+    "h": 56
+   },
+   "duration": 125
+  },
+  {
+   "filename": "cafe_corner 14.aseprite",
+   "frame": {
+    "x": 1008,
+    "y": 0,
+    "w": 72,
+    "h": 56
+   },
+   "duration": 125
+  },
+  {
+   "filename": "cafe_corner 15.aseprite",
+   "frame": {
+    "x": 1080,
+    "y": 0,
+    "w": 72,
+    "h": 56
+   },
+   "duration": 125
+  }
+ ],
+ "meta": {
+  "image": "cafe_corner.png",
+  "size": {
+   "w": 1152,
+   "h": 56
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "idle",
+    "from": 0,
+    "to": 15,
+    "direction": "forward"
+   }
+  ]
+ }
+}

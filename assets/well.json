@@ -1,0 +1,60 @@
+{
+ "frames": [
+  {
+   "filename": "well 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 60
+   },
+   "duration": 250
+  },
+  {
+   "filename": "well 1.aseprite",
+   "frame": {
+    "x": 48,
+    "y": 0,
+    "w": 48,
+    "h": 60
+   },
+   "duration": 250
+  },
+  {
+   "filename": "well 2.aseprite",
+   "frame": {
+    "x": 96,
+    "y": 0,
+    "w": 48,
+    "h": 60
+   },
+   "duration": 250
+  },
+  {
+   "filename": "well 3.aseprite",
+   "frame": {
+    "x": 144,
+    "y": 0,
+    "w": 48,
+    "h": 60
+   },
+   "duration": 250
+  }
+ ],
+ "meta": {
+  "image": "well.png",
+  "size": {
+   "w": 192,
+   "h": 60
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "still",
+    "from": 0,
+    "to": 3,
+    "direction": "forward"
+   }
+  ]
+ }
+}

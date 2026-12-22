@@ -1,0 +1,80 @@
+{
+ "frames": [
+  {
+   "filename": "parasol 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 76,
+    "h": 84
+   },
+   "duration": 167
+  },
+  {
+   "filename": "parasol 1.aseprite",
+   "frame": {
+    "x": 76,
+    "y": 0,
+    "w": 76,
+    "h": 84
+   },
+   "duration": 167
+  },
+  {
+   "filename": "parasol 2.aseprite",
+   "frame": {
+    "x": 152,
+    "y": 0,
+    "w": 76,
+    "h": 84
+   },
+   "duration": 167
+  },
+  {
+   "filename": "parasol 3.aseprite",
+   "frame": {
+    "x": 228,
+    "y": 0,
+    "w": 76,
+    "h": 84
+   },
+   "duration": 167
+  },
+  {
+   "filename": "parasol 4.aseprite",
+   "frame": {
+    "x": 304,
+    "y": 0,
+    "w": 76,
+    "h": 84
+   },
+   "duration": 167
+  },
+  {
+   "filename": "parasol 5.aseprite",
+   "frame": {
+    "x": 380,
+    "y": 0,
+    "w": 76,
+    "h": 84
+   },
+   "duration": 167
+  }
+ ],
+ "meta": {
+  "image": "parasol.png",
+  "size": {
+   "w": 456,
+   "h": 84
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "flutter",
+    "from": 0,
+    "to": 5,
+    "direction": "forward"
+   }
+  ]
+ }
+}

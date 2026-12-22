@@ -1,0 +1,70 @@
+{
+ "frames": [
+  {
+   "filename": "cafe_front 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 344,
+    "h": 158
+   },
+   "duration": 250
+  },
+  {
+   "filename": "cafe_front 1.aseprite",
+   "frame": {
+    "x": 344,
+    "y": 0,
+    "w": 344,
+    "h": 158
+   },
+   "duration": 250
+  },
+  {
+   "filename": "cafe_front 2.aseprite",
+   "frame": {
+    "x": 688,
+    "y": 0,
+    "w": 344,
+    "h": 158
+   },
+   "duration": 250
+  },
+  {
+   "filename": "cafe_front 3.aseprite",
+   "frame": {
+    "x": 1032,
+    "y": 0,
+    "w": 344,
+    "h": 158
+   },
+   "duration": 250
+  },
+  {
+   "filename": "cafe_front 4.aseprite",
+   "frame": {
+    "x": 1376,
+    "y": 0,
+    "w": 344,
+    "h": 158
+   },
+   "duration": 250
+  }
+ ],
+ "meta": {
+  "image": "cafe_front.png",
+  "size": {
+   "w": 1720,
+   "h": 158
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "twinkle",
+    "from": 0,
+    "to": 4,
+    "direction": "forward"
+   }
+  ]
+ }
+}

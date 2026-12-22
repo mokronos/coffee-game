@@ -1,0 +1,622 @@
+{
+ "frames": [
+  {
+   "filename": "pia 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 200
+  },
+  {
+   "filename": "pia 1.aseprite",
+   "frame": {
+    "x": 32,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 200
+  },
+  {
+   "filename": "pia 2.aseprite",
+   "frame": {
+    "x": 64,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 200
+  },
+  {
+   "filename": "pia 3.aseprite",
+   "frame": {
+    "x": 96,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 200
+  },
+  {
+   "filename": "pia 4.aseprite",
+   "frame": {
+    "x": 128,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 200
+  },
+  {
+   "filename": "pia 5.aseprite",
+   "frame": {
+    "x": 160,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 200
+  },
+  {
+   "filename": "pia 6.aseprite",
+   "frame": {
+    "x": 192,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 200
+  },
+  {
+   "filename": "pia 7.aseprite",
+   "frame": {
+    "x": 224,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 200
+  },
+  {
+   "filename": "pia 8.aseprite",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 200
+  },
+  {
+   "filename": "pia 9.aseprite",
+   "frame": {
+    "x": 288,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 200
+  },
+  {
+   "filename": "pia 10.aseprite",
+   "frame": {
+    "x": 320,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 200
+  },
+  {
+   "filename": "pia 11.aseprite",
+   "frame": {
+    "x": 352,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 200
+  },
+  {
+   "filename": "pia 12.aseprite",
+   "frame": {
+    "x": 384,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 333
+  },
+  {
+   "filename": "pia 13.aseprite",
+   "frame": {
+    "x": 416,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 333
+  },
+  {
+   "filename": "pia 14.aseprite",
+   "frame": {
+    "x": 448,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 15.aseprite",
+   "frame": {
+    "x": 480,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 16.aseprite",
+   "frame": {
+    "x": 512,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 17.aseprite",
+   "frame": {
+    "x": 544,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 18.aseprite",
+   "frame": {
+    "x": 576,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 19.aseprite",
+   "frame": {
+    "x": 608,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 20.aseprite",
+   "frame": {
+    "x": 640,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 21.aseprite",
+   "frame": {
+    "x": 672,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 22.aseprite",
+   "frame": {
+    "x": 704,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 23.aseprite",
+   "frame": {
+    "x": 736,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 24.aseprite",
+   "frame": {
+    "x": 768,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 25.aseprite",
+   "frame": {
+    "x": 800,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 26.aseprite",
+   "frame": {
+    "x": 832,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 27.aseprite",
+   "frame": {
+    "x": 864,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 28.aseprite",
+   "frame": {
+    "x": 896,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 29.aseprite",
+   "frame": {
+    "x": 928,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 30.aseprite",
+   "frame": {
+    "x": 960,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 31.aseprite",
+   "frame": {
+    "x": 992,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 32.aseprite",
+   "frame": {
+    "x": 1024,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 33.aseprite",
+   "frame": {
+    "x": 1056,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 34.aseprite",
+   "frame": {
+    "x": 1088,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 35.aseprite",
+   "frame": {
+    "x": 1120,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 36.aseprite",
+   "frame": {
+    "x": 1152,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 37.aseprite",
+   "frame": {
+    "x": 1184,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 38.aseprite",
+   "frame": {
+    "x": 1216,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 39.aseprite",
+   "frame": {
+    "x": 1248,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 40.aseprite",
+   "frame": {
+    "x": 1280,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 41.aseprite",
+   "frame": {
+    "x": 1312,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 42.aseprite",
+   "frame": {
+    "x": 1344,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 43.aseprite",
+   "frame": {
+    "x": 1376,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 44.aseprite",
+   "frame": {
+    "x": 1408,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 45.aseprite",
+   "frame": {
+    "x": 1440,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "pia 46.aseprite",
+   "frame": {
+    "x": 1472,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 250
+  },
+  {
+   "filename": "pia 47.aseprite",
+   "frame": {
+    "x": 1504,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 250
+  },
+  {
+   "filename": "pia 48.aseprite",
+   "frame": {
+    "x": 1536,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 250
+  },
+  {
+   "filename": "pia 49.aseprite",
+   "frame": {
+    "x": 1568,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 250
+  },
+  {
+   "filename": "pia 50.aseprite",
+   "frame": {
+    "x": 1600,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 250
+  },
+  {
+   "filename": "pia 51.aseprite",
+   "frame": {
+    "x": 1632,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 250
+  },
+  {
+   "filename": "pia 52.aseprite",
+   "frame": {
+    "x": 1664,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 125
+  },
+  {
+   "filename": "pia 53.aseprite",
+   "frame": {
+    "x": 1696,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 125
+  },
+  {
+   "filename": "pia 54.aseprite",
+   "frame": {
+    "x": 1728,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 125
+  },
+  {
+   "filename": "pia 55.aseprite",
+   "frame": {
+    "x": 1760,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 125
+  }
+ ],
+ "meta": {
+  "image": "pia.png",
+  "size": {
+   "w": 1792,
+   "h": 40
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "idle",
+    "from": 0,
+    "to": 11,
+    "direction": "forward"
+   },
+   {
+    "name": "idle_up",
+    "from": 12,
+    "to": 13,
+    "direction": "forward"
+   },
+   {
+    "name": "walk_down",
+    "from": 14,
+    "to": 21,
+    "direction": "forward"
+   },
+   {
+    "name": "walk_up",
+    "from": 22,
+    "to": 29,
+    "direction": "forward"
+   },
+   {
+    "name": "walk_right",
+    "from": 30,
+    "to": 37,
+    "direction": "forward"
+   },
+   {
+    "name": "walk_left",
+    "from": 38,
+    "to": 45,
+    "direction": "forward"
+   },
+   {
+    "name": "sit",
+    "from": 46,
+    "to": 51,
+    "direction": "forward"
+   },
+   {
+    "name": "happy",
+    "from": 52,
+    "to": 55,
+    "direction": "forward"
+   }
+  ]
+ }
+}

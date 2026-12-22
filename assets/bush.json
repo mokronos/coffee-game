@@ -1,0 +1,80 @@
+{
+ "frames": [
+  {
+   "filename": "bush 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 40,
+    "h": 32
+   },
+   "duration": 200
+  },
+  {
+   "filename": "bush 1.aseprite",
+   "frame": {
+    "x": 40,
+    "y": 0,
+    "w": 40,
+    "h": 32
+   },
+   "duration": 200
+  },
+  {
+   "filename": "bush 2.aseprite",
+   "frame": {
+    "x": 80,
+    "y": 0,
+    "w": 40,
+    "h": 32
+   },
+   "duration": 200
+  },
+  {
+   "filename": "bush 3.aseprite",
+   "frame": {
+    "x": 120,
+    "y": 0,
+    "w": 40,
+    "h": 32
+   },
+   "duration": 200
+  },
+  {
+   "filename": "bush 4.aseprite",
+   "frame": {
+    "x": 160,
+    "y": 0,
+    "w": 40,
+    "h": 32
+   },
+   "duration": 200
+  },
+  {
+   "filename": "bush 5.aseprite",
+   "frame": {
+    "x": 200,
+    "y": 0,
+    "w": 40,
+    "h": 32
+   },
+   "duration": 200
+  }
+ ],
+ "meta": {
+  "image": "bush.png",
+  "size": {
+   "w": 240,
+   "h": 32
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "sway",
+    "from": 0,
+    "to": 5,
+    "direction": "forward"
+   }
+  ]
+ }
+}

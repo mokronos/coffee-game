@@ -1,0 +1,60 @@
+{
+ "frames": [
+  {
+   "filename": "crate 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 28,
+    "h": 26
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "crate 1.aseprite",
+   "frame": {
+    "x": 28,
+    "y": 0,
+    "w": 28,
+    "h": 26
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "crate 2.aseprite",
+   "frame": {
+    "x": 56,
+    "y": 0,
+    "w": 28,
+    "h": 26
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "crate 3.aseprite",
+   "frame": {
+    "x": 84,
+    "y": 0,
+    "w": 28,
+    "h": 26
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "crate.png",
+  "size": {
+   "w": 112,
+   "h": 26
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "crates",
+    "from": 0,
+    "to": 3,
+    "direction": "forward"
+   }
+  ]
+ }
+}

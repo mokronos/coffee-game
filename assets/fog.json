@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "fog 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 220,
+    "h": 70
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "fog.png",
+  "size": {
+   "w": 220,
+   "h": 70
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "fog",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

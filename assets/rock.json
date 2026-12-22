@@ -1,0 +1,50 @@
+{
+ "frames": [
+  {
+   "filename": "rock 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 40,
+    "h": 28
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "rock 1.aseprite",
+   "frame": {
+    "x": 40,
+    "y": 0,
+    "w": 40,
+    "h": 28
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "rock 2.aseprite",
+   "frame": {
+    "x": 80,
+    "y": 0,
+    "w": 40,
+    "h": 28
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "rock.png",
+  "size": {
+   "w": 120,
+   "h": 28
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "rocks",
+    "from": 0,
+    "to": 2,
+    "direction": "forward"
+   }
+  ]
+ }
+}

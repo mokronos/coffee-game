@@ -1,0 +1,244 @@
+//! Small things that make actions feel good: particles, pop-up numbers, squash and shake.
+
+use bevy::{
+    ecs::system::SystemParam,
+    prelude::*,
+    sprite::{SpriteImageMode, Text2dShadow},
+    text::{TextBounds, TextLayoutInfo},
+};
+use coffee_sim::rng::Rng;
+
+use crate::{
+    anim::Sheets,
+    ui::{INK, PixelFont},
+    world::{BUBBLE_LAYER, place},
+};
+
+#[derive(Clone, Copy)]
+pub enum Puff {
+    Dust,
+    Water,
+    Leaf,
+    Soil,
+    Bean,
+    Cherry,
+    Spark,
+    Steam,
+    Smoke,
+    Ember,
+}
+
+#[derive(Component)]
+struct Particle {
+    at: Vec2,
+    drift: Vec2,
+    height: f32,
+    rise: f32,
+    gravity: f32,
+    life: f32,
+    age: f32,
+    layer: f32,
+}
+
+/// Rises and fades: numbers, hearts, coins.
+#[derive(Component)]
+struct Floating {
+    life: f32,
+    age: f32,
+    speed: f32,
+}
+
+/// The sheet behind spoken words. It grows to fit them.
+#[derive(Component)]
+struct Paper;
+
+#[derive(Component)]
+pub struct Fading(pub f32);
+
+/// A springy squash of anything that stands on its feet.
+#[derive(Component, Default)]
+pub struct Squash(f32);
+
+#[derive(Resource, Default)]
+pub struct Shake(pub f32);
+
+/// Lifts new effects above a full-screen close-up while it is not zero.
+#[derive(Resource, Default)]
+pub struct FxLayer(pub f32);
+
+#[derive(Resource)]
+pub struct Dice(pub Rng);
+
+#[derive(SystemParam)]
+pub struct Fx<'w, 's> {
+    pub commands: Commands<'w, 's>,
+    pub sheets: Res<'w, Sheets>,
+    font: Res<'w, PixelFont>,
+    pub dice: ResMut<'w, Dice>,
+    pub shake: ResMut<'w, Shake>,
+    layer: Res<'w, FxLayer>,
+}
+
+pub fn plugin(app: &mut App) {
+    app.init_resource::<Shake>()
+        .init_resource::<FxLayer>()
+        .insert_resource(Dice(Rng::new(0x5eed_c0ff_ee01)))
+        .add_systems(Update, (fly, float, fit_paper, fade, squash));
+}
+
+impl Fx<'_, '_> {
+    pub fn puff(&mut self, kind: Puff, at: Vec2, height: f32, count: usize) {
+        let (colors, size, speed, rise, gravity, life): (&[u32], f32, f32, f32, f32, f32) = match kind {
+            Puff::Dust => (&[0xefcf9f, 0xe0b782, 0xcf9d68], 3.0, 26.0, 22.0, 40.0, 0.45),
+            Puff::Water => (&[0x5cb0c4, 0x93d3d6, 0xd6f3ea], 2.0, 34.0, 60.0, 260.0, 0.6),
+            Puff::Leaf => (&[0x6ba046, 0x9cc552, 0x437a3f], 2.0, 40.0, 55.0, 130.0, 0.9),
+            Puff::Soil => (&[0x7a4b35, 0x9c6643, 0x6b3a2e], 2.0, 30.0, 60.0, 260.0, 0.55),
+            Puff::Bean => (&[0x7e4322, 0xa8672f, 0xe3ab68], 2.0, 36.0, 80.0, 300.0, 0.7),
+            Puff::Cherry => (&[0xc2443f, 0xe5735a, 0x8f2a35], 3.0, 42.0, 80.0, 280.0, 0.7),
+            Puff::Spark => (&[0xffe58a, 0xfffaea, 0xefb845], 2.0, 55.0, 60.0, 90.0, 0.6),
+            Puff::Steam => (&[0xfffaea, 0xdfe8ee], 3.0, 7.0, 24.0, -6.0, 1.0),
+            Puff::Smoke => (&[0x7b778c, 0xa19eac, 0x565269], 4.0, 9.0, 28.0, -4.0, 1.2),
+            Puff::Ember => (&[0xf58a25, 0xffd34d, 0xd9431f], 2.0, 20.0, 60.0, 40.0, 0.7),
+        };
+        let dice = &mut self.dice.0;
+        for _ in 0..count {
+            let angle = Vec2::from_angle(dice.range(0.0, std::f32::consts::TAU)) * Vec2::new(1.0, 0.55);
+            let hex = dice.choose(colors);
+            let color = Color::srgb_u8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8);
+            let particle = Particle {
+                at: at + angle * dice.range(0.0, 5.0),
+                drift: angle * speed * dice.range(0.3, 1.0),
+                height,
+                rise: rise * dice.range(0.5, 1.15),
+                gravity,
+                life: life * dice.range(0.6, 1.1),
+                age: 0.0,
+                layer: self.layer.0,
+            };
+            let transform = Transform::from_translation(place(particle.at) + Vec3::new(0.0, height, particle.layer));
+            self.commands.spawn((Sprite::from_color(color, Vec2::splat(size)), transform, particle));
+        }
+    }
+
+    pub fn text(&mut self, at: Vec2, text: impl Into<String>, color: Color) {
+        self.commands.spawn((
+            Text2d::new(text),
+            TextFont { font: self.font.0.clone().into(), font_size: 48.0.into(), ..default() },
+            TextColor(color),
+            Text2dShadow { offset: Vec2::new(4.0, -4.0), color: INK },
+            self.above(at, 48.0).with_scale(Vec3::splat(0.25)),
+            Floating { life: 1.3, age: 0.0, speed: 16.0 },
+        ));
+    }
+
+    /// Something said out loud, readable for a few seconds.
+    pub fn say(&mut self, at: Vec2, text: &str) {
+        let mut atlas = self.sheets.atlas("panel", "frames");
+        atlas.index = 1;
+        let mut paper = Sprite::from_atlas_image(self.sheets.image("panel"), atlas);
+        paper.image_mode = SpriteImageMode::Sliced(TextureSlicer { border: BorderRect::from(6.0), max_corner_scale: 4.0, ..default() });
+        paper.custom_size = Some(Vec2::ZERO);
+        self.commands.spawn((
+            Text2d::new(text),
+            TextFont { font: self.font.0.clone().into(), font_size: 40.0.into(), ..default() },
+            TextLayout::new(Justify::Center, LineBreak::WordBoundary),
+            TextBounds::new_horizontal(480.0),
+            TextColor(INK),
+            self.above(at, 62.0).with_scale(Vec3::splat(0.25)),
+            Floating { life: 4.0, age: 0.0, speed: 2.0 },
+            children![(Paper, paper, Transform::from_xyz(0.0, 0.0, -0.1))],
+        ));
+    }
+
+    pub fn icon(&mut self, at: Vec2, icon: &str) {
+        let sprite = self.sheets.tagged("icons", icon);
+        let at = at + Vec2::X * self.dice.0.range(-9.0, 9.0);
+        self.commands.spawn((sprite, self.above(at, 34.0), Floating { life: 1.1, age: 0.0, speed: 22.0 }));
+    }
+
+    fn above(&self, at: Vec2, height: f32) -> Transform {
+        let layer = if self.layer.0 > 0.0 { self.layer.0 + 60.0 } else { BUBBLE_LAYER };
+        Transform::from_translation(place(at) + Vec3::new(0.0, height, layer))
+    }
+
+    pub fn squash(&mut self, entity: Entity) {
+        self.commands.entity(entity).insert(Squash::default());
+    }
+}
+
+fn fly(mut commands: Commands, time: Res<Time>, mut particles: Query<(Entity, &mut Particle, &mut Transform, &mut Sprite)>) {
+    let dt = time.delta_secs();
+    for (entity, mut p, mut transform, mut sprite) in &mut particles {
+        p.age += dt;
+        if p.age > p.life {
+            commands.entity(entity).despawn();
+            continue;
+        }
+        p.rise -= p.gravity * dt;
+        p.height += p.rise * dt;
+        if p.height < 0.0 {
+            p.height = 0.0;
+            p.rise *= -0.35;
+            p.drift *= 0.5;
+        }
+        let drift = p.drift;
+        p.at += drift * dt;
+        transform.translation = place(p.at) + Vec3::new(0.0, p.height, p.layer);
+        sprite.color.set_alpha(((1.0 - p.age / p.life) * 2.0).min(1.0));
+    }
+}
+
+fn float(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut floating: Query<(Entity, &mut Floating, &mut Transform, Option<&mut Sprite>, Option<&mut TextColor>)>,
+) {
+    for (entity, mut f, mut transform, sprite, color) in &mut floating {
+        f.age += time.delta_secs();
+        if f.age > f.life {
+            commands.entity(entity).despawn();
+            continue;
+        }
+        transform.translation.y += f.speed * time.delta_secs() * (1.0 - f.age / f.life);
+        let alpha = ((f.life - f.age) * 3.0).min(1.0);
+        if let Some(mut sprite) = sprite {
+            sprite.color.set_alpha(alpha);
+        }
+        if let Some(mut color) = color {
+            color.0.set_alpha(alpha);
+        }
+    }
+}
+
+fn fit_paper(mut papers: Query<(&ChildOf, &mut Sprite), With<Paper>>, words: Query<(&TextLayoutInfo, &TextColor)>) {
+    for (parent, mut paper) in &mut papers {
+        if let Ok((layout, color)) = words.get(parent.parent()) {
+            paper.custom_size = Some(layout.size + Vec2::new(72.0, 56.0));
+            paper.color.set_alpha(color.0.alpha());
+        }
+    }
+}
+
+fn fade(mut commands: Commands, time: Res<Time>, mut fading: Query<(Entity, &Fading, &mut Sprite)>) {
+    for (entity, fading, mut sprite) in &mut fading {
+        let alpha = sprite.color.alpha() - fading.0 * time.delta_secs();
+        if alpha <= 0.0 {
+            commands.entity(entity).despawn();
+        } else {
+            sprite.color.set_alpha(alpha);
+        }
+    }
+}
+
+fn squash(mut commands: Commands, time: Res<Time>, mut squashed: Query<(Entity, &mut Squash, &mut Transform)>) {
+    for (entity, mut squash, mut transform) in &mut squashed {
+        squash.0 += time.delta_secs();
+        let wave = 0.24 * (-squash.0 * 7.0).exp() * (squash.0 * 24.0).cos();
+        if squash.0 > 0.8 {
+            transform.scale = Vec3::ONE;
+            commands.entity(entity).remove::<Squash>();
+        } else {
+            transform.scale = Vec3::new(1.0 + wave, 1.0 - wave, 1.0);
+        }
+    }
+}

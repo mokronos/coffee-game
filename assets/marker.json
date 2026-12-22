@@ -1,0 +1,80 @@
+{
+ "frames": [
+  {
+   "filename": "marker 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 14,
+    "h": 18
+   },
+   "duration": 111
+  },
+  {
+   "filename": "marker 1.aseprite",
+   "frame": {
+    "x": 14,
+    "y": 0,
+    "w": 14,
+    "h": 18
+   },
+   "duration": 111
+  },
+  {
+   "filename": "marker 2.aseprite",
+   "frame": {
+    "x": 28,
+    "y": 0,
+    "w": 14,
+    "h": 18
+   },
+   "duration": 111
+  },
+  {
+   "filename": "marker 3.aseprite",
+   "frame": {
+    "x": 42,
+    "y": 0,
+    "w": 14,
+    "h": 18
+   },
+   "duration": 111
+  },
+  {
+   "filename": "marker 4.aseprite",
+   "frame": {
+    "x": 56,
+    "y": 0,
+    "w": 14,
+    "h": 18
+   },
+   "duration": 111
+  },
+  {
+   "filename": "marker 5.aseprite",
+   "frame": {
+    "x": 70,
+    "y": 0,
+    "w": 14,
+    "h": 18
+   },
+   "duration": 111
+  }
+ ],
+ "meta": {
+  "image": "marker.png",
+  "size": {
+   "w": 84,
+   "h": 18
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "bob",
+    "from": 0,
+    "to": 5,
+    "direction": "forward"
+   }
+  ]
+ }
+}

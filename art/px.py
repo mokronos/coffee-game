@@ -1,5 +1,6 @@
 """Tiny pixel-art toolkit: one shared palette, hard edges, no anti-aliasing."""
 import math
+from functools import lru_cache
 from collections import Counter
 
 import numpy as np
@@ -17,11 +18,20 @@ RAMPS = {  # dark -> light, hue-shifted: shadows lean purple, lights lean yellow
     "blue": ["26345c", "3d5a94", "6b94c9"],
     "gold": ["8a4a26", "c07f2e", "efb845", "ffe58a"],
     "fire": ["d9431f", "f58a25", "ffd34d", "fff6c2"],
+    "leaf": ["1d3b34", "2b5a3c", "437a3f", "6ba046", "9cc552", "d3e27a"],
+    "pine": ["152c38", "1d4447", "2a6055", "3f7f62", "68a578", "a4cf97"],
+    "bloom": ["6b2f52", "a04a72", "d2749a", "f0a3bb", "fbd0d6", "fff0ee"],
+    "amber": ["5c2a24", "94452a", "cc6b2f", "ea9a3e", "f7c65c", "fde79a"],
+    "stone": ["39354a", "565269", "7b778c", "a19eac", "c6c4c8", "e6e4de"],
+    "dirt": ["7a4b35", "9c6643", "b98253", "cf9d68", "e0b782", "efcf9f"],
+    "water": ["1f4a6e", "2a6a8f", "3a8bab", "5cb0c4", "93d3d6", "d6f3ea"],
+    "slate": ["2b2a45", "3e4265", "566089", "7584a8", "9fb0c8"],
     "iron": ["1f1c2b", "332f42", "4c485e", "6d6a80", "9693a6"],
 }
 INK = "2b1a24"
 
 
+@lru_cache(maxsize=None)
 def rgb(c):
     """'wood3' -> ramp entry, or a raw hex string."""
     for name, ramp in RAMPS.items():
@@ -78,16 +88,17 @@ class Canvas:
                     self.px(x + i, y + j, key[ch])
 
     def blit(self, o, x=0, y=0):
-        for j in range(o.h):
-            for i in range(o.w):
-                if o.a[j, i, 3] and 0 <= x + i < self.w and 0 <= y + j < self.h:
-                    s, d = o.a[j, i].astype(int), self.a[y + j, x + i].astype(int)
-                    if s[3] == 255 or d[3] == 0:
-                        self.a[y + j, x + i] = o.a[j, i]
-                    else:
-                        k = s[3] / 255
-                        self.a[y + j, x + i, :3] = (s[:3] * k + d[:3] * (1 - k)).astype(np.uint8)
-                        self.a[y + j, x + i, 3] = max(s[3], d[3])
+        x0, y0 = max(0, x), max(0, y)
+        x1, y1 = min(self.w, x + o.w), min(self.h, y + o.h)
+        if x0 >= x1 or y0 >= y1:
+            return self
+        src = o.a[y0 - y:y1 - y, x0 - x:x1 - x].astype(int)
+        dst = self.a[y0:y1, x0:x1]
+        d = dst.astype(int)
+        k = src[..., 3:] / 255
+        mixed = np.where(d[..., 3:] == 0, src[..., :3], src[..., :3] * k + d[..., :3] * (1 - k))
+        out = np.concatenate([mixed, np.maximum(src[..., 3:], d[..., 3:])], axis=2).astype(np.uint8)
+        dst[:] = np.where(src[..., 3:] > 0, out, dst)
         return self
 
     def outline(self, c="ink"):

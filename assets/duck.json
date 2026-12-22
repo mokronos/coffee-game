@@ -1,0 +1,100 @@
+{
+ "frames": [
+  {
+   "filename": "duck 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 22,
+    "h": 18
+   },
+   "duration": 143
+  },
+  {
+   "filename": "duck 1.aseprite",
+   "frame": {
+    "x": 22,
+    "y": 0,
+    "w": 22,
+    "h": 18
+   },
+   "duration": 143
+  },
+  {
+   "filename": "duck 2.aseprite",
+   "frame": {
+    "x": 44,
+    "y": 0,
+    "w": 22,
+    "h": 18
+   },
+   "duration": 143
+  },
+  {
+   "filename": "duck 3.aseprite",
+   "frame": {
+    "x": 66,
+    "y": 0,
+    "w": 22,
+    "h": 18
+   },
+   "duration": 143
+  },
+  {
+   "filename": "duck 4.aseprite",
+   "frame": {
+    "x": 88,
+    "y": 0,
+    "w": 22,
+    "h": 18
+   },
+   "duration": 143
+  },
+  {
+   "filename": "duck 5.aseprite",
+   "frame": {
+    "x": 110,
+    "y": 0,
+    "w": 22,
+    "h": 18
+   },
+   "duration": 143
+  },
+  {
+   "filename": "duck 6.aseprite",
+   "frame": {
+    "x": 132,
+    "y": 0,
+    "w": 22,
+    "h": 18
+   },
+   "duration": 143
+  },
+  {
+   "filename": "duck 7.aseprite",
+   "frame": {
+    "x": 154,
+    "y": 0,
+    "w": 22,
+    "h": 18
+   },
+   "duration": 143
+  }
+ ],
+ "meta": {
+  "image": "duck.png",
+  "size": {
+   "w": 176,
+   "h": 18
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "swim",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ]
+ }
+}

@@ -1,0 +1,100 @@
+{
+ "frames": [
+  {
+   "filename": "cottage 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 136,
+    "h": 150
+   },
+   "duration": 167
+  },
+  {
+   "filename": "cottage 1.aseprite",
+   "frame": {
+    "x": 136,
+    "y": 0,
+    "w": 136,
+    "h": 150
+   },
+   "duration": 167
+  },
+  {
+   "filename": "cottage 2.aseprite",
+   "frame": {
+    "x": 272,
+    "y": 0,
+    "w": 136,
+    "h": 150
+   },
+   "duration": 167
+  },
+  {
+   "filename": "cottage 3.aseprite",
+   "frame": {
+    "x": 408,
+    "y": 0,
+    "w": 136,
+    "h": 150
+   },
+   "duration": 167
+  },
+  {
+   "filename": "cottage 4.aseprite",
+   "frame": {
+    "x": 544,
+    "y": 0,
+    "w": 136,
+    "h": 150
+   },
+   "duration": 167
+  },
+  {
+   "filename": "cottage 5.aseprite",
+   "frame": {
+    "x": 680,
+    "y": 0,
+    "w": 136,
+    "h": 150
+   },
+   "duration": 167
+  },
+  {
+   "filename": "cottage 6.aseprite",
+   "frame": {
+    "x": 816,
+    "y": 0,
+    "w": 136,
+    "h": 150
+   },
+   "duration": 167
+  },
+  {
+   "filename": "cottage 7.aseprite",
+   "frame": {
+    "x": 952,
+    "y": 0,
+    "w": 136,
+    "h": 150
+   },
+   "duration": 167
+  }
+ ],
+ "meta": {
+  "image": "cottage.png",
+  "size": {
+   "w": 1088,
+   "h": 150
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "idle",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ]
+ }
+}

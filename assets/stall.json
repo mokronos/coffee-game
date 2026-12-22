@@ -1,0 +1,80 @@
+{
+ "frames": [
+  {
+   "filename": "stall 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 136,
+    "h": 108
+   },
+   "duration": 167
+  },
+  {
+   "filename": "stall 1.aseprite",
+   "frame": {
+    "x": 136,
+    "y": 0,
+    "w": 136,
+    "h": 108
+   },
+   "duration": 167
+  },
+  {
+   "filename": "stall 2.aseprite",
+   "frame": {
+    "x": 272,
+    "y": 0,
+    "w": 136,
+    "h": 108
+   },
+   "duration": 167
+  },
+  {
+   "filename": "stall 3.aseprite",
+   "frame": {
+    "x": 408,
+    "y": 0,
+    "w": 136,
+    "h": 108
+   },
+   "duration": 167
+  },
+  {
+   "filename": "stall 4.aseprite",
+   "frame": {
+    "x": 544,
+    "y": 0,
+    "w": 136,
+    "h": 108
+   },
+   "duration": 167
+  },
+  {
+   "filename": "stall 5.aseprite",
+   "frame": {
+    "x": 680,
+    "y": 0,
+    "w": 136,
+    "h": 108
+   },
+   "duration": 167
+  }
+ ],
+ "meta": {
+  "image": "stall.png",
+  "size": {
+   "w": 816,
+   "h": 108
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "flutter",
+    "from": 0,
+    "to": 5,
+    "direction": "forward"
+   }
+  ]
+ }
+}

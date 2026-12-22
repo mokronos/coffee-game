@@ -1,0 +1,40 @@
+{
+ "frames": [
+  {
+   "filename": "panel 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 24
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "panel 1.aseprite",
+   "frame": {
+    "x": 24,
+    "y": 0,
+    "w": 24,
+    "h": 24
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "panel.png",
+  "size": {
+   "w": 48,
+   "h": 24
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "frames",
+    "from": 0,
+    "to": 1,
+    "direction": "forward"
+   }
+  ]
+ }
+}

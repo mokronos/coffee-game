@@ -1,0 +1,166 @@
+{
+ "frames": [
+  {
+   "filename": "bird 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 14,
+    "h": 14
+   },
+   "duration": 167
+  },
+  {
+   "filename": "bird 1.aseprite",
+   "frame": {
+    "x": 14,
+    "y": 0,
+    "w": 14,
+    "h": 14
+   },
+   "duration": 167
+  },
+  {
+   "filename": "bird 2.aseprite",
+   "frame": {
+    "x": 28,
+    "y": 0,
+    "w": 14,
+    "h": 14
+   },
+   "duration": 167
+  },
+  {
+   "filename": "bird 3.aseprite",
+   "frame": {
+    "x": 42,
+    "y": 0,
+    "w": 14,
+    "h": 14
+   },
+   "duration": 167
+  },
+  {
+   "filename": "bird 4.aseprite",
+   "frame": {
+    "x": 56,
+    "y": 0,
+    "w": 14,
+    "h": 14
+   },
+   "duration": 167
+  },
+  {
+   "filename": "bird 5.aseprite",
+   "frame": {
+    "x": 70,
+    "y": 0,
+    "w": 14,
+    "h": 14
+   },
+   "duration": 167
+  },
+  {
+   "filename": "bird 6.aseprite",
+   "frame": {
+    "x": 84,
+    "y": 0,
+    "w": 14,
+    "h": 14
+   },
+   "duration": 167
+  },
+  {
+   "filename": "bird 7.aseprite",
+   "frame": {
+    "x": 98,
+    "y": 0,
+    "w": 14,
+    "h": 14
+   },
+   "duration": 167
+  },
+  {
+   "filename": "bird 8.aseprite",
+   "frame": {
+    "x": 112,
+    "y": 0,
+    "w": 14,
+    "h": 14
+   },
+   "duration": 167
+  },
+  {
+   "filename": "bird 9.aseprite",
+   "frame": {
+    "x": 126,
+    "y": 0,
+    "w": 14,
+    "h": 14
+   },
+   "duration": 167
+  },
+  {
+   "filename": "bird 10.aseprite",
+   "frame": {
+    "x": 140,
+    "y": 0,
+    "w": 14,
+    "h": 14
+   },
+   "duration": 167
+  },
+  {
+   "filename": "bird 11.aseprite",
+   "frame": {
+    "x": 154,
+    "y": 0,
+    "w": 14,
+    "h": 14
+   },
+   "duration": 167
+  },
+  {
+   "filename": "bird 12.aseprite",
+   "frame": {
+    "x": 168,
+    "y": 0,
+    "w": 14,
+    "h": 14
+   },
+   "duration": 83
+  },
+  {
+   "filename": "bird 13.aseprite",
+   "frame": {
+    "x": 182,
+    "y": 0,
+    "w": 14,
+    "h": 14
+   },
+   "duration": 83
+  }
+ ],
+ "meta": {
+  "image": "bird.png",
+  "size": {
+   "w": 196,
+   "h": 14
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "idle",
+    "from": 0,
+    "to": 11,
+    "direction": "forward"
+   },
+   {
+    "name": "fly",
+    "from": 12,
+    "to": 13,
+    "direction": "forward"
+   }
+  ]
+ }
+}

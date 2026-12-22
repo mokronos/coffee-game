@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "sack 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 26,
+    "h": 28
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "sack.png",
+  "size": {
+   "w": 26,
+   "h": 28
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "sack",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

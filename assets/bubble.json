@@ -1,0 +1,76 @@
+{
+ "frames": [
+  {
+   "filename": "bubble 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 40,
+    "h": 28
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "bubble 1.aseprite",
+   "frame": {
+    "x": 40,
+    "y": 0,
+    "w": 40,
+    "h": 28
+   },
+   "duration": 250
+  },
+  {
+   "filename": "bubble 2.aseprite",
+   "frame": {
+    "x": 80,
+    "y": 0,
+    "w": 40,
+    "h": 28
+   },
+   "duration": 250
+  },
+  {
+   "filename": "bubble 3.aseprite",
+   "frame": {
+    "x": 120,
+    "y": 0,
+    "w": 40,
+    "h": 28
+   },
+   "duration": 250
+  },
+  {
+   "filename": "bubble 4.aseprite",
+   "frame": {
+    "x": 160,
+    "y": 0,
+    "w": 40,
+    "h": 28
+   },
+   "duration": 250
+  }
+ ],
+ "meta": {
+  "image": "bubble.png",
+  "size": {
+   "w": 200,
+   "h": 28
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "order",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   },
+   {
+    "name": "wait",
+    "from": 1,
+    "to": 4,
+    "direction": "forward"
+   }
+  ]
+ }
+}

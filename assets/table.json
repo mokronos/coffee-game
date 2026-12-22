@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "table 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "table.png",
+  "size": {
+   "w": 40,
+   "h": 36
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "table",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

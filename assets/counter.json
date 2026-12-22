@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "counter 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 188,
+    "h": 62
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "counter.png",
+  "size": {
+   "w": 188,
+   "h": 62
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "counter",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

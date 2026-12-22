@@ -1,4 +1,4 @@
-"""Pour-scene props, plus quick placeholder backgrounds (room, table) that still need a real art pass."""
+"""Pour-scene props."""
 import math
 import random
 
@@ -101,38 +101,4 @@ def table_top():
     return {"table_top": (1, [c])}
 
 
-def room():
-    c = Canvas(480, 270)
-    for y in range(0, 90):
-        for x in range(480):
-            c.px(x, y, "cream2" if (x // 8) % 4 == 0 else "ead9b4")
-    c.rect(0, 62, 480, 28, "teal1")
-    for x in range(0, 480, 20):
-        c.rect(x + 2, 66, 16, 19, "teal2"); c.rect(x + 2, 66, 16, 1, "teal3")
-    c.rect(0, 61, 480, 2, "wood3"); c.rect(0, 87, 480, 3, "wood0")
-    rnd = random.Random(5)
-    for row in range(12):
-        y = 90 + row * 15
-        shift = rnd.randrange(60)
-        for x in range(-shift, 480, 60):
-            tone = rnd.choice(("b5764a", "bd7d4e", "ad7046"))
-            c.rect(max(0, x), y, 60, 15, tone)
-            c.rect(x, y, 1, 15, "wood1")
-        c.rect(0, y + 14, 480, 1, "wood1")
-    # window
-    c.rect(300, 12, 60, 42, "wood1"); c.rect(303, 15, 54, 36, "9fd3e6")
-    c.rect(303, 38, 54, 13, "green3"); c.rect(329, 15, 2, 36, "wood1"); c.rect(303, 32, 54, 2, "wood1")
-    # counter
-    c.rect(68, 78, 200, 14, "wood4"); c.rect(68, 78, 200, 2, "wood5")
-    c.rect(68, 92, 200, 26, "wood2"); c.rect(68, 92, 200, 2, "wood0"); c.rect(68, 116, 200, 2, "wood0")
-    for x in range(72, 264, 32):
-        c.rect(x, 97, 28, 16, "wood1"); c.rect(x + 1, 98, 26, 14, "wood3")
-    # rug
-    c.rect(300, 160, 130, 76, "red1"); c.rect(304, 164, 122, 68, "red2"); c.rect(309, 169, 112, 58, "cream2")
-    c.rect(311, 171, 108, 54, "red2")
-    # planter
-    c.rect(24, 196, 110, 40, "wood1"); c.rect(27, 199, 104, 34, "wood0")
-    return {"room": (1, [c])}
-
-
-PROPS = {"stars": stars, "pitcher": pitcher, "cup_top": cup_top, "table_top": table_top, "room": room}
+PROPS = {"stars": stars, "pitcher": pitcher, "cup_top": cup_top, "table_top": table_top}

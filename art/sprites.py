@@ -6,7 +6,7 @@ from px import Canvas, ramp, steam
 
 TAU = 2 * math.pi
 
-# --- barista ---------------------------------------------------------------
+# --- people parts, used by people.py ---------------------------------------------------------------
 
 K = {
     "k": "ink", "h": "hair0", "H": "hair1", "J": "hair2", "L": "hair3",
@@ -104,46 +104,6 @@ TORSO_SIDE = [
 LEG = ["knNk", "knNk", "kOok", "kOok", ".kk."]
 LEG_SIDE = ["knNk.", "knNk.", "kOOok", "kooook"[:5], ".kkk."]
 ARM = [".kk.", "kTtk", "kTuk", "kttk", "ksSk", ".kk."]
-
-
-def _barista(view, step=0, bob=0, blink=False):
-    """step: -1 / 0 / +1, which leg leads."""
-    c = Canvas(24, 32)
-    # soft contact shadow stays on the ground while the body bobs
-    c.ellipse(11.5, 29.5, 7.6, 2, "4a3040")
-    c.a[c.a[:, :, 3] > 0, 3] = 90
-    y = bob
-    if view in ("down", "up"):
-        for side, x in ((1, 7), (-1, 12)):
-            lift = 2 if step == side else 0
-            c.ascii(x, 25 - lift, LEG, K, flip=side < 0)
-        swing = step
-        c.ascii(4, 18 + y - swing, ARM, K)
-        c.ascii(16, 18 + y + swing, ARM, K, flip=True)
-        c.ascii(6, 18 + y, TORSO_DOWN if view == "down" else TORSO_UP, K)
-        head = {"down": HEAD_BLINK if blink else HEAD_DOWN, "up": HEAD_UP}[view]
-        c.ascii(5, 4 + y, head, K)
-    else:
-        c.ascii(9 - 2 * step, 25 - (1 if step == 1 else 0), LEG_SIDE, K)
-        c.ascii(9 + 2 * step, 25 - (1 if step == -1 else 0), LEG_SIDE, K)
-        c.ascii(6, 18 + y, TORSO_SIDE, K)
-        c.ascii(9 - 2 * step, 19 + y, ARM, K)
-        c.ascii(4, 4 + y, HEAD_SIDE, K)
-    return c
-
-
-def barista():
-    cycle = [(1, 0), (0, -1), (-1, 0), (0, -1)]
-    side = [_barista("side", s, b) for s, b in cycle]
-    idle = [_barista("down", 0, b) for b in (0, 0, 0, 1, 1, 1)] * 2
-    idle[7] = _barista("down", 0, 0, blink=True)
-    return {
-        "idle": (5, idle),
-        "walk_down": (7, [_barista("down", s, b) for s, b in cycle]),
-        "walk_up": (7, [_barista("up", s, b) for s, b in cycle]),
-        "walk_right": (7, side),
-        "walk_left": (7, [f.flip() for f in side]),
-    }
 
 
 # --- espresso machine ------------------------------------------------------
@@ -613,7 +573,6 @@ def cafe_corner():
 
 
 HEROES = {
-    "barista": barista,
     "espresso_machine": espresso_machine,
     "coffee_plant": coffee_plant,
     "roaster": roaster,

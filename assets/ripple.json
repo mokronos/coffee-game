@@ -1,0 +1,332 @@
+{
+ "frames": [
+  {
+   "filename": "ripple 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 1.aseprite",
+   "frame": {
+    "x": 44,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 2.aseprite",
+   "frame": {
+    "x": 88,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 3.aseprite",
+   "frame": {
+    "x": 132,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 4.aseprite",
+   "frame": {
+    "x": 176,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 5.aseprite",
+   "frame": {
+    "x": 220,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 6.aseprite",
+   "frame": {
+    "x": 264,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 7.aseprite",
+   "frame": {
+    "x": 308,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 8.aseprite",
+   "frame": {
+    "x": 352,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 9.aseprite",
+   "frame": {
+    "x": 396,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 10.aseprite",
+   "frame": {
+    "x": 440,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 11.aseprite",
+   "frame": {
+    "x": 484,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 12.aseprite",
+   "frame": {
+    "x": 528,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 13.aseprite",
+   "frame": {
+    "x": 572,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 14.aseprite",
+   "frame": {
+    "x": 616,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 15.aseprite",
+   "frame": {
+    "x": 660,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 16.aseprite",
+   "frame": {
+    "x": 704,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 17.aseprite",
+   "frame": {
+    "x": 748,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 18.aseprite",
+   "frame": {
+    "x": 792,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 19.aseprite",
+   "frame": {
+    "x": 836,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 20.aseprite",
+   "frame": {
+    "x": 880,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 21.aseprite",
+   "frame": {
+    "x": 924,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 22.aseprite",
+   "frame": {
+    "x": 968,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 23.aseprite",
+   "frame": {
+    "x": 1012,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 24.aseprite",
+   "frame": {
+    "x": 1056,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 25.aseprite",
+   "frame": {
+    "x": 1100,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 26.aseprite",
+   "frame": {
+    "x": 1144,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 27.aseprite",
+   "frame": {
+    "x": 1188,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 28.aseprite",
+   "frame": {
+    "x": 1232,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  },
+  {
+   "filename": "ripple 29.aseprite",
+   "frame": {
+    "x": 1276,
+    "y": 0,
+    "w": 44,
+    "h": 22
+   },
+   "duration": 143
+  }
+ ],
+ "meta": {
+  "image": "ripple.png",
+  "size": {
+   "w": 1320,
+   "h": 22
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "a",
+    "from": 0,
+    "to": 9,
+    "direction": "forward"
+   },
+   {
+    "name": "b",
+    "from": 10,
+    "to": 19,
+    "direction": "forward"
+   },
+   {
+    "name": "c",
+    "from": 20,
+    "to": 29,
+    "direction": "forward"
+   }
+  ]
+ }
+}

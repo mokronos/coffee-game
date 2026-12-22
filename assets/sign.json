@@ -1,0 +1,94 @@
+{
+ "frames": [
+  {
+   "filename": "sign 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 36
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "sign 1.aseprite",
+   "frame": {
+    "x": 32,
+    "y": 0,
+    "w": 32,
+    "h": 36
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "sign 2.aseprite",
+   "frame": {
+    "x": 64,
+    "y": 0,
+    "w": 32,
+    "h": 36
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "sign 3.aseprite",
+   "frame": {
+    "x": 96,
+    "y": 0,
+    "w": 32,
+    "h": 36
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "sign 4.aseprite",
+   "frame": {
+    "x": 128,
+    "y": 0,
+    "w": 32,
+    "h": 36
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "sign.png",
+  "size": {
+   "w": 160,
+   "h": 36
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "field",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   },
+   {
+    "name": "river",
+    "from": 1,
+    "to": 1,
+    "direction": "forward"
+   },
+   {
+    "name": "roast",
+    "from": 2,
+    "to": 2,
+    "direction": "forward"
+   },
+   {
+    "name": "market",
+    "from": 3,
+    "to": 3,
+    "direction": "forward"
+   },
+   {
+    "name": "forest",
+    "from": 4,
+    "to": 4,
+    "direction": "forward"
+   }
+  ]
+ }
+}

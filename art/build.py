@@ -1,23 +1,30 @@
-"""Render every hero: assets/<name>.png + .json (Aseprite sheet format), plus a contact sheet for review.
+"""Render sprites: assets/<name>.png + .json (Aseprite sheet format), all sheets merged into sheets.json for the game,
+and optionally a contact sheet for review.
 
 Usage: build.py [contact-sheet.png] [name ...]
 """
 import json
 import sys
+from multiprocessing import Pool
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
+from nature import NATURE
+from people import PEOPLE
 from props import PROPS
 from sprites import HEROES
+from town import TOWN
+from ui import UI
 
 ROOT = Path(__file__).resolve().parent.parent
 BG = (112, 128, 104)
+ALL = HEROES | PROPS | NATURE | TOWN | PEOPLE | UI
 
 
 def build(name):
-    anims = (HEROES | PROPS)[name]()
+    anims = ALL[name]()
     frames, tags = [], []
     for tag, (fps, canvases) in anims.items():
         tags.append({"name": tag, "from": len(frames), "to": len(frames) + len(canvases) - 1, "direction": "forward"})
@@ -34,6 +41,17 @@ def build(name):
     return frames, tags
 
 
+def merge():
+    """One small index of all sheets for the game."""
+    merged = {}
+    for name in ALL:
+        sheet = json.loads((ROOT / "assets" / f"{name}.json").read_text())
+        first = sheet["frames"][0]["frame"]
+        tags = {t["name"]: [t["from"], t["to"], sheet["frames"][t["from"]]["duration"]] for t in sheet["meta"]["frameTags"]}
+        merged[name] = {"width": first["w"], "height": first["h"], "frames": len(sheet["frames"]), "tags": tags}
+    (ROOT / "assets" / "sheets.json").write_text(json.dumps(merged, separators=(",", ":")))
+
+
 def on_bg(c, scale):
     im = Image.new("RGBA", (c.w, c.h), BG)
     im.alpha_composite(Image.fromarray(c.a))
@@ -41,18 +59,15 @@ def on_bg(c, scale):
 
 
 if __name__ == "__main__":
-    out, names = (sys.argv[1] if len(sys.argv) > 1 else None), sys.argv[2:] or list(HEROES | PROPS)
-    rows = []
-    for name in names:
-        frames, tags = build(name)
-        step = max(1, len(frames) // 6) if len(tags) == 1 else 1
-        picks = [frames[i][0] for i in range(0, len(frames), step)]
-        if name == "barista":
-            picks = [frames[i][0] for i in (0, 7, 12, 13, 14, 16, 17, 20, 21, 22)]
-        if name == "coffee_plant":
-            picks = [frames[i][0] for i in (0, 1, 2, 3, 4, 7, 11)]
-        rows.append([on_bg(c, 6) for c in picks[:10]])
+    out, names = (sys.argv[1] if len(sys.argv) > 1 else None), sys.argv[2:] or list(ALL)
+    with Pool(3) as pool:
+        built = pool.map(build, names, chunksize=1)
+    merge()
     if out:
+        rows = []
+        for frames, tags in built:
+            step = max(1, len(frames) // 14)
+            rows.append([on_bg(c, 3) for c, _ in frames[::step]])
         W = max(sum(i.width + 6 for i in r) for r in rows)
         H = sum(r[0].height + 6 for r in rows)
         sheet, y = Image.new("RGB", (W, H), (40, 34, 44)), 0

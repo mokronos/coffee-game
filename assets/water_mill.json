@@ -1,0 +1,100 @@
+{
+ "frames": [
+  {
+   "filename": "water_mill 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 120,
+    "h": 100
+   },
+   "duration": 100
+  },
+  {
+   "filename": "water_mill 1.aseprite",
+   "frame": {
+    "x": 120,
+    "y": 0,
+    "w": 120,
+    "h": 100
+   },
+   "duration": 100
+  },
+  {
+   "filename": "water_mill 2.aseprite",
+   "frame": {
+    "x": 240,
+    "y": 0,
+    "w": 120,
+    "h": 100
+   },
+   "duration": 100
+  },
+  {
+   "filename": "water_mill 3.aseprite",
+   "frame": {
+    "x": 360,
+    "y": 0,
+    "w": 120,
+    "h": 100
+   },
+   "duration": 100
+  },
+  {
+   "filename": "water_mill 4.aseprite",
+   "frame": {
+    "x": 480,
+    "y": 0,
+    "w": 120,
+    "h": 100
+   },
+   "duration": 100
+  },
+  {
+   "filename": "water_mill 5.aseprite",
+   "frame": {
+    "x": 600,
+    "y": 0,
+    "w": 120,
+    "h": 100
+   },
+   "duration": 100
+  },
+  {
+   "filename": "water_mill 6.aseprite",
+   "frame": {
+    "x": 720,
+    "y": 0,
+    "w": 120,
+    "h": 100
+   },
+   "duration": 100
+  },
+  {
+   "filename": "water_mill 7.aseprite",
+   "frame": {
+    "x": 840,
+    "y": 0,
+    "w": 120,
+    "h": 100
+   },
+   "duration": 100
+  }
+ ],
+ "meta": {
+  "image": "water_mill.png",
+  "size": {
+   "w": 960,
+   "h": 100
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "turn",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ]
+ }
+}

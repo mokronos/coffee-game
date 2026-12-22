@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "fence 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 34,
+    "h": 24
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "fence.png",
+  "size": {
+   "w": 34,
+   "h": 24
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "fence",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "back_bar 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 116,
+    "h": 26
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "back_bar.png",
+  "size": {
+   "w": 116,
+   "h": 26
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "bar",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

@@ -1,0 +1,106 @@
+{
+ "frames": [
+  {
+   "filename": "tool_machine 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 92,
+    "h": 88
+   },
+   "duration": 200
+  },
+  {
+   "filename": "tool_machine 1.aseprite",
+   "frame": {
+    "x": 92,
+    "y": 0,
+    "w": 92,
+    "h": 88
+   },
+   "duration": 200
+  },
+  {
+   "filename": "tool_machine 2.aseprite",
+   "frame": {
+    "x": 184,
+    "y": 0,
+    "w": 92,
+    "h": 88
+   },
+   "duration": 200
+  },
+  {
+   "filename": "tool_machine 3.aseprite",
+   "frame": {
+    "x": 276,
+    "y": 0,
+    "w": 92,
+    "h": 88
+   },
+   "duration": 200
+  },
+  {
+   "filename": "tool_machine 4.aseprite",
+   "frame": {
+    "x": 368,
+    "y": 0,
+    "w": 92,
+    "h": 88
+   },
+   "duration": 200
+  },
+  {
+   "filename": "tool_machine 5.aseprite",
+   "frame": {
+    "x": 460,
+    "y": 0,
+    "w": 92,
+    "h": 88
+   },
+   "duration": 200
+  },
+  {
+   "filename": "tool_machine 6.aseprite",
+   "frame": {
+    "x": 552,
+    "y": 0,
+    "w": 92,
+    "h": 88
+   },
+   "duration": 200
+  },
+  {
+   "filename": "tool_machine 7.aseprite",
+   "frame": {
+    "x": 644,
+    "y": 0,
+    "w": 92,
+    "h": 88
+   },
+   "duration": 200
+  }
+ ],
+ "meta": {
+  "image": "tool_machine.png",
+  "size": {
+   "w": 736,
+   "h": 88
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "idle",
+    "from": 0,
+    "to": 3,
+    "direction": "forward"
+   },
+   {
+    "name": "lit",
+    "from": 4,
+    "to": 7,
+    "direction": "forward"
+   }
+  ]
+ }
+}

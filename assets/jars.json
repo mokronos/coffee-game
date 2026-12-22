@@ -1,0 +1,270 @@
+{
+ "frames": [
+  {
+   "filename": "jars 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 26,
+    "h": 30
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "jars 1.aseprite",
+   "frame": {
+    "x": 26,
+    "y": 0,
+    "w": 26,
+    "h": 30
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "jars 2.aseprite",
+   "frame": {
+    "x": 52,
+    "y": 0,
+    "w": 26,
+    "h": 30
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "jars 3.aseprite",
+   "frame": {
+    "x": 78,
+    "y": 0,
+    "w": 26,
+    "h": 30
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "jars 4.aseprite",
+   "frame": {
+    "x": 104,
+    "y": 0,
+    "w": 26,
+    "h": 30
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "jars 5.aseprite",
+   "frame": {
+    "x": 130,
+    "y": 0,
+    "w": 26,
+    "h": 30
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "jars 6.aseprite",
+   "frame": {
+    "x": 156,
+    "y": 0,
+    "w": 26,
+    "h": 30
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "jars 7.aseprite",
+   "frame": {
+    "x": 182,
+    "y": 0,
+    "w": 26,
+    "h": 30
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "jars 8.aseprite",
+   "frame": {
+    "x": 208,
+    "y": 0,
+    "w": 26,
+    "h": 30
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "jars 9.aseprite",
+   "frame": {
+    "x": 234,
+    "y": 0,
+    "w": 26,
+    "h": 30
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "jars 10.aseprite",
+   "frame": {
+    "x": 260,
+    "y": 0,
+    "w": 26,
+    "h": 30
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "jars 11.aseprite",
+   "frame": {
+    "x": 286,
+    "y": 0,
+    "w": 26,
+    "h": 30
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "jars 12.aseprite",
+   "frame": {
+    "x": 312,
+    "y": 0,
+    "w": 26,
+    "h": 30
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "jars 13.aseprite",
+   "frame": {
+    "x": 338,
+    "y": 0,
+    "w": 26,
+    "h": 30
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "jars 14.aseprite",
+   "frame": {
+    "x": 364,
+    "y": 0,
+    "w": 26,
+    "h": 30
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "jars 15.aseprite",
+   "frame": {
+    "x": 390,
+    "y": 0,
+    "w": 26,
+    "h": 30
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "jars.png",
+  "size": {
+   "w": 416,
+   "h": 30
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "sugar",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   },
+   {
+    "name": "sugar_lit",
+    "from": 1,
+    "to": 1,
+    "direction": "forward"
+   },
+   {
+    "name": "cinnamon",
+    "from": 2,
+    "to": 2,
+    "direction": "forward"
+   },
+   {
+    "name": "cinnamon_lit",
+    "from": 3,
+    "to": 3,
+    "direction": "forward"
+   },
+   {
+    "name": "sweet_milk",
+    "from": 4,
+    "to": 4,
+    "direction": "forward"
+   },
+   {
+    "name": "sweet_milk_lit",
+    "from": 5,
+    "to": 5,
+    "direction": "forward"
+   },
+   {
+    "name": "ice",
+    "from": 6,
+    "to": 6,
+    "direction": "forward"
+   },
+   {
+    "name": "ice_lit",
+    "from": 7,
+    "to": 7,
+    "direction": "forward"
+   },
+   {
+    "name": "berry",
+    "from": 8,
+    "to": 8,
+    "direction": "forward"
+   },
+   {
+    "name": "berry_lit",
+    "from": 9,
+    "to": 9,
+    "direction": "forward"
+   },
+   {
+    "name": "flower",
+    "from": 10,
+    "to": 10,
+    "direction": "forward"
+   },
+   {
+    "name": "flower_lit",
+    "from": 11,
+    "to": 11,
+    "direction": "forward"
+   },
+   {
+    "name": "glowcap",
+    "from": 12,
+    "to": 12,
+    "direction": "forward"
+   },
+   {
+    "name": "glowcap_lit",
+    "from": 13,
+    "to": 13,
+    "direction": "forward"
+   },
+   {
+    "name": "water",
+    "from": 14,
+    "to": 14,
+    "direction": "forward"
+   },
+   {
+    "name": "water_lit",
+    "from": 15,
+    "to": 15,
+    "direction": "forward"
+   }
+  ]
+ }
+}

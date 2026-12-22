@@ -63,6 +63,7 @@ fn trade(controls: Res<Controls>, mut list: ResMut<List>, mut remark: ResMut<Rem
         (_, Ware::Seed(_)) => "Water it every day and it'll be ripe in four.",
         (_, Ware::Material(_)) => "You know there's plenty of that lying around? Pleasure doing business.",
         (_, Ware::Upgrade(_)) => "Ooh, the good stuff! It'll be there before you are.",
+        (_, Ware::Page(_)) => "No idea what it says, I sell carrots. It hangs at your bench now.",
         (_, Ware::Sell(_)) => "Handmade! I know somebody who knows somebody who collects these.",
     };
     let count = play.wares().len();
@@ -97,6 +98,7 @@ fn show_wares(mut commands: Commands, ui: Ui, list: Res<List>, remark: Res<Remar
                         Ware::Seed(v) => cell.spawn(ui.icon(&seed_icon(v), 2.0)),
                         Ware::Material(m) => cell.spawn(ui.icon(m.id(), 2.0)),
                         Ware::Upgrade(u) => cell.spawn(ui.tagged("gadget_icons", gadget(u), 1.5)),
+                        Ware::Page(_) => cell.spawn(ui.tagged("gadget_icons", "page", 1.5)),
                         Ware::Sell(c) => cell.spawn(ui.picture("wares", play.cupboard[c].frame(), 2.0)),
                     };
                 });
@@ -120,15 +122,19 @@ fn gadget(upgrade: Upgrade) -> &'static str {
         Upgrade::AutoRake => "auto_rake",
         Upgrade::AutoMill => "auto_mill",
         Upgrade::AutoRoaster => "auto_roaster",
+        Upgrade::Pot => "pot",
+        Upgrade::Filter => "filter",
+        Upgrade::Jugs => "jugs",
     }
 }
 
 fn describe(ware: Ware, play: &Play) -> (String, String) {
     match ware {
-        Ware::Milk => ("Milk".into(), format!("One latte's worth. You have {}.", play.milk)),
+        Ware::Milk => ("Milk".into(), format!("One cup's worth. You have {}.", play.milk)),
         Ware::Seed(v) => (format!("{} seed", v.name()), v.notes().into()),
         Ware::Material(m) => (m.name().into(), format!("{} You have {}.", m.about(), play.materials(m))),
         Ware::Upgrade(u) => (u.name().into(), u.about().into()),
+        Ware::Page(d) => ("A recipe page".into(), format!("Somebody's way of making coffee. {}.", d.recipe().map_or("", |r| r.origin))),
         Ware::Sell(i) => {
             let cup = &play.cupboard[i];
             (format!("Sell: {}", cup.name()), format!("{} From your shelf.", quality_words(cup.quality)))

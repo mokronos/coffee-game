@@ -43,6 +43,7 @@ pub enum Action {
     TooEarly,
     Pet,
     Gather(usize, Material),
+    Search(usize),
     Throw,
     LightKiln,
     OpenKiln,
@@ -64,7 +65,7 @@ impl Action {
         match self {
             Self::Plant(..) | Self::Water(_) | Self::Collect(_) | Self::Spread(_) => 0.34,
             Self::Rake(_) => 0.6,
-            Self::Gather(..) => 0.4,
+            Self::Gather(..) | Self::Search(_) => 0.4,
             Self::LightKiln | Self::OpenKiln => 0.3,
             _ => 0.0,
         }
@@ -132,7 +133,8 @@ fn chore(play: &Play, seed: &mut Seed, spot: &Spot) -> Option<(Action, String)> 
             }
         }
         SpotKind::Roast if has(Form::Green) => say(Action::Roast, "Roast beans"),
-        SpotKind::Brew if play.cup.is_none() && play.pantry.count(|f| matches!(f, Form::Roasted(_))) > 0 => say(Action::Brew, "Make a coffee"),
+        SpotKind::Brew if play.cup.is_none() => say(Action::Brew, "Make coffee"),
+        SpotKind::Page if play.is_hidden(i) => say(Action::Search(i), "Reach into the bush"),
         SpotKind::Sign => say(Action::Sign, if play.open { "Close the cafe" } else { "Open the cafe" }),
         SpotKind::Market => say(Action::Market, "Shop at the market"),
         SpotKind::Home if play.can_sleep() => say(Action::Sleep, "Go to bed"),
@@ -313,7 +315,7 @@ fn finish(
         }
         Action::Wash => next.set(Mode::Wash),
         Action::Roast => next.set(Mode::Roast),
-        Action::Brew => next.set(Mode::Brew),
+        Action::Brew => next.set(Mode::Bench),
         Action::Market => next.set(Mode::Market),
         Action::Sleep => next.set(Mode::Night),
         Action::TooEarly => {
@@ -323,6 +325,7 @@ fn finish(
                 name: "Not tired yet".into(),
                 role: String::new(),
                 hearts: None,
+                page: None,
                 text: format!("You can go to bed from {} o'clock. If you would like time to pass, sit down on a bench.", BEDTIME as u32),
             });
             next.set(Mode::Talk);
@@ -338,6 +341,20 @@ fn finish(
             fx.puff(puff, at, 4.0, 12);
             fx.icon(at, item.id());
             fx.text(at, format!("+{amount} {}", item.name().to_lowercase()), gold);
+        }
+        Action::Search(i) => {
+            let Some(recipe) = play.search(i) else { return };
+            let pieces = play.pieces(recipe.drink);
+            let text = match recipe.pieces() {
+                1 => "Somebody hid it here a long time ago. It hangs at your coffee bench now, and there is a copy in the notebook.".into(),
+                whole if pieces < whole => format!("Half a page, or less. The rest has to be somewhere. Piece {pieces} of {whole}."),
+                _ => "That was the last piece. Now it makes sense. More or less.".to_string(),
+            };
+            fx.sounds.play("paper_found");
+            fx.puff(Puff::Leaf, at, 10.0, 16);
+            fx.puff(Puff::Spark, at, 16.0, 12);
+            fx.commands.insert_resource(Talk { face: Face::Thing("letter".into()), name: "A page from a recipe book".into(), role: "found in a bush".into(), hearts: None, page: Some((recipe, pieces)), text });
+            next.set(Mode::Talk);
         }
         Action::Throw => next.set(Mode::Potter),
         Action::LightKiln => {
@@ -380,25 +397,28 @@ fn finish(
 pub struct Asked(pub Entity, pub Request);
 
 /// The first time something new is in the bag, a note says what it is for.
-fn explain(mut commands: Commands, mut play: ResMut<Play>, swing: Res<Swing>, mut next: ResMut<NextState<Mode>>) {
+fn explain(mut commands: Commands, mut play: ResMut<Play>, map: Res<Map>, swing: Res<Swing>, mut next: ResMut<NextState<Mode>>) {
     if swing.0.is_some() {
         return;
     }
+    let cafe = map.spot(SpotKind::Brew, 0).at();
+    let way = |kind| Map::bearing(cafe, map.spot(kind, 0).at());
     let beans = play.pantry.iter().map(|b| {
         let (id, name, text) = match b.form {
-            Form::Cherry => ("cherry", "Coffee cherries", "Inside every cherry sit two coffee beans. The water mill by the river washes them out. Follow the arrow, or look up the whole way from cherry to cup in Alma's notebook (J)."),
-            Form::Washed => ("washed", "Washed beans", "They are wet and a bit slippery. Spread them on a drying bed at the sun patio, and turn them when they ask for it."),
-            Form::Green => ("green", "Green coffee", "Dry, hard and grassy. Nobody wants to drink that yet. The roaster at the brick yard turns it brown."),
-            Form::Roasted(_) => ("roasted", "Roasted beans", "Ready for a cup! Open the cafe with the sign at the terrace, take an order at the counter, and make it at the espresso machine."),
+            Form::Cherry => ("cherry", "Coffee cherries", format!("Inside every cherry sit two coffee beans. The water mill washes them out. It turns in the river, {} of your cafe. The whole way from cherry to cup is in Alma's notebook (J).", way(SpotKind::Wash))),
+            Form::Unripe => ("unripe", "Green cherries", "Picked too early. No good for the mill, and the birds don't want them either. Still, Alma's shopping list says \"green ones\", underlined twice.".to_string()),
+            Form::Washed => ("washed", "Washed beans", format!("They are wet and a bit slippery. They want to lie in the sun, on the beds at the patio {} of your cafe, and be turned now and then.", way(SpotKind::Bed))),
+            Form::Green => ("green", "Green coffee", format!("Dry, hard and grassy. Nobody wants to drink that yet. They need fire. The roaster stands in the brick yard, {} of your cafe.", way(SpotKind::Roast))),
+            Form::Roasted(_) => ("roasted", "Roasted beans", "Ready for a cup! The coffee bench is inside your cafe. Two of Alma's pages still hang there. When you turn the sign on the terrace, guests will come.".to_string()),
         };
         (id, bean_icon(b), name, text)
     });
-    let finds = Material::ALL.into_iter().filter(|&m| play.materials(m) > 0).map(|m| (m.id(), m.id().to_string(), m.name(), m.about()));
-    let cup = play.cupboard.first().map(|_| ("cup", "vase".to_string(), "Handmade cups", "They wait on the wall of your cafe. Guests get the one that suits their drink best, enjoy it more and pay more. You can also sell cups at the market."));
-    let stored = play.storage.first().map(|_| ("furniture", "hammer".to_string(), "A piece of furniture", "It is in your store room. Stand at your cafe and press B to put it up, move things around or change their colour."));
-    let seed = play.seeds.iter().find(|(id, n)| **id > 0 && **n > 0).map(|(id, _)| ("seed", seed_icon(Variety::ALL[*id as usize]), "A new kind of seed", "Plant it on a free plot in the field and water it every day. Q switches between your seeds."));
+    let finds = Material::ALL.into_iter().filter(|&m| play.materials(m) > 0).map(|m| (m.id(), m.id().to_string(), m.name(), m.about().to_string()));
+    let cup = play.cupboard.first().map(|_| ("cup", "vase".to_string(), "Handmade cups", "They wait on the wall of your cafe. Guests get the one that suits their drink best, enjoy it more and pay more. You can also sell cups at the market.".to_string()));
+    let stored = play.storage.first().map(|_| ("furniture", "hammer".to_string(), "A piece of furniture", "It is in your store room. Stand at your cafe and press B to put it up, move things around or change their colour.".to_string()));
+    let seed = play.seeds.iter().find(|(id, n)| **id > 0 && **n > 0).map(|(id, _)| ("seed", seed_icon(Variety::ALL[*id as usize]), "A new kind of seed", "Plant it on a free plot in the field and water it every day. Q switches between your seeds.".to_string()));
     let Some((id, icon, name, text)) = beans.chain(finds).chain(cup).chain(stored).chain(seed).find(|(id, ..)| !play.knows(id)) else { return };
-    commands.insert_resource(Talk { face: Face::Thing(icon), name: name.into(), role: "something new".into(), hearts: None, text: text.into() });
+    commands.insert_resource(Talk { face: Face::Thing(icon), name: name.into(), role: "something new".into(), hearts: None, page: None, text });
     play.learn(id);
     next.set(Mode::Talk);
 }

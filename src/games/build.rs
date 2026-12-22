@@ -208,5 +208,5 @@ fn finish(work: &mut Work, play: &mut Play, ui: &Ui, fx: &mut Fx) {
         1 => "One nail is bent. ",
         _ => "Some nails are bent. ",
     };
-    outcome(&mut fx.commands, ui, Mode::Hammer, work.kind.name(), quality, &format!("{} {why}Put it up at your cafe with B, in any colour you like.", quality_words(quality)));
+    outcome(&mut fx.commands, ui, Mode::Hammer, None, work.kind.name(), quality, &format!("{} {why}Put it up at your cafe with B, in any colour you like.", quality_words(quality)));
 }

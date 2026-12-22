@@ -1,8 +1,10 @@
 use bevy::prelude::*;
+use coffee_sim::recipes::Recipe;
 
 use crate::{
     Mode,
     controls::{Control, Controls, YES},
+    paper::card,
     settings::{Settings, TEXT_SPEEDS},
     sound::Sounds,
     ui::{INK, RUST, Ui},
@@ -22,6 +24,8 @@ pub struct Talk {
     pub role: String,
     /// Friendship from 0 to 5 for people who live here.
     pub hearts: Option<usize>,
+    /// A recipe page that is handed over, and how many pieces of it you have.
+    pub page: Option<(&'static Recipe, u8)>,
     pub text: String,
 }
 
@@ -71,6 +75,10 @@ fn open(mut commands: Commands, ui: Ui, talk: Res<Talk>, mut sounds: Sounds) {
             None
         }
     };
+    if let Some((recipe, pieces)) = talk.page {
+        let spot = Node { position_type: PositionType::Absolute, top: px(14), width: percent(100), justify_content: JustifyContent::Center, ..default() };
+        commands.spawn((DespawnOnExit(Mode::Talk), spot)).with_children(|spot| card(spot, &ui, recipe, pieces, 4.2));
+    }
     commands.spawn((DespawnOnExit(Mode::Talk), ui.frame(true), panel)).with_children(|panel| {
         match &talk.face {
             Face::Person(index) => panel.spawn(ui.face(*index, 5.0)),

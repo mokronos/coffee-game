@@ -1,8 +1,9 @@
 """One-shots and short loops. Each function takes its own random source and returns mono samples."""
 import numpy as np
 
-from dsp import (SR, TAU, add, bubbles, bump, clock, drift, env, glide, hz, low, high, modes, noise, room,
-                 samples, sequence, shape, soften, sweep, tone)
+from dsp import (SR, TAU, add, bubble, bubbles, bump, clock, drift, env, glide, hz, low, modes, noise, room,
+                 samples, sequence, soften, sweep, tone)
+from recordings import clip, faded, ring, sparser
 from voices import kalimba, musicbox, nylon, pad
 
 
@@ -144,27 +145,41 @@ def milk(r):
     return 0.09 * stream + 0.6 * bubbles(r, seconds, 95, 330, 950) + 0.012 * noise(r, seconds, 1200, 3000, 1)
 
 
+def recorded(name, start, seconds, lo, hi, order=3):
+    """A stretch of a recording in mono."""
+    return clip(name, start, seconds, lo, hi, order).mean(axis=0)
+
+
 def roast_fire(r):
-    seconds = 3.0
-    roar = noise(r, seconds, 70, 260) * drift(r, seconds, 3, 0.45, 1)
-    air = noise(r, seconds, 300, 1400, 1) * drift(r, seconds, 4, 0.3, 1)
-    spit = lambda: burst(r, 0.04, r.uniform(500, 1100), r.uniform(1800, 3800), 0.0008, r.uniform(0.002, 0.008))
-    crackle = grains(r, seconds, 20, spit, ring=True) + 0.4 * grains(r, seconds, 60, lambda: bean(r, 900, 2600), ring=True)
-    return 0.3 * roar + 0.09 * air + 0.38 * crackle
+    return ring(sparser(recorded("campfire", 0, 14, 900, 3400), 40), 12)
 
 
 def mill_wheel(r):
-    seconds = 3.0
-    water = 0.1 * noise(r, seconds, 300, 1700, 1) * drift(r, seconds, 3, 0.6, 1) + 0.55 * bubbles(r, seconds, 70, 280, 1200)
-    for i in range(4):
-        at = i * seconds / 4 + r.normal(0, 0.012)
-        add(water, at, knock(r, 105 * r.uniform(0.95, 1.06), 0.06, 0.8, 0.4) * 0.3, ring=True)
-        add(water, at + 0.12, bubbles(r, 0.3, 90, 300, 1100, ring=False) * 0.6, ring=True)
-    for at in (0.5, 2.0):
-        n = samples(0.42)
-        creak = shape(np.sign(tone(glide([(0, 88), (0.2, 112), (0.42, 96)], 0.42))) * 0.3, lambda f: low(900)(f) * high(300)(f))
-        add(water, at, creak * bump(n, 0.4) * 0.14, ring=True)
+    """Water running off the paddles, and the soft knock of one of them now and then."""
+    seconds = 9
+    water = sum(ring(sparser(recorded("stream", start, 11, 500, 3500), 20), seconds) for start in (0, 60))
+    water /= np.max(np.abs(water))
+    for i in range(6):
+        add(water, i * 1.5 + r.normal(0, 0.03), knock(r, 150 * r.uniform(0.95, 1.06), 0.05, 0.5, 0.4) * r.uniform(0.08, 0.16), ring=True)
     return water
+
+
+def kettle_pour(r):
+    return ring(recorded("pour", 0.3, 3.8, 600, 4200), 3)
+
+
+def pull_pour(r):
+    return ring(recorded("tub", 0, 6, 300, 1700, 2), 5) * drift(r, 5, 2, 0.6, 1)
+
+
+def boil(r):
+    return ring(recorded("bubbling", 1, 7, 250, 2200), 6) + 0.6 * ring(recorded("bubbling", 6, 7, 250, 2200), 6)
+
+
+def steam_wand(r):
+    seconds = 3.0
+    hiss = noise(r, seconds, 800, 2200) * drift(r, seconds, 5, 0.6, 1)
+    return 0.14 * hiss + 0.35 * bubbles(r, seconds, 45, 500, 1500) + 0.1 * noise(r, seconds, 350, 900) * drift(r, seconds, 7, 0.2, 1)
 
 
 def rake(r):
@@ -300,12 +315,11 @@ def page(r):
 
 
 def wheel_spin(r):
-    seconds = 2.0
-    t = clock(seconds)
-    hum = sum(a * np.sin(TAU * f * t + r.uniform(0, TAU)) for f, a in ((58, 0.6), (87, 0.5), (116, 1), (174, 0.3), (232, 0.2)))
-    turn = 0.5 + 0.5 * np.sin(TAU * 1.5 * t)
-    clay = noise(r, seconds, 350, 1300) * (0.35 + 0.65 * turn ** 2) * drift(r, seconds, 5, 0.6, 1)
-    return 0.3 * hum * (0.9 + 0.1 * turn) + 0.15 * clay + 0.25 * bubbles(r, seconds, 16, 380, 900)
+    """Wet clay under the hands, once a turn."""
+    seconds = 4.0
+    turn = 0.5 + 0.5 * np.sin(TAU * 1.5 * clock(seconds))
+    clay = noise(r, seconds, 350, 1300) * (0.08 + 0.92 * turn ** 3) * drift(r, seconds, 3, 0.4, 1)
+    return 0.15 * clay + 0.2 * bubbles(r, seconds, 9, 380, 900)
 
 
 def kiln_light(r):
@@ -427,10 +441,103 @@ def machine(r):
     return room(r, sequence(1.7, (0, out), (0, whirr, 0.13), (1.18, ping, 0.28)), 0.3, 0.1, tail=0.05)
 
 
+def drip(r):
+    return sequence(0.3, (0, bubble(980, rise=0.18)), (0.075, bubble(1420, rise=0.15), 0.3))
+
+
+def foam_rise(r):
+    seconds = 1.1
+    fizz = sweep(r, glide([(0, 500), (0.8, 1900), (seconds, 1500)], seconds), 0.9) * bump(samples(seconds), 0.7)
+    small = bubbles(r, 0.85, 130, 600, 2000, ring=False, level=lambda x: x)
+    return sequence(1.3, (0, fizz, 0.25), (0.1, small, 0.5))
+
+
+def boil_over(r):
+    seconds = 1.3
+    hiss = sweep(r, glide([(0, 2600), (0.3, 1900), (seconds, 1200)], seconds), 1.0) * env(samples(seconds), 0.03, 0.32) * drift(r, seconds, 40, 0.5, 1)
+    spit = grains(r, 1.1, 45, lambda: burst(r, 0.03, 700, 2800, 0.0008, 0.004), lambda x: (1 - x) ** 1.5)
+    return soften(sequence(1.4, (0, hiss, 0.5), (0.02, spit, 0.45), (0, bubbles(r, 0.4, 40, 350, 1100, ring=False), 0.4)), 4000)
+
+
+def lever(r):
+    iron = lambda f, g: g * modes(r, 0.4, [f, f * 1.71, f * 2.62], [1, 0.5, 0.2], [0.06, 0.04, 0.025])
+    creak = voice(r, glide([(0, 150), (0.16, 215), (0.34, 180)], 0.34), [(650, 320, 1), (1350, 400, 0.35)], 0.03) * bump(samples(0.34), 0.5)
+    return sequence(0.75, (0, iron(690, 0.2)), (0.02, creak, 0.14), (0.36, iron(430, 0.6)), (0.36, knock(r, 140, 0.035, 1.1), 0.7), (0.42, iron(560, 0.15)))
+
+
+def ice(r):
+    cube = lambda f: modes(r, 0.35, [f, f * 1.47, f * 2.1, f * 2.9], [1, 0.6, 0.3, 0.12], [0.07, 0.045, 0.03, 0.02], 0.001)
+    drops = [(at, cube(f), gain) for at, f, gain in ((0, 1240, 0.8), (0.09, 1480, 0.5), (0.2, 1130, 0.9), (0.27, 1660, 0.35), (0.41, 1370, 0.6), (0.52, 1560, 0.25))]
+    bumps = [(at, knock(r, 330, 0.015, 0.2, 0.12), 0.25) for at in (0, 0.2, 0.41)]
+    return room(r, sequence(0.95, *drops, *bumps), 0.3, 0.12, tail=0.05)
+
+
+def sugar(r):
+    grain = lambda: burst(r, 0.012, 1300, 3600, 0.0006, 0.002)
+    fall = grains(r, 0.4, 420, grain, lambda x: np.sin(np.pi * x) ** 0.7)
+    slide = noise(r, 0.42, 1200, 3200) * bump(samples(0.42), 0.35) * 0.07
+    return soften(sequence(0.65, (0, fall, 0.35), (0, slide), (0.44, ceramic(r, 1330, 0.2, 0.04), 0.25)), 3600)
+
+
+def spice(r):
+    tick = lambda f: modes(r, 0.1, [f, f * 1.6, f * 2.3], [1, 0.5, 0.2], [0.014, 0.01, 0.006])
+    return sequence(0.45, (0, tick(860), 0.8), (0, ceramic(r, 1180, 0.3, 0.05), 0.35), (0.085, tick(1010), 0.45), (0.15, tick(930), 0.25), (0.15, ceramic(r, 1190, 0.25, 0.04), 0.12))
+
+
+def squirt(r):
+    seconds = 0.6
+    path = glide([(0, 300), (0.15, 620), (0.45, 430), (seconds, 260)], seconds)
+    wet = sweep(r, path, 0.7) * bump(len(path), 0.35, 0.8) * (0.65 + 0.35 * tone(glide([(0, 34), (seconds, 21)], seconds)))
+    return sequence(0.8, (0, wet, 0.4), (0.04, bubbles(r, 0.5, 40, 260, 700, ring=False), 0.45), (0.56, bubble(420, rise=0.1), 0.4))
+
+
+def dial(r):
+    return sequence(0.12, (0, modes(r, 0.08, [1150, 1870, 2760], [1, 0.5, 0.2], [0.009, 0.006, 0.004])), (0, knock(r, 300, 0.012, 0.3, 0.1), 0.5),
+                    (0.028, modes(r, 0.06, [1380, 2210], [1, 0.4], [0.006, 0.004]), 0.35))
+
+
+def cup_down(r):
+    return faded(recorded("cups", 0.55, 0.5, 130, 4500), 0.004, 0.3)
+
+
+def pour_out(r):
+    stream = faded(recorded("pour", 0.6, 1.05, 400, 3200), 0.12, 0.3)
+    return sequence(1.3, (0, stream), (1.02, bubble(760, rise=0.15), 0.25), (1.14, bubble(910, rise=0.15), 0.14))
+
+
+def sink(r):
+    fall = recorded("tub", 1, 1.0, 300, 2600)
+    gurgle = bubbles(r, 0.75, 40, 230, 620, ring=False, level=lambda x: np.sin(np.pi * x))
+    return sequence(1.6, (0, fall * env(len(fall), 0.03, 0.4)), (0.6, gurgle, 0.5))
+
+
+def rustle(r):
+    return faded(recorded("leaves", 0.15, 1.05, 500, 4000), 0.08, 0.4)
+
+
+def paper_found(r):
+    out = np.zeros(samples(1.9))
+    add(out, 0, 0.5 * faded(recorded("paper", 0.5, 1.1, 450, 4000), 0.05, 0.25))
+    for i, midi in enumerate((81, 86, 90)):
+        add(out, 0.85 + 0.09 * i, musicbox(midi, 0, 0.3 - 0.04 * i, r))
+    return room(r, out * np.minimum(1, (1.9 - clock(1.9)) / 0.5), 0.8, 0.25, tail=0.2)
+
+
+def discover(r):
+    seconds = 2.1
+    out = melody(r, kalimba, [(0, 74), (0.1, 78), (0.2, 81), (0.36, 79), (0.46, 81), (0.6, 86)], seconds, 0.75, 0.9)
+    out += 0.5 * melody(r, nylon, [(0, 50), (0.2, 57), (0.36, 55), (0.6, 62), (0.61, 66)], seconds, 0.7, 0.9)
+    out += 0.35 * melody(r, musicbox, [(0.6, 90), (0.7, 93), (0.8, 98)], seconds, 0.5, 0.9)
+    for midi in (57, 62, 66):
+        add(out, 0.45, pad(midi, 0.7, 0.15, r)[:len(out) - samples(0.45)])
+    return room(r, out * np.minimum(1, (seconds - clock(seconds)) / 0.6), 1.0, 0.26, tail=0.2)
+
+
 EFFECTS = {f.__name__: f for f in (
     step_grass, step_stone, step_wood, step_dirt, dash, water_pour, plant, dig, pickup, pop, pick_bad, wash_bean, crack, tamp,
     rake, spread, success, dull, coin, doorbell, sip, purr, chicken, bird_flap, ui_move, ui_yes, ui_no, page, kiln_light,
-    kiln_open, saw, hammer_good, hammer_bad, place, lift, sign_flip, sleep, wake, quest, wish, sit, splash, machine)}
+    kiln_open, saw, hammer_good, hammer_bad, place, lift, sign_flip, sleep, wake, quest, wish, sit, splash, machine,
+    drip, foam_rise, boil_over, lever, ice, sugar, spice, squirt, dial, cup_down, pour_out, sink, rustle, paper_found, discover)}
 EFFECTS |= {f"star{i + 1}": star(midi, 3 if i == 4 else 0) for i, midi in enumerate((74, 76, 78, 81, 86))}
 EFFECTS |= {"talk_low": talk(155, 0.9), "talk_mid": talk(235, 1.05), "talk_high": talk(345, 1.2)}
-LOOPS = {f.__name__: f for f in (grind, brew, milk, roast_fire, mill_wheel, wheel_spin)}
+LOOPS = {f.__name__: f for f in (grind, brew, milk, roast_fire, mill_wheel, wheel_spin, kettle_pour, pull_pour, boil, steam_wand)}

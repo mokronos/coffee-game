@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "steam_wand 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 29,
+    "h": 90
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "steam_wand.png",
+  "size": {
+   "w": 29,
+   "h": 90
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "wand",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

@@ -23,7 +23,7 @@ impl Grid {
 
     fn cells(&self, (x0, y0, x1, y1): Rect) -> impl Iterator<Item = usize> + use<> {
         let (cell, width, height) = (self.cell, self.width, self.height());
-        let span = move |a: i32, b: i32, end: usize| ((a as f32 / cell).max(0.0) as usize)..((b as f32 / cell).ceil().max(0.0) as usize).min(end);
+        let span = move |a: i32, b: i32, end: usize| ((a as f32 / cell).round().max(0.0) as usize)..((b as f32 / cell).round().max(0.0) as usize).min(end);
         span(y0, y1, height).flat_map(move |y| span(x0, x1, width).map(move |x| y * width + x))
     }
 

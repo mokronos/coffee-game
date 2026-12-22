@@ -1,0 +1,46 @@
+{
+ "frames": [
+  {
+   "filename": "tool_cup 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 34,
+    "h": 30
+   },
+   "duration": 200
+  },
+  {
+   "filename": "tool_cup 1.aseprite",
+   "frame": {
+    "x": 34,
+    "y": 0,
+    "w": 34,
+    "h": 30
+   },
+   "duration": 200
+  }
+ ],
+ "meta": {
+  "image": "tool_cup.png",
+  "size": {
+   "w": 68,
+   "h": 30
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "idle",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   },
+   {
+    "name": "lit",
+    "from": 1,
+    "to": 1,
+    "direction": "forward"
+   }
+  ]
+ }
+}

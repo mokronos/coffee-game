@@ -64,21 +64,12 @@ impl Branch {
         self.time >= SECONDS || self.cherries.iter().all(|c| c.picked.is_some())
     }
 
-    /// How many cherries are in the basket and how good they are.
-    pub fn harvest(&self) -> (u32, f32) {
-        let picked: Vec<Grade> = self.cherries.iter().filter_map(|c| c.picked).collect();
-        if picked.is_empty() {
-            return (0, 0.0);
-        }
-        let worth: f32 = picked
-            .iter()
-            .map(|grade| match grade {
-                Grade::Ripe => 1.0,
-                Grade::Overripe => 0.45,
-                Grade::Green => 0.2,
-            })
-            .sum();
-        (picked.len() as u32, worth / picked.len() as f32)
+    /// How many red cherries are in the basket and how good they are, and how many green ones.
+    pub fn harvest(&self) -> ((u32, f32), u32) {
+        let count = |grade| self.cherries.iter().filter(|c| c.picked == Some(grade)).count() as u32;
+        let (ripe, overripe, green) = (count(Grade::Ripe), count(Grade::Overripe), count(Grade::Green));
+        let red = ripe + overripe;
+        ((red, (ripe as f32 + 0.45 * overripe as f32) / red.max(1) as f32), green)
     }
 }
 
@@ -96,7 +87,7 @@ mod tests {
                     branch.pick(i);
                 }
             }
-            let (amount, quality) = branch.harvest();
+            let ((amount, quality), _) = branch.harvest();
             assert!(amount >= 8 && quality == 1.0, "seed {seed}: {amount} at {quality}");
         }
     }

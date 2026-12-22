@@ -12,6 +12,7 @@ pub mod map;
 pub mod material;
 pub mod pick;
 pub mod pottery;
+pub mod recipes;
 pub mod rng;
 pub mod roast;
 pub mod story;

@@ -1,0 +1,46 @@
+{
+ "frames": [
+  {
+   "filename": "tool_filter 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 54,
+    "h": 80
+   },
+   "duration": 200
+  },
+  {
+   "filename": "tool_filter 1.aseprite",
+   "frame": {
+    "x": 54,
+    "y": 0,
+    "w": 54,
+    "h": 80
+   },
+   "duration": 200
+  }
+ ],
+ "meta": {
+  "image": "tool_filter.png",
+  "size": {
+   "w": 108,
+   "h": 80
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "idle",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   },
+   {
+    "name": "lit",
+    "from": 1,
+    "to": 1,
+    "direction": "forward"
+   }
+  ]
+ }
+}

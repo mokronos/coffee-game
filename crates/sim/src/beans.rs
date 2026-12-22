@@ -78,6 +78,7 @@ impl RoastLevel {
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Form {
     Cherry,
+    Unripe,
     Washed,
     Green,
     Roasted(RoastLevel),
@@ -96,6 +97,7 @@ impl Beans {
         let variety = self.variety.name();
         match self.form {
             Form::Cherry => format!("{variety} cherries"),
+            Form::Unripe => format!("{variety} green cherries"),
             Form::Washed => format!("{variety} washed beans"),
             Form::Green => format!("{variety} green beans"),
             Form::Roasted(level) => format!("{variety} {} roast", level.name()),

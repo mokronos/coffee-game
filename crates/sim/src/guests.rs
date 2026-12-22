@@ -6,30 +6,9 @@ use crate::{
     beans::{RoastLevel, Variety},
     latte::Star,
     pottery::{Glaze, Vessel},
+    recipes::Drink,
     rng::Rng,
 };
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Drink {
-    Espresso,
-    Latte,
-}
-
-impl Drink {
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Espresso => "espresso",
-            Self::Latte => "latte",
-        }
-    }
-
-    fn base_price(self) -> f32 {
-        match self {
-            Self::Espresso => 8.0,
-            Self::Latte => 12.0,
-        }
-    }
-}
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug)]
 pub struct Coffee {
@@ -42,14 +21,26 @@ pub struct Coffee {
 }
 
 impl Coffee {
+    /// From 0 to 1, as shown in stars.
+    pub fn quality(&self) -> f32 {
+        let art = if self.drink.takes_milk() { 0.15 * self.art as u8 as f32 / 4.0 } else { 0.15 * self.shot };
+        0.3 * self.beans + 0.55 * self.shot + art
+    }
+
     pub fn name(&self) -> String {
-        format!("{} {} {}", self.variety.name(), self.roast.name(), self.drink.name())
+        if self.drink.has_roast() {
+            format!("{}, {} {}", self.drink.name(), self.variety.name(), self.roast.name())
+        } else {
+            format!("{}, {}", self.drink.name(), self.variety.name())
+        }
     }
 }
 
 #[derive(Clone, Copy, Debug)]
 pub struct Taste {
     pub drink: Drink,
+    /// What they switch to once you can make it.
+    pub other: Drink,
     pub roast: RoastLevel,
     pub favourite: Option<Variety>,
     pub glaze: Option<Glaze>,
@@ -86,11 +77,11 @@ pub struct Table {
 /// Nobody leaves angry. A coffee that misses their taste just earns less.
 pub fn judge(coffee: &Coffee, taste: &Taste, waited: f32, table: Table) -> Verdict {
     let mut parts = vec![
-        (0.35, coffee.roast.closeness(taste.roast)),
-        (0.25, coffee.beans),
-        (0.25, coffee.shot),
+        (0.3, if coffee.drink.has_roast() { coffee.roast.closeness(taste.roast) } else { 1.0 }),
+        (0.2, coffee.beans),
+        (0.35, coffee.shot),
     ];
-    if taste.drink == Drink::Latte && coffee.drink == Drink::Latte {
+    if coffee.drink == taste.drink && coffee.drink.takes_milk() {
         parts.push((0.4 * taste.art, coffee.art as u8 as f32 / 4.0));
     }
     let weight: f32 = parts.iter().map(|p| p.0).sum();
@@ -113,7 +104,7 @@ pub fn judge(coffee: &Coffee, taste: &Taste, waited: f32, table: Table) -> Verdi
         _ => Mood::Delighted,
     };
     let craft = 0.7 + 0.35 * coffee.beans + 0.35 * coffee.shot + 0.15 * coffee.art as u8 as f32;
-    let price = coffee.drink.base_price() * coffee.variety.value() * craft * (1.0 + 0.2 * delight);
+    let price = coffee.drink.worth() * coffee.variety.value() * craft * (1.0 + 0.2 * delight);
     let tip = price * ((joy - 0.45).max(0.0) * 1.1 * taste.generous) * (1.0 + table.charm / 120.0);
     Verdict {
         joy,
@@ -132,6 +123,8 @@ pub struct Villager {
     /// Usual hour of the visit.
     pub hour: f32,
     pub order: [&'static str; 2],
+    /// How they ask for their other drink.
+    pub other_order: &'static str,
     /// Polite, pleased, delighted.
     pub reactions: [&'static str; 3],
     /// Small talk, by growing friendship.
@@ -148,8 +141,8 @@ impl Villager {
     }
 }
 
-const fn taste(drink: Drink, roast: RoastLevel, favourite: Variety, glaze: Glaze, art: f32, hurry: f32, generous: f32) -> Taste {
-    Taste { drink, roast, favourite: Some(favourite), glaze: Some(glaze), art, hurry, generous }
+const fn taste(drink: Drink, other: Drink, roast: RoastLevel, favourite: Variety, glaze: Glaze, art: f32, hurry: f32, generous: f32) -> Taste {
+    Taste { drink, other, roast, favourite: Some(favourite), glaze: Some(glaze), art, hurry, generous }
 }
 
 pub const VILLAGERS: [Villager; 6] = [
@@ -157,9 +150,10 @@ pub const VILLAGERS: [Villager; 6] = [
         id: "tobi",
         name: "Tobi",
         role: "baker who has been up since three",
-        taste: taste(Drink::Latte, RoastLevel::Medium, Variety::Valley, Glaze::Sun, 0.4, 0.3, 1.0),
+        taste: taste(Drink::Latte, Drink::Cappuccino, RoastLevel::Medium, Variety::Valley, Glaze::Sun, 0.4, 0.3, 1.0),
         hour: 7.4,
         order: ["Morning! Or is it evening? A latte, medium roast. Please.", "Big latte, medium roast. My dough is resting. I am not."],
+        other_order: "Today I feel like a hat. A cappuccino, medium roast. Tall hat.",
         reactions: ["It's warm and it's coffee. That's two good things.", "Oh, that's nice. I can feel my eyebrows again.", "Marry this with a cinnamon roll and I'll cry. In a good way."],
         talk: [
             ["I've named my sourdough Gertrud. She's older than my shoes.", "If you smell burning, that's me. If you don't, also me.", "I used to sleep eight hours. I read about it once."],
@@ -171,9 +165,10 @@ pub const VILLAGERS: [Villager; 6] = [
         id: "juno",
         name: "Juno",
         role: "courier, always almost late",
-        taste: taste(Drink::Espresso, RoastLevel::Medium, Variety::Ember, Glaze::Natural, 0.0, 1.0, 1.5),
+        taste: taste(Drink::Espresso, Drink::Ristretto, RoastLevel::Medium, Variety::Ember, Glaze::Natural, 0.0, 1.0, 1.5),
         hour: 9.0,
         order: ["Espresso, medium, quick quick quick!", "One espresso! Medium! I'm parked in a hedge!"],
+        other_order: "The short one! Ristretto! Medium! You remember, it's faster!",
         reactions: ["Down it goes. Next stop!", "Ha! That's got some kick. Gotta run!", "Whoa. I could deliver the MOUNTAIN right now."],
         talk: [
             ["Can't chat! Okay, a little chat!", "Three parcels, one bridge, no brakes.", "I know every shortcut here. Two of them are rivers."],
@@ -185,9 +180,10 @@ pub const VILLAGERS: [Villager; 6] = [
         id: "ilse",
         name: "Ilse",
         role: "retired botanist",
-        taste: taste(Drink::Espresso, RoastLevel::Light, Variety::Cloud, Glaze::Sky, 0.0, 0.0, 1.0),
+        taste: taste(Drink::Espresso, Drink::Buna, RoastLevel::Light, Variety::Cloud, Glaze::Sky, 0.0, 0.0, 1.0),
         hour: 10.6,
         order: ["An espresso, lightly roasted. One wants to taste the plant.", "Light roast, please. Espresso. I brought my own spoon."],
+        other_order: "Would you make me a buna, dear? Light roast. I have two hours for the talking.",
         reactions: ["Hm. The plant tried its best.", "Bright. A little jasmine. Yes, very decent.", "There it is! Bergamot, and the hillside after rain. Remarkable."],
         talk: [
             ["Wild coffee still grows above the stairs. It likes fog and being left alone. So do I.", "Pick only the red ones, dear. Green is impatience.", "I catalogued every moss in this valley. Twice, because I enjoyed it."],
@@ -199,9 +195,10 @@ pub const VILLAGERS: [Villager; 6] = [
         id: "wren",
         name: "Wren",
         role: "painter looking for the right light",
-        taste: taste(Drink::Latte, RoastLevel::Light, Variety::Cloud, Glaze::Sky, 1.0, 0.0, 1.2),
+        taste: taste(Drink::Latte, Drink::Cortado, RoastLevel::Light, Variety::Cloud, Glaze::Sky, 1.0, 0.0, 1.2),
         hour: 13.0,
         order: ["A latte, light roast. And... surprise me on top?", "Light roast latte, please. I only drink things worth looking at."],
+        other_order: "A cortado, light roast. I'm in a half-and-half mood.",
         reactions: ["It's a very honest brown.", "Oh, there's a shape in there. I'll let it drift a while.", "I can't drink this. I'm going to draw it first."],
         talk: [
             ["The river changed colour at noon. Did you see? Nobody ever sees.", "I'm painting the fog. It's mostly waiting.", "Your roof is exactly the green I mixed wrong last year."],
@@ -213,9 +210,10 @@ pub const VILLAGERS: [Villager; 6] = [
         id: "marlo",
         name: "Marlo",
         role: "ferry keeper without a ferry",
-        taste: taste(Drink::Espresso, RoastLevel::Dark, Variety::Ember, Glaze::Natural, 0.0, 0.1, 0.8),
+        taste: taste(Drink::Espresso, Drink::SandCoffee, RoastLevel::Dark, Variety::Ember, Glaze::Natural, 0.0, 0.1, 0.8),
         hour: 15.2,
         order: ["Espresso. Dark. Like the river in November.", "Dark one. Small cup. No flowers on it."],
+        other_order: "Sand coffee. Dark. Mind the foam.",
         reactions: ["Wet. Hot. Fine.", "Hm. That'll hold a rope.", "...Don't tell anyone I smiled."],
         talk: [
             ["Used to run the ferry. Then they built the bridge. Nice bridge.", "Fish aren't biting. Suits me. I don't like fish.", "Weather's coming. It always is."],
@@ -227,9 +225,10 @@ pub const VILLAGERS: [Villager; 6] = [
         id: "pia",
         name: "Pia",
         role: "grandmother of half the valley",
-        taste: taste(Drink::Latte, RoastLevel::Dark, Variety::Ember, Glaze::Rose, 0.5, 0.2, 1.3),
+        taste: taste(Drink::Latte, Drink::CafeDeOlla, RoastLevel::Dark, Variety::Ember, Glaze::Rose, 0.5, 0.2, 1.3),
         hour: 16.6,
         order: ["A latte, dark roast, amore. Strong enough to argue with.", "Dark roast. With milk. And stand up straight, you're the boss here."],
+        other_order: "Cafe de olla, amore. Dark roast, like Rosario's husband made it. Better than him, please.",
         reactions: ["I've had worse. At my own wedding.", "Now we're talking. Who taught you? I want to thank them.", "Mamma mia. Put this one on the wall!"],
         talk: [
             ["You're too thin. Everyone's too thin. Eat something.", "In my day we roasted in a pan and burned the curtains.", "Seven grandchildren and not one can make coffee. You see my hope in you."],
@@ -264,10 +263,13 @@ const NAMES: [&str; 24] = [
 ];
 
 impl Visitor {
-    pub fn random(rng: &mut Rng) -> Self {
+    /// Somebody who would like one of these drinks.
+    pub fn random(rng: &mut Rng, drinks: &[Drink]) -> Self {
         let temper = rng.choose(&[Temper::Chatty, Temper::Hurried, Temper::Generous, Temper::Picky, Temper::Dreamy]);
+        let drink = rng.choose(drinks);
         let taste = Taste {
-            drink: if rng.unit() < 0.55 { Drink::Latte } else { Drink::Espresso },
+            drink,
+            other: drink,
             roast: rng.choose(&[RoastLevel::Light, RoastLevel::Medium, RoastLevel::Medium, RoastLevel::Dark]),
             favourite: None,
             glaze: None,
@@ -283,13 +285,14 @@ impl Visitor {
     }
 
     pub fn order(&self) -> String {
-        let (roast, drink) = (self.taste.roast.name(), self.taste.drink.name());
+        let drink = self.taste.drink.name();
+        let roast = if self.taste.drink.has_roast() { format!(", {} roast", self.taste.roast.name()) } else { String::new() };
         match self.temper {
-            Temper::Chatty => format!("Hi, hello, lovely place! I'd have a {roast} roast {drink}, if it's no trouble."),
-            Temper::Hurried => format!("{drink}, {roast} roast. My coach leaves soon!").replacen(&drink[..1], &drink[..1].to_uppercase(), 1),
-            Temper::Generous => format!("A {roast} roast {drink}, please. And take your time."),
-            Temper::Picky => format!("A {roast} roast {drink}. I'll know if it isn't."),
-            Temper::Dreamy => format!("Something pretty... a {roast} roast {drink}, maybe?"),
+            Temper::Chatty => format!("Hi, hello, lovely place! I'd have the {drink}{roast}, if it's no trouble."),
+            Temper::Hurried => format!("{drink}{roast}. My coach leaves soon!"),
+            Temper::Generous => format!("The {drink}, please{roast}. And take your time."),
+            Temper::Picky => format!("{drink}{roast}. I'll know if it isn't."),
+            Temper::Dreamy => format!("Something pretty... {drink}, maybe{roast}?"),
         }
     }
 

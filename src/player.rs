@@ -17,7 +17,7 @@ const DASH_REST: f32 = 0.45;
 const GHOST_SECONDS: f32 = 0.028;
 /// How fast time flies on a bench.
 const REST: f32 = 4.5;
-const BODY: (f32, f32) = (5.0, 4.0);
+const BODY: (f32, f32) = (4.0, 3.0);
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub enum Facing {
@@ -234,13 +234,14 @@ fn slide_around_corner(map: &Map, player: &mut Player, input: Vec2, axis: Vec2, 
     if (input * axis).length() < 0.9 {
         return;
     }
-    for side in [-1.0, 1.0] {
-        let around = player.at + along * side * 7.0;
-        let ahead = around + input * 4.0;
-        if !map.grid.blocks(around.into(), BODY.0, BODY.1) && !map.grid.blocks(ahead.into(), BODY.0, BODY.1) {
-            player.at += along * side * WALK * 0.6 * dt;
-            return;
-        }
+    let free = |at: Vec2| !map.grid.blocks(at.into(), BODY.0, BODY.1);
+    let nudge = WALK * dt;
+    let way = [3.0, 6.0, 9.0, 12.0].into_iter().flat_map(|reach| [-reach, reach]).find(|reach| {
+        let around = player.at + along * *reach;
+        free(player.at + along * reach.signum() * nudge) && free(around) && free(around + input * 4.0)
+    });
+    if let Some(reach) = way {
+        player.at += along * reach.signum() * nudge;
     }
 }
 

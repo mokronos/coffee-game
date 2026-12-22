@@ -4,12 +4,19 @@ Usage: world.py [preview.png]
 """
 import json
 import math
+import os
 import random
 import sys
 from pathlib import Path
 
+# Big arrays come and go here. Without this, giving the memory back each time takes longer than the painting.
+if "MALLOC_TOP_PAD_" not in os.environ:
+    os.environ |= {"MALLOC_MMAP_THRESHOLD_": "4000000000", "MALLOC_TRIM_THRESHOLD_": "8000000000", "MALLOC_TOP_PAD_": "200000000"}
+    os.execv(sys.executable, [sys.executable, *sys.argv])
+
 import numpy as np
 from PIL import Image
+from scipy import ndimage
 
 from px import RAMPS, rgb
 
@@ -134,14 +141,14 @@ STAIRS = [(600, 366, 644, 420), (1480, 366, 1524, 420)]
 PONDS = [(440, 1740, 118, 62), (420, 130, 86, 38)]
 STEPS = [(round(river_x(1660)) - 48 + i * 19, 1660 + (3 if i % 2 else -3)) for i in range(6)]
 
-SOLID = {  # half width, depth of the footprint behind the feet
-    "oak": (8, 7), "birch": (6, 6), "birch_tree": (5, 6), "blossom": (8, 7), "maple": (8, 7), "pine": (7, 6), "bush": (13, 8), "rock": (12, 8),
+SOLID = {  # half width, depth of the footprint behind the feet. Bushes, reeds and tufts can be walked through.
+    "oak": (5, 5), "birch": (4, 4), "birch_tree": (4, 4), "blossom": (5, 5), "maple": (5, 5), "pine": (4, 4), "rock": (9, 5),
     "cottage": (56, 52), "roast_shed": (58, 40), "cafe_wall": (166, 40), "counter": (92, 26), "back_bar": (56, 12), "water_mill": (54, 14),
-    "stall": (60, 26), "cafe_corner": (30, 12), "barrel": (9, 7), "crate": (12, 8), "sack": (8, 6), "lantern": (4, 4),
-    "sign": (3, 3), "fence": (17, 4), "drying_bed": (36, 14), "roaster": (26, 16), "wild_coffee": (12, 7), "well": (18, 14),
-    "chalkboard": (8, 4), "house_blue": (48, 44), "house_green": (48, 44), "house_red": (48, 44), "fountain": (36, 22), "workshop": (68, 12), "workbench": (32, 14),
-    "woodpile": (26, 10), "kiln": (32, 26), "potters_wheel": (20, 14), "pot_shelf": (32, 10), "scarecrow": (4, 4), "hay": (17, 12), "coop": (28, 22), "mailbox": (4, 4),
-    "veg_bed": (29, 18), "standing_stone": (8, 7), "stump": (9, 7), "log": (22, 7), "bench": (20, 7), "notice_board": (24, 8),
+    "stall": (60, 26), "cafe_corner": (28, 10), "barrel": (7, 5), "crate": (9, 6), "sack": (6, 4), "lantern": (2, 3),
+    "sign": (2, 3), "fence": (17, 3), "roaster": (24, 14), "wild_coffee": (9, 5), "well": (16, 12),
+    "chalkboard": (6, 3), "house_blue": (48, 44), "house_green": (48, 44), "house_red": (48, 44), "fountain": (34, 20), "workshop": (68, 12), "workbench": (30, 12),
+    "woodpile": (24, 8), "kiln": (30, 24), "potters_wheel": (18, 12), "pot_shelf": (30, 8), "scarecrow": (3, 3), "hay": (14, 9), "coop": (26, 20), "mailbox": (3, 3),
+    "veg_bed": (28, 16), "standing_stone": (7, 5), "stump": (7, 5), "log": (19, 5), "bench": (18, 5), "notice_board": (22, 6),
 }
 RUINS = [[(-12, 12)], [(-12, 12)], [(-29, -15), (14, 29)]]
 FORAGE = {  # what grows where: item, how many, area
@@ -151,7 +158,7 @@ FORAGE = {  # what grows where: item, how many, area
 }
 CLAY = [("clay", 1640, 1720), ("clay", 1680, 1776), ("clay", 1624, 1800), ("clay", 1664, 1850), ("kaolin", 1760, 236), ("kaolin", 1836, 300), ("kaolin", 1812, 470)]
 rnd = random.Random(12)
-props, spots, blocks, critters = [], [], [], []
+props, spots, blocks, critters, owners = [], [], [], [], {}
 
 
 def prop(sheet, x, y, tag=None, frame=None, solid=True, sort=None, flat=False, upgrade=None):
@@ -172,6 +179,7 @@ def prop(sheet, x, y, tag=None, frame=None, solid=True, sort=None, flat=False, u
     elif solid and sheet in SOLID:
         half, depth = SOLID[sheet]
         blocks.append((x - half, y - depth, x + half, y))
+        owners[len(blocks) - 1] = entry
 
 
 def spot(kind, x, y, index=0, to=None, item=None):
@@ -196,7 +204,7 @@ def layout():
     # home hollow: a cottage with its own garden
     prop("cottage", 330, 650, "idle"); spot("Home", 330, 650, to=(330, 662))
     prop("mailbox", 404, 676, frame=0); prop("barrel", 408, 648); prop("crate", 248, 652, frame=2); prop("lantern", 424, 690, "glow")
-    prop("coop", 190, 610, frame=0); prop("laundry", 480, 610, "flutter", solid=False); prop("hay", 238, 606)
+    prop("coop", 190, 610, frame=0); prop("laundry", 480, 610, "flutter", solid=False); prop("hay", 230, 606)
     for i, (x, y) in enumerate(((190, 716), (266, 716), (190, 768), (266, 768))):
         prop("veg_bed", x, y, frame=i % 3)
     row("fence", 150, 320, 808); row("fence", 150, 252, 540)
@@ -251,12 +259,12 @@ def layout():
     # potter's bank
     prop("kiln", 1360, 1684, "cold"); spot("Kiln", 1360, 1684, to=(1360, 1696))
     prop("potters_wheel", 1450, 1690, "still"); spot("Wheel", 1450, 1690, to=(1450, 1702))
-    prop("pot_shelf", 1516, 1662, frame=0); prop("woodpile", 1296, 1700, frame=0); prop("barrel", 1406, 1662); prop("crate", 1322, 1772, frame=0)
+    prop("pot_shelf", 1516, 1662, frame=0); prop("woodpile", 1296, 1700, frame=0); prop("barrel", 1397, 1662); prop("crate", 1322, 1772, frame=0)
     prop("lantern", 1548, 1712, "glow"); prop("lantern", 1306, 1764, "glow"); prop("sign", 1556, 1610, "clay")
     # market village
     prop("house_blue", 2150, 660, "idle"); prop("house_red", 2282, 636, "idle"); prop("house_green", 2414, 660, "idle"); prop("house_red", 2120, 1000, "idle"); prop("house_blue", 2470, 1000, "idle")
     prop("stall", 2200, 772, "flutter"); spot("Market", 2200, 772, to=(2200, 784)); spot("Vendor", 2200, 743)
-    prop("fountain", 2318, 846, "splash"); prop("crate", 2284, 726, frame=3); prop("crate", 2128, 752, frame=2); prop("barrel", 2130, 780); prop("crate", 2392, 708, frame=1); prop("barrel", 2370, 700)
+    prop("fountain", 2318, 846, "splash"); prop("crate", 2284, 726, frame=3); prop("crate", 2131, 752, frame=2); prop("barrel", 2130, 780); prop("crate", 2392, 708, frame=1); prop("barrel", 2370, 700)
     for x, y in ((2120, 856), (2452, 746), (2452, 868), (2210, 938), (2370, 938), (1976, 836), (1800, 836)):
         prop("lantern", x, y, "glow")
     bench(2250, 906); bench(2390, 900); prop("sign", 2004, 780, "market"); prop("sign", 2480, 836, "cafe"); prop("sign", 2316, 966, "wood")
@@ -291,6 +299,9 @@ def layout():
     # wild coffee in the cloud forest
     for i, (x, y) in enumerate(((250, 200), (780, 130), (1330, 170), (1660, 140))):
         prop("wild_coffee", x, y, frame=0); spot("Wild", x, y, i, to=(x, y + 10))
+    # bushes with a recipe page in them, in the order of HIDDEN in game.rs
+    for i, (x, y) in enumerate(((2404, 1124), (1166, 1806), (930, 94), (326, 1866), (1290, 222), (2446, 1846))):
+        prop("bush", x, y, "sway"); spot("Page", x, y, i, to=(x, y + 10))
     for x, y in ((420, 230), (700, 250), (1080, 120), (1560, 250), (1000, 130), (180, 300)):
         prop("mushrooms", x, y, "glow", solid=False)
     prop("waterfall", 1934, LIP + 56, "fall", solid=False, sort=0)
@@ -578,12 +589,41 @@ def ponds_at(water):
     return water < 0
 
 
-def collision(solid):
-    grid = solid.reshape(H // CELL, CELL, W // CELL, CELL).mean(axis=(1, 3)) > 0.4
-    for x0, y0, x1, y1 in blocks:
-        grid[max(0, int(y0 // CELL)):int(math.ceil(y1 / CELL)), max(0, int(x0 // CELL)):int(math.ceil(x1 / CELL))] = True
+def collision(ground):
+    grid = ground.copy()
+    for x0, y0, x1, y1 in filter(None, blocks):
+        cols, lines = ((round(a / CELL), max(round(a / CELL) + 1, round(b / CELL))) for a, b in ((x0, x1), (y0, y1)))
+        grid[max(0, lines[0]):lines[1], max(0, cols[0]):cols[1]] = True
     grid[:3] = True; grid[-1:] = True; grid[:, :1] = True; grid[:, -1:] = True
     return grid
+
+
+def tight_gaps(grid):
+    """Openings that look like a way through but are too narrow for a body, which is a bit more than two cells wide."""
+    room = ndimage.binary_opening(~grid, np.ones((1, 3), bool))
+    gaps, _ = ndimage.label(~grid & ~room)
+    for i, where in enumerate(ndimage.find_objects(gaps), 1):
+        around = tuple(slice(max(0, s.start - 1), s.stop + 1) for s in where)
+        touching = ndimage.binary_dilation(gaps[around] == i) & room[around]
+        if ndimage.label(touching, np.ones((3, 3)))[1] > 1:
+            yield (where[1].start * CELL, where[0].start * CELL, where[1].stop * CELL, where[0].stop * CELL)
+
+
+def clear_ways(ground):
+    """Takes away scattered trees and stones until every gap is wide enough, and reports what is left."""
+    while True:
+        removed = set()
+        for gap in tight_gaps(collision(ground)):
+            beside = [i for i, b in enumerate(blocks) if b and b[0] < gap[2] + 5 and b[2] > gap[0] - 5 and b[1] < gap[3] + 5 and b[3] > gap[1] - 5]
+            loose = [i for i in beside if owners.get(i) is not None and id(owners[i]) in scattered]
+            if loose:
+                removed.add(loose[-1])
+        if not removed:
+            break
+        for i in removed:
+            props.remove(owners[i])
+            blocks[i] = None
+    return list(tight_gaps(collision(ground)))
 
 
 def rows(grid, path, field):
@@ -629,8 +669,13 @@ def preview(img, grid, out, show_grid=False):
 if __name__ == "__main__":
     img, solid, water, path, field = paint()
     layout()
+    planned = {id(p) for p in props}
     scatter(img, water, path, field, solid)
-    grid = collision(solid)
+    scattered = {id(p) for p in props} - planned
+    ground = solid.reshape(H // CELL, CELL, W // CELL, CELL).mean(axis=(1, 3)) > 0.5
+    for gap in clear_ways(ground):
+        print("narrow gap at", gap)
+    grid = collision(ground)
     Image.fromarray(img).save(ROOT / "assets" / "ground.png")
     lights = [[p["x"], p["y"] - 44, 58] for p in props if p["sheet"] == "lantern"]
     cx, cy = CAFE

@@ -44,7 +44,7 @@ enum Choice {
     Fullscreen,
     TextSpeed,
     Shake,
-    Guide,
+    Arrow,
 }
 
 #[derive(Component)]
@@ -60,7 +60,7 @@ const KEYS: [(&str, &str); 12] = [
     ("J", "Alma's notebook"),
     ("M", "map"),
     ("Esc", "back, menu"),
-    ("Space or left mouse", "the one button of most jobs"),
+    ("Space, left mouse", "the one button of most jobs"),
     ("Mouse", "works in every menu"),
     ("", "Keys follow your system, so remapped keys work here too."),
 ];
@@ -87,7 +87,7 @@ fn choices(mode: Mode, page: Page) -> Vec<Choice> {
         Page::Main if mode == Mode::Paused => vec![Resume, Open(Page::Settings), Open(Page::Keys), ToTitle, Quit],
         Page::Main if save::exists() => vec![Continue, Open(Page::StartOver), Open(Page::Settings), Open(Page::Keys), Quit],
         Page::Main => vec![New, Open(Page::Settings), Open(Page::Keys), Quit],
-        Page::Settings => vec![Master, Music, Effects, Ambience, Fullscreen, TextSpeed, Guide, Shake, Open(Page::Main)],
+        Page::Settings => vec![Master, Music, Effects, Ambience, Fullscreen, TextSpeed, Arrow, Shake, Open(Page::Main)],
         Page::Keys => vec![Open(Page::Main)],
         Page::StartOver => vec![Open(Page::Main), StartOver],
     }
@@ -125,7 +125,7 @@ fn label(choice: Choice, settings: &Settings) -> (&'static str, String) {
         Choice::Fullscreen => ("Fullscreen", on(settings.fullscreen)),
         Choice::TextSpeed => ("Text", TEXT_SPEEDS[settings.text_speed.min(TEXT_SPEEDS.len() - 1)].0.into()),
         Choice::Shake => ("Screen shake", on(settings.shake)),
-        Choice::Guide => ("Arrow to the next step", on(settings.guide)),
+        Choice::Arrow => ("Arrow to the next step", on(settings.arrow)),
     }
 }
 
@@ -167,7 +167,7 @@ fn choose(
         Choice::Fullscreen => settings.fullscreen ^= true,
         Choice::TextSpeed => settings.text_speed = (settings.text_speed + if sideways < 0 { TEXT_SPEEDS.len() - 1 } else { 1 }) % TEXT_SPEEDS.len(),
         Choice::Shake => settings.shake ^= true,
-        Choice::Guide => settings.guide ^= true,
+        Choice::Arrow => settings.arrow ^= true,
         _ if taken.is_none() => return,
         Choice::Open(to) => {
             *page = to;

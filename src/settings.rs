@@ -17,13 +17,13 @@ pub struct Settings {
     pub fullscreen: bool,
     pub text_speed: usize,
     pub shake: bool,
-    /// Whether an arrow points to the next useful thing to do.
-    pub guide: bool,
+    /// Whether an arrow and a line of text point to the next useful thing to do.
+    pub arrow: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { master: 8, music: 6, effects: 9, ambience: 7, fullscreen: false, text_speed: 1, shake: true, guide: true }
+        Self { master: 8, music: 6, effects: 9, ambience: 7, fullscreen: false, text_speed: 1, shake: true, arrow: false }
     }
 }
 

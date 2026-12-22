@@ -1,5 +1,8 @@
 use bevy::prelude::*;
-use coffee_sim::guests::{Drink, Mood, Taste, VILLAGERS, Villager, Visitor};
+use coffee_sim::{
+    guests::{Mood, Taste, VILLAGERS, Villager, Visitor},
+    recipes::Recipe,
+};
 
 use crate::{
     Mode, Play,
@@ -52,6 +55,7 @@ pub enum Request {
 #[derive(Component)]
 pub struct Guest {
     pub who: Who,
+    taste: Taste,
     pub phase: Phase,
     pub at: Vec2,
     pub waited: f32,
@@ -78,10 +82,7 @@ impl Guest {
     }
 
     pub fn taste(&self) -> &Taste {
-        match &self.who {
-            Who::Villager(v) => &v.taste,
-            Who::Visitor(v) => &v.taste,
-        }
+        &self.taste
     }
 
     pub fn face(&self) -> usize {
@@ -121,7 +122,12 @@ impl Guest {
             Some(v) => (v.role, Some(play.hearts(v.id))),
             None => ("passing through", None),
         };
-        Talk { face: Face::Person(self.face()), name: self.name().into(), role: role.into(), hearts, text }
+        Talk { face: Face::Person(self.face()), name: self.name().into(), role: role.into(), hearts, page: None, text }
+    }
+
+    /// Hands over a recipe page.
+    fn tell(&self, play: &Play, recipe: &'static Recipe) -> Talk {
+        Talk { page: Some((recipe, play.pieces(recipe.drink))), ..self.line(play, recipe.told.into()) }
     }
 }
 
@@ -166,15 +172,21 @@ fn welcome(
             (Who::Villager(villager), villager.id)
         }
         None => {
-            let visitor = Visitor::random(&mut dice.0);
+            let visitor = Visitor::random(&mut dice.0, &play.menu());
             let sheet = VISITOR_SHEETS[visitor.look];
             (Who::Visitor(visitor), sheet)
         }
     };
     next.0 = play.hour + dice.0.range(0.35, 0.8) * (1.0 - charm.min(120.0) / 300.0);
     let at = map.spot(SpotKind::Entrance, 0).at();
+    let taste = match &who {
+        Who::Villager(v) if play.made.contains_key(&v.taste.other) && dice.0.unit() < 0.5 => Taste { drink: v.taste.other, ..v.taste },
+        Who::Villager(v) => v.taste,
+        Who::Visitor(v) => v.taste,
+    };
     let guest = Guest {
         who,
+        taste,
         phase: Phase::Arriving,
         at,
         waited: 0.0,
@@ -270,15 +282,25 @@ fn stroll(
                     return;
                 }
                 let taste = guest.taste();
-                let drink = if taste.drink == Drink::Latte { "latte" } else { "espresso" };
                 parent.spawn((Bubble, sheets.looping("bubble", "order"), above)).with_children(|bubble| {
-                    bubble.spawn((sheets.tagged("icons", drink), Transform::from_xyz(-8.0, 17.0, 0.1)));
-                    bubble.spawn((sheets.tagged("icons", &roast_icon(taste.roast)), Transform::from_xyz(8.0, 17.0, 0.1)));
+                    let aside = if taste.drink.has_roast() { 8.0 } else { 0.0 };
+                    bubble.spawn((sheets.tagged("icons", taste.drink.icon()), Transform::from_xyz(-aside, 17.0, 0.1)));
+                    if taste.drink.has_roast() {
+                        bubble.spawn((sheets.tagged("icons", &roast_icon(taste.roast)), Transform::from_xyz(aside, 17.0, 0.1)));
+                    }
                 });
             });
         } else if !wants_bubble {
             shown.into_iter().for_each(|bubble| fx.commands.entity(bubble).despawn());
         }
+    }
+}
+
+/// Neighbours share a recipe once they like you, travellers when they feel like it.
+fn told(guest: &Guest, play: &mut Play) -> Option<&'static Recipe> {
+    match guest.villager() {
+        Some(villager) => play.told_by_friend(villager.id),
+        None => play.told_by_traveller(),
     }
 }
 
@@ -296,6 +318,7 @@ fn answer(
         match request {
             Request::TakeOrder => {
                 let text = match &guest.who {
+                    Who::Villager(v) if guest.taste.drink != v.taste.drink => v.other_order.to_string(),
                     Who::Villager(v) => fx.dice.0.choose(&v.order).to_string(),
                     Who::Visitor(v) => v.order(),
                 };
@@ -308,6 +331,12 @@ fn answer(
                 fx.commands.insert_resource(guest.line(&play, gift.text.into()));
                 fx.sounds.play("quest");
                 next.set(Mode::Talk);
+            }
+            Request::Chat if let Some(recipe) = told(&guest, &mut play) => {
+                fx.commands.insert_resource(guest.tell(&play, recipe));
+                fx.sounds.play("paper_found");
+                next.set(Mode::Talk);
+                guest.chatted = true;
             }
             Request::Chat => {
                 let points = guest.villager().map(|v| play.friendship.get(v.id).copied().unwrap_or(0));

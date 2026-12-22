@@ -47,9 +47,9 @@ impl Material {
         match self {
             Self::Wood => "For furniture at the carpenter's bench, and to heat the kiln.",
             Self::Stone => "For lamps, bird baths and other solid things at the carpenter's bench.",
-            Self::Flower => "For planters and hedges, and for a sunny yellow glaze.",
-            Self::Berry => "Makes a rose glaze for your cups.",
-            Self::Glowcap => "Makes a sky blue glaze for your cups.",
+            Self::Flower => "For planters and hedges, and for a sunny yellow glaze. Some people drink them.",
+            Self::Berry => "Makes a rose glaze for your cups. Also goes with coffee, if you know how.",
+            Self::Glowcap => "Makes a sky blue glaze for your cups. Alma kept a jar of them next to the sugar.",
             Self::Clay => "Shape it into cups on the potter's wheel.",
             Self::Kaolin => "Turns into fine porcelain on the potter's wheel. Trickier, but worth more.",
         }

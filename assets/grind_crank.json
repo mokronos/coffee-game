@@ -1,0 +1,100 @@
+{
+ "frames": [
+  {
+   "filename": "grind_crank 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 150,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "grind_crank 1.aseprite",
+   "frame": {
+    "x": 150,
+    "y": 0,
+    "w": 150,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "grind_crank 2.aseprite",
+   "frame": {
+    "x": 300,
+    "y": 0,
+    "w": 150,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "grind_crank 3.aseprite",
+   "frame": {
+    "x": 450,
+    "y": 0,
+    "w": 150,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "grind_crank 4.aseprite",
+   "frame": {
+    "x": 600,
+    "y": 0,
+    "w": 150,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "grind_crank 5.aseprite",
+   "frame": {
+    "x": 750,
+    "y": 0,
+    "w": 150,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "grind_crank 6.aseprite",
+   "frame": {
+    "x": 900,
+    "y": 0,
+    "w": 150,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "grind_crank 7.aseprite",
+   "frame": {
+    "x": 1050,
+    "y": 0,
+    "w": 150,
+    "h": 60
+   },
+   "duration": 83
+  }
+ ],
+ "meta": {
+  "image": "grind_crank.png",
+  "size": {
+   "w": 1200,
+   "h": 60
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "turn",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ]
+ }
+}

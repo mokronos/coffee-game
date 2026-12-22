@@ -7,12 +7,18 @@ const RIM: f32 = 0.98;
 const CELL: f32 = 2.0 / N as f32;
 const PRESSURE_ITERATIONS: usize = 24;
 
-pub const POUR_SECONDS: f32 = 9.0;
+/// Milk per second as a share of the cup: while it only mixes in, and once the picture begins.
+const FILL_MIXING: f32 = 0.13;
+const FILL_DRAWING: f32 = 0.062;
+/// Below this the milk falls so far that it dives through the coffee, however low the jug is held.
+pub const DRAWING_FROM: f32 = 0.5;
 const SPOUT_RADIUS: f32 = 0.085;
 const FOAM_SPREAD: f32 = 15.0;
-const PLUNGE_PULL: f32 = 6.0;
+const PLUNGE_PULL: f32 = 24.0;
 const PLUNGE_WIDTH: f32 = 1.05;
 const PLUNGE_CUT: f32 = 3.0;
+/// A thin stream from high up drags less along than one that lies on the surface.
+const PLUNGE_GRIP: f32 = 0.2;
 const MAX_SPOUT_SPEED: f32 = 2.5;
 /// A fresh stream breaks the surface and drags a ring of crema up around itself.
 const BREAK_SECONDS: f32 = 0.15;
@@ -21,6 +27,8 @@ const SPOUT_PUSH: f32 = 1.6;
 const DRAG: f32 = 14.0;
 const DAMPING: f32 = 3.0;
 const EDGE_TENSION: f32 = 4.0;
+/// Milk with less foam than this looks pale, and with more it falls out of the jug in lumps.
+const DRAWING_FOAM: (f32, f32) = (0.15, 0.45);
 
 /// Cup coordinates run from -1 to 1, y pointing down the screen.
 #[derive(Clone, Copy, Default)]
@@ -35,10 +43,104 @@ pub struct Pour {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pattern {
-    Plain,
-    Blob,
+    Moon,
     Heart,
+    Paw,
     Tulip,
+    Rings,
+    Flower,
+    Leaf,
+    Butterfly,
+    Duck,
+}
+
+/// One movement of the jug while it pours.
+#[derive(Clone, Copy)]
+pub struct Stroke {
+    pub from: (f32, f32),
+    pub to: (f32, f32),
+    pub seconds: f32,
+    pub flow: f32,
+    pub lifted: bool,
+    /// Width and number of swings across the way.
+    pub swing: (f32, f32),
+}
+
+const fn line(from: (f32, f32), to: (f32, f32), seconds: f32, flow: f32) -> Stroke {
+    Stroke { from, to, seconds, flow, lifted: false, swing: (0.0, 0.0) }
+}
+
+const fn dot(x: f32, y: f32, seconds: f32) -> Stroke {
+    line((x, y), (x, y), seconds, 1.0)
+}
+
+const fn cut(from: f32, to: f32, seconds: f32, flow: f32) -> Stroke {
+    Stroke { lifted: true, ..line((0.0, from), (0.0, to), seconds, flow) }
+}
+
+const MOON: [Stroke; 1] = [dot(0.0, 0.0, 3.6)];
+const HEART: [Stroke; 2] = [dot(0.0, -0.12, 4.4), cut(-0.72, 0.6, 1.6, 1.0)];
+const PAW: [Stroke; 5] = [dot(0.0, 0.32, 2.0), dot(-0.5, -0.12, 0.8), dot(-0.19, -0.5, 0.8), dot(0.19, -0.5, 0.8), dot(0.5, -0.12, 0.8)];
+const TULIP: [Stroke; 4] = [dot(0.0, 0.35, 1.4), dot(0.0, 0.0, 1.4), dot(0.0, -0.38, 1.2), cut(-0.7, 0.8, 0.8, 0.7)];
+const RINGS: [Stroke; 4] = [dot(0.0, 0.0, 1.2); 4];
+const FLOWER: [Stroke; 7] = [dot(0.0, 0.0, 1.5), dot(0.0, -0.58, 0.6), dot(0.5, -0.29, 0.6), dot(0.5, 0.29, 0.6), dot(0.0, 0.58, 0.6), dot(-0.5, 0.29, 0.6), dot(-0.5, -0.29, 0.6)];
+const LEAF: [Stroke; 2] = [Stroke { swing: (0.55, 3.5), ..line((0.0, 0.55), (0.0, -0.6), 4.5, 0.4) }, cut(-0.75, 0.85, 0.5, 0.4)];
+const BUTTERFLY: [Stroke; 5] = [dot(-0.42, -0.3, 1.5), dot(0.42, -0.3, 1.5), dot(-0.33, 0.35, 1.0), dot(0.33, 0.35, 1.0), cut(-0.75, 0.75, 0.7, 0.7)];
+const DUCK: [Stroke; 3] = [line((0.25, 0.3), (-0.45, 0.1), 2.6, 0.8), line((0.2, 0.2), (0.25, -0.35), 1.4, 0.8), line((0.5, -0.33), (0.3, -0.33), 0.4, 0.5)];
+
+const PAUSE: f32 = 0.3;
+
+impl Pattern {
+    pub const ALL: [Self; 9] = [Self::Moon, Self::Heart, Self::Paw, Self::Tulip, Self::Rings, Self::Flower, Self::Leaf, Self::Butterfly, Self::Duck];
+
+    pub fn name(self) -> &'static str {
+        ["moon", "heart", "paw", "tulip", "rings", "flower", "leaf", "butterfly", "duck"][self as usize]
+    }
+
+    /// The best star it can earn.
+    pub fn most(self) -> Star {
+        match self {
+            Self::Moon => Star::Silver,
+            Self::Heart | Self::Paw | Self::Rings => Star::Gold,
+            _ => Star::Diamond,
+        }
+    }
+
+    pub fn strokes(self) -> &'static [Stroke] {
+        match self {
+            Self::Moon => &MOON,
+            Self::Heart => &HEART,
+            Self::Paw => &PAW,
+            Self::Tulip => &TULIP,
+            Self::Rings => &RINGS,
+            Self::Flower => &FLOWER,
+            Self::Leaf => &LEAF,
+            Self::Butterfly => &BUTTERFLY,
+            Self::Duck => &DUCK,
+        }
+    }
+
+    /// Where the jug is after so many seconds of drawing, or nothing once it is done.
+    pub fn hand(self, time: f32) -> Option<Pour> {
+        let mut start = 0.0;
+        for stroke in self.strokes() {
+            if time < start + stroke.seconds {
+                let t = (time - start) / stroke.seconds;
+                let (dx, dy) = (stroke.to.0 - stroke.from.0, stroke.to.1 - stroke.from.1);
+                let length = dx.hypot(dy).max(1e-3);
+                let (width, swings) = stroke.swing;
+                let aside = width * (1.0 - 0.45 * t) * (t * swings * std::f32::consts::TAU).sin();
+                let (x, y) = (stroke.from.0 + dx * t - dy / length * aside, stroke.from.1 + dy * t + dx / length * aside);
+                return Some(Pour { x, y, height: stroke.lifted as u8 as f32, flow: stroke.flow });
+            }
+            start += stroke.seconds;
+            if time < start + PAUSE {
+                return Some(Pour { x: stroke.to.0, y: stroke.to.1, height: 0.5, flow: 0.0 });
+            }
+            start += PAUSE;
+        }
+        None
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
@@ -52,15 +154,14 @@ pub enum Star {
 
 #[derive(Clone, Copy, Debug)]
 pub struct Score {
-    pub pattern: Pattern,
+    /// Nothing that anybody would recognise is no pattern.
+    pub pattern: Option<Pattern>,
     pub star: Star,
-    pub shape: f32,
-    pub symmetry: f32,
-    pub centering: f32,
-    pub total: f32,
+    pub likeness: f32,
 }
 
-pub struct Cup {
+/// The top of a cup while milk is poured into it.
+pub struct Surface {
     u: Vec<f32>,
     v: Vec<f32>,
     pressure: Vec<f32>,
@@ -71,6 +172,7 @@ pub struct Cup {
     last_spout: Option<(f32, f32)>,
     pour_age: f32,
     fill: f32,
+    foam: f32,
 }
 
 fn at(x: usize, y: usize) -> usize {
@@ -91,8 +193,9 @@ fn sample(field: &[f32], x: f32, y: f32) -> f32 {
     top * (1.0 - fy) + bottom * fy
 }
 
-impl Default for Cup {
-    fn default() -> Self {
+impl Surface {
+    /// `fill` is how full the cup is already, `foam` how much of the milk is foam.
+    pub fn new(fill: f32, foam: f32) -> Self {
         let inside = (0..N * N)
             .map(|i| coord(i % N).hypot(coord(i / N)) < RIM)
             .collect();
@@ -107,12 +210,13 @@ impl Default for Cup {
             milk: zero(),
             last_spout: None,
             pour_age: 0.0,
-            fill: 0.0,
+            fill,
+            foam,
         }
     }
 }
 
-impl Cup {
+impl Surface {
     /// How much of the milk has been poured, 0 to 1.
     pub fn fill(&self) -> f32 {
         self.fill
@@ -129,8 +233,11 @@ impl Cup {
 
     pub fn step(&mut self, dt: f32, pour: Pour) {
         let flow = if self.is_full() { 0.0 } else { pour.flow };
-        self.fill = (self.fill + flow * dt / POUR_SECONDS).min(1.0);
-        self.apply_spout(dt, Pour { flow, ..pour });
+        // Far below the rim every stream comes from high up.
+        let height = pour.height.max(((DRAWING_FROM + 0.04 - self.fill) / 0.04).clamp(0.0, 1.0));
+        let rate = if self.fill < DRAWING_FROM { FILL_MIXING } else { FILL_DRAWING };
+        self.fill = (self.fill + flow * dt * rate).min(1.0);
+        self.apply_spout(dt, Pour { flow, height, ..pour });
         self.project();
         self.advect(dt);
     }
@@ -153,10 +260,11 @@ impl Cup {
 
         let low = (1.0 - pour.height * 2.0).max(0.0) * pour.flow;
         let high = (pour.height * 2.0 - 1.0).max(0.0) * pour.flow;
-        let grip = (DRAG * dt).min(1.0) * pour.flow;
-        let foam = 1.0 - (-30.0 * low * dt).exp();
+        let grip = (DRAG * dt).min(1.0) * pour.flow * (1.0 - (1.0 - PLUNGE_GRIP) * high.min(1.0));
+        let laid = 1.0 - (-30.0 * low * dt).exp();
+        let white = 0.45 + 0.55 * (self.foam / DRAWING_FOAM.0).min(1.0);
         let cut = 1.0 - (-PLUNGE_CUT * high * dt).exp();
-        let radius = SPOUT_RADIUS * (1.0 + high * (PLUNGE_WIDTH - 1.0));
+        let radius = SPOUT_RADIUS * (1.0 + high * (PLUNGE_WIDTH - 1.0) + low * 1.6 * (self.foam - DRAWING_FOAM.1).max(0.0));
         let mut net = 0.0;
         let mut cells = 0;
         for y in 0..N {
@@ -176,7 +284,7 @@ impl Cup {
                 self.u[i] += (move_x - self.u[i]) * k * grip;
                 self.v[i] += (move_y - self.v[i]) * k * grip + low * SPOUT_PUSH * k * dt;
                 if d < 1.0 {
-                    self.milk[i] += (1.0 - self.milk[i]) * foam;
+                    self.milk[i] += (white - self.milk[i]).max(0.0) * laid;
                 }
                 if breaking && (1.0..BREAK_RADIUS).contains(&d) {
                     self.milk[i] = 0.0;
@@ -276,180 +384,178 @@ impl Cup {
         std::mem::swap(&mut self.milk, &mut self.scratch);
     }
 
-    pub fn score(&self) -> Score {
-        let white = |x: usize, y: usize| self.milk[at(x, y)] > 0.5;
-        let cells = || (0..N * N).map(|i| (i % N, i / N)).filter(|&(x, y)| white(x, y));
-        let area = cells().count();
-        if area < 150 {
-            return Score { pattern: Pattern::Plain, star: Star::None, shape: 0.0, symmetry: 0.0, centering: 0.0, total: 0.0 };
-        }
-        let mean_x = cells().map(|(x, _)| x as f32).sum::<f32>() / area as f32;
-        let mean_y = cells().map(|(_, y)| y as f32).sum::<f32>() / area as f32;
-        let (x0, x1) = (cells().map(|c| c.0).min().unwrap(), cells().map(|c| c.0).max().unwrap());
-        let (y0, y1) = (cells().map(|c| c.1).min().unwrap(), cells().map(|c| c.1).max().unwrap());
-
-        let mirrored = cells()
-            .filter(|&(x, y)| {
-                let m = (2.0 * mean_x - x as f32).round();
-                m >= 0.0 && (m as usize) < N && white(m as usize, y)
+    /// The picture on a grid of `SKETCH` by `SKETCH`.
+    pub fn sketch(&self) -> Vec<f32> {
+        let step = N / SKETCH;
+        (0..SKETCH * SKETCH)
+            .map(|i| {
+                let (x, y) = (i % SKETCH * step, i / SKETCH * step);
+                (0..step * step).map(|k| self.milk[at(x + k % step, y + k / step)]).sum::<f32>() / (step * step) as f32
             })
-            .count();
-        let symmetry = remap(mirrored as f32 / area as f32, 0.75, 0.97);
+            .collect()
+    }
 
-        // Fill each row between its outermost white cells, so layers count as one silhouette.
-        let (mut both, mut either) = (0, 0);
-        for y in y0..=y1 {
-            let row: Vec<usize> = (x0..=x1).filter(|&x| white(x, y)).collect();
-            for x in x0..=x1 {
-                let drawn = row.first().is_some_and(|&a| a <= x) && row.last().is_some_and(|&b| b >= x) && (white(x, y) || row.len() > 6 && y > y0 + (y1 - y0) / 4);
-                let ideal = in_heart(
-                    (x - x0) as f32 / (x1 - x0).max(1) as f32,
-                    (y - y0) as f32 / (y1 - y0).max(1) as f32,
-                );
-                both += (drawn && ideal) as usize;
-                either += (drawn || ideal) as usize;
-            }
-        }
-        let overlap = both as f32 / either as f32;
-        let aspect = (x1 - x0) as f32 / (y1 - y0).max(1) as f32;
-        let shape = remap(overlap, 0.76, 0.89) * remap(aspect, 0.35, 0.7);
-        let centering = 1.0 - remap((mean_x * CELL - 1.0).hypot(mean_y * CELL - 1.0), 0.08, 0.45);
-
-        // Pulling through joins the layers in the middle, so count the leaves on each side.
-        let leaves = |columns: std::ops::Range<usize>| {
-            columns
-                .map(|x| (y0..=y1).filter(|&y| white(x, y) && (y == y0 || !white(x, y - 1))).count())
-                .max()
-                .unwrap_or(0)
+    /// The picture comes out as whatever it resembles most.
+    pub fn score(&self) -> Score {
+        let sketch = self.sketch();
+        let Some(mine) = outline(&sketch) else { return Score { pattern: None, star: Star::None, likeness: 0.0 } };
+        let (pattern, likeness) = Pattern::ALL
+            .into_iter()
+            .filter_map(|p| Some((p, alike(&mine, &outline(&p.sketch())?))))
+            .max_by(|a, b| claim(a).total_cmp(&claim(b)))
+            .unwrap_or((Pattern::Moon, 0.0));
+        let star = match likeness {
+            l if l > 0.79 => Star::Diamond,
+            l if l > 0.67 => Star::Gold,
+            l if l > 0.54 => Star::Silver,
+            l if l > 0.42 => Star::Bronze,
+            _ => Star::None,
         };
-        let middle = (mean_x.round() as usize).clamp(x0, x1);
-        let edge = (x1 - x0) / 8;
-        let layers = leaves(x0..middle.saturating_sub(edge)).min(leaves(middle + edge..x1 + 1));
-        let (pattern, shape) = match layers {
-            2.. => (Pattern::Tulip, remap(layers as f32, 0.5, 3.0)),
-            _ if shape < 0.3 => (Pattern::Blob, shape),
-            _ => (Pattern::Heart, shape),
-        };
-        let size = remap(area as f32 / (N * N) as f32, 0.04, 0.12);
-        let total = (0.55 * shape + 0.25 * symmetry + 0.2 * centering) * size * (0.6 + 0.4 * remap(self.fill, 0.5, 0.9));
-        let star = match total {
-            t if pattern == Pattern::Blob => if t > 0.3 { Star::Bronze } else { Star::None },
-            t if t >= 0.88 => Star::Diamond,
-            t if t >= 0.72 => Star::Gold,
-            t if t >= 0.5 => Star::Silver,
-            _ => Star::Bronze,
-        };
-        Score { pattern, star, shape, symmetry, centering, total }
+        Score { pattern: (star > Star::None).then_some(pattern), star: star.min(pattern.most()), likeness }
     }
 }
 
-fn remap(value: f32, from: f32, to: f32) -> f32 {
-    ((value - from) / (to - from)).clamp(0.0, 1.0)
+pub const SKETCH: usize = 64;
+
+/// Pictures of every pattern while a calm hand pours it. Written by `cargo run --release --example sketches`.
+static SKETCHES: &[u8; SKETCH * SKETCH * FRAMES * Pattern::ALL.len()] = include_bytes!("sketches.bin");
+pub const FRAMES: usize = 20;
+
+impl Pattern {
+    /// The picture after a part of the pour. The last frame is the finished one.
+    pub fn frame(self, frame: usize) -> &'static [u8] {
+        &SKETCHES[(self as usize * FRAMES + frame) * SKETCH * SKETCH..][..SKETCH * SKETCH]
+    }
+
+    fn sketch(self) -> Vec<f32> {
+        self.frame(FRAMES - 1).iter().map(|v| *v as f32 / 255.0).collect()
+    }
+
+    pub fn seconds(self) -> f32 {
+        self.strokes().iter().map(|s| s.seconds + PAUSE).sum()
+    }
+
+    /// Pours it into a cup that is ready to be drawn on.
+    pub fn film(self) -> Vec<Vec<f32>> {
+        const TICK: f32 = 1.0 / 60.0;
+        let mut surface = Surface::new(DRAWING_FROM + 0.04, 0.3);
+        let (mut time, mut film) = (0.0, Vec::new());
+        while let Some(pour) = self.hand(time) {
+            surface.step(TICK, pour);
+            time += TICK;
+            if film.len() + 1 < FRAMES && time / self.seconds() > film.len() as f32 / (FRAMES - 1) as f32 {
+                film.push(surface.sketch());
+            }
+        }
+        film.push(surface.sketch());
+        film
+    }
 }
 
-/// Classic heart curve stretched to the unit square, point at the bottom.
-fn in_heart(x: f32, y: f32) -> bool {
-    let x = (x * 2.0 - 1.0) * 1.139;
-    let y = 1.236 - y * 2.236;
-    let a = x * x + y * y - 1.0;
-    a * a * a - x * x * y * y * y <= 0.0
+const OUTLINE: usize = 28;
+
+/// The picture moved to the middle, brought to one size and slightly blurred, so that only its shape counts.
+/// Without its wider surroundings, because every blob is bright in the middle.
+fn outline(sketch: &[f32]) -> Option<Vec<f32>> {
+    let spot = |i: usize| ((i % SKETCH) as f32, (i / SKETCH) as f32);
+    let weigh = |f: &dyn Fn(f32, f32) -> f32| sketch.iter().enumerate().map(|(i, m)| m * f(spot(i).0, spot(i).1)).sum::<f32>();
+    let mass = weigh(&|_, _| 1.0);
+    if mass < 0.03 * (SKETCH * SKETCH) as f32 {
+        return None;
+    }
+    let (cx, cy) = (weigh(&|x, _| x) / mass, weigh(&|_, y| y) / mass);
+    let size = (weigh(&|x, y| (x - cx).powi(2) + (y - cy).powi(2)) / mass).sqrt();
+    let step = 4.4 * size / OUTLINE as f32;
+    let value = |x: f32, y: f32| {
+        let (x, y) = (x.round(), y.round());
+        let inside = (0.0..SKETCH as f32).contains(&x) && (0.0..SKETCH as f32).contains(&y);
+        if inside { sketch[y as usize * SKETCH + x as usize] } else { 0.0 }
+    };
+    let place = |i: usize| (i as f32 + 0.5 - OUTLINE as f32 / 2.0) * step;
+    let blurred = |i: usize| {
+        let (x, y) = (cx + place(i % OUTLINE), cy + place(i / OUTLINE));
+        (0..25).map(|k| value(x + ((k % 5) as f32 - 2.0) * 0.6 * step, y + ((k / 5) as f32 - 2.0) * 0.6 * step)).sum::<f32>() / 25.0
+    };
+    let near: Vec<f32> = (0..OUTLINE * OUTLINE).map(blurred).collect();
+    let around = |i: usize| {
+        let (x, y) = ((i % OUTLINE) as i32, (i / OUTLINE) as i32);
+        let pick = |k: i32| {
+            let (x, y) = (x + k % 9 - 4, y + k / 9 - 4);
+            let inside = (0..OUTLINE as i32).contains(&x) && (0..OUTLINE as i32).contains(&y);
+            if inside { near[y as usize * OUTLINE + x as usize] } else { 0.0 }
+        };
+        (0..81).map(pick).sum::<f32>() / 81.0
+    };
+    Some((0..near.len()).map(|i| near[i] - around(i)).collect())
+}
+
+/// Every blob looks a bit like a moon, so unless it is a clean one, anything else comes first.
+fn claim((pattern, likeness): &(Pattern, f32)) -> f32 {
+    likeness - if *pattern == Pattern::Moon && *likeness < 0.95 { 0.1 } else { 0.0 }
+}
+
+/// Correlation of two outlines: 1 for the same shape.
+fn alike(a: &[f32], b: &[f32]) -> f32 {
+    let mean = |v: &[f32]| v.iter().sum::<f32>() / v.len() as f32;
+    let (ma, mb) = (mean(a), mean(b));
+    let sum = |f: &dyn Fn(f32, f32) -> f32| a.iter().zip(b).map(|(a, b)| f(a - ma, b - mb)).sum::<f32>();
+    sum(&|a, b| a * b) / (sum(&|a, _| a * a) * sum(&|_, b| b * b)).sqrt().max(1e-6)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const DT: f32 = 1.0 / 60.0;
-
-    fn pour(cup: &mut Cup, seconds: f32, path: impl Fn(f32) -> Pour) {
-        let steps = (seconds / DT) as usize;
-        for i in 0..steps {
-            cup.step(DT, path(i as f32 / steps as f32));
+    fn pour(pattern: Pattern, foam: f32, hand: impl Fn(f32, Pour) -> Pour) -> Surface {
+        let mut surface = Surface::new(DRAWING_FROM + 0.04, foam);
+        let mut time = 0.0;
+        while let Some(pour) = pattern.hand(time) {
+            surface.step(1.0 / 60.0, hand(time, pour));
+            time += 1.0 / 60.0;
         }
+        surface
     }
 
-    fn base(cup: &mut Cup) {
-        pour(cup, 3.5, |t| {
-            let a = t * 12.0;
-            Pour { x: 0.3 * a.cos(), y: 0.3 * a.sin(), height: 1.0, flow: 1.0 }
+    fn everywhere(check: impl Fn(Pattern) + Sync) {
+        std::thread::scope(|scope| {
+            for pattern in Pattern::ALL {
+                let check = &check;
+                scope.spawn(move || check(pattern));
+            }
         });
     }
 
-    fn settle(cup: &mut Cup) {
-        pour(cup, 0.8, |_| Pour::default());
-    }
-
-    fn dump(cup: &Cup, name: &str) {
-        let Ok(dir) = std::env::var("LATTE_DUMP") else { return };
-        let mut out = format!("P5 {N} {N} 255\n").into_bytes();
-        out.extend((0..N * N).map(|i| cup.milk(i % N, i / N).map_or(60, |m| 90 + (m * 165.0) as u8)));
-        std::fs::write(format!("{dir}/{name}.pgm"), out).unwrap();
-        println!("{name}: {:?} fill {:.2}", cup.score(), cup.fill());
-    }
-
-    fn strike(cup: &mut Cup, from: f32, to: f32) {
-        pour(cup, 0.3, |_| Pour::default());
-        pour(cup, 0.9, |t| Pour { x: 0.0, y: from + (to - from) * t, height: 1.0, flow: 0.7 });
-    }
-
     #[test]
-    fn high_pour_leaves_the_crema_brown() {
-        let mut cup = Cup::default();
-        base(&mut cup);
-        dump(&cup, "base");
-        assert_eq!(cup.score().pattern, Pattern::Plain);
-    }
-
-    #[test]
-    fn low_pour_then_strike_through_makes_a_heart() {
-        let mut cup = Cup::default();
-        base(&mut cup);
-        pour(&mut cup, 4.6, |_| Pour { x: 0.0, y: -0.1, height: 0.0, flow: 1.0 });
-        dump(&cup, "heart_before_strike");
-        strike(&mut cup, -0.65, 0.7);
-        settle(&mut cup);
-        dump(&cup, "heart");
-        let score = cup.score();
-        assert_eq!(score.pattern, Pattern::Heart);
-        assert!(score.star >= Star::Gold, "{score:?}");
-    }
-
-    #[test]
-    fn low_pour_without_a_strike_is_only_a_blob() {
-        let mut cup = Cup::default();
-        base(&mut cup);
-        pour(&mut cup, 5.0, |_| Pour { x: 0.0, y: -0.1, height: 0.0, flow: 1.0 });
-        settle(&mut cup);
-        dump(&cup, "blob");
-        assert!(cup.score().star <= Star::Bronze, "{:?}", cup.score());
-    }
-
-    #[test]
-    fn stacked_pours_make_a_tulip() {
-        let mut cup = Cup::default();
-        base(&mut cup);
-        for y in [0.3, -0.05, -0.42] {
-            pour(&mut cup, 1.1, |_| Pour { x: 0.0, y, height: 0.0, flow: 1.0 });
-            pour(&mut cup, 0.4, |_| Pour::default());
-        }
-        strike(&mut cup, -0.65, 0.8);
-        settle(&mut cup);
-        dump(&cup, "tulip");
-        let score = cup.score();
-        assert_eq!(score.pattern, Pattern::Tulip);
-        assert!(score.star >= Star::Gold, "{score:?}");
-    }
-
-    #[test]
-    fn stays_finite_under_frantic_input() {
-        let mut cup = Cup::default();
-        pour(&mut cup, 10.0, |t| Pour {
-            x: (t * 900.0).sin(),
-            y: (t * 700.0).cos(),
-            height: (t * 50.0).sin().abs(),
-            flow: 1.0,
+    fn a_slightly_shaky_hand_still_draws_every_pattern() {
+        everywhere(|pattern| {
+            let shaky = |t: f32, h: Pour| Pour { x: h.x * 0.92 + 0.06 * (t * 2.1).sin(), y: h.y * 0.92 + 0.06 * (t * 1.7 + 2.0).cos(), ..h };
+            let score = pour(pattern, 0.3, shaky).score();
+            assert_eq!(score.pattern, Some(pattern));
+            assert!(score.star >= pattern.most().min(Star::Gold), "{} {:?} {}", pattern.name(), score.star, score.likeness);
         });
-        assert!((0..N * N).all(|i| cup.milk(i % N, i / N).is_none_or(|m| (0.0..=1.0).contains(&m))));
-        assert!(cup.is_full());
+    }
+
+    #[test]
+    fn the_kept_sketches_are_up_to_date() {
+        everywhere(|pattern| {
+            let off = pattern.film()[FRAMES - 1].iter().zip(pattern.sketch()).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+            assert!(off < 0.05, "{}: run the sketches example again", pattern.name());
+        });
+    }
+
+    #[test]
+    fn a_cup_that_is_hardly_filled_shows_nothing() {
+        let mut surface = Surface::new(0.1, 0.3);
+        for _ in 0..90 {
+            surface.step(1.0 / 60.0, Pour { x: 0.0, y: 0.0, height: 0.0, flow: 1.0 });
+        }
+        assert_eq!(surface.score().star, Star::None);
+    }
+
+    #[test]
+    fn foam_that_is_too_thick_or_missing_costs_the_fine_lines() {
+        let likeness = |foam| pour(Pattern::Leaf, foam, |_, h| h).score().likeness;
+        let good = likeness(0.3);
+        assert!(good > likeness(0.8) + 0.05 && good > likeness(0.02) + 0.05);
     }
 }

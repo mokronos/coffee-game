@@ -4,20 +4,23 @@ use bevy::prelude::*;
 use coffee_sim::{
     beans::{Form, RoastLevel, Variety},
     decor::Kind,
-    guests::{Drink, VILLAGERS},
+    guests::VILLAGERS,
     material::Material,
+    recipes::{RECIPES, Recipe},
     story::Wish,
 };
 
 use crate::{
     Mode, Play,
-    controls::{Control, Controls, YES},
+    controls::{Control, Controls},
     guests::face_of,
+    list::List,
+    paper::card,
     sound::Sounds,
-    ui::{INK, RUST, Ui, roast_icon, spacer, variety_tag},
+    ui::{INK, RUST, Ui, roast_icon, spacer, stars, variety_tag},
 };
 
-const PAGES: [&str; 5] = ["From cherry to cup", "Alma's list", "Neighbours", "Things you find", "A nicer cafe"];
+const PAGES: [&str; 6] = ["Recipes", "From cherry to cup", "Alma's list", "Neighbours", "Finds", "The cafe"];
 const HAVE: Color = Color::srgb(0.24, 0.42, 0.22);
 
 #[derive(Resource, Default)]
@@ -29,14 +32,15 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<Open>().add_systems(OnEnter(Mode::Notebook), open).add_systems(Update, (leaf, write).chain().run_if(in_state(Mode::Notebook)));
 }
 
-fn open(mut commands: Commands, ui: Ui, mut sounds: Sounds) {
+fn open(mut commands: Commands, ui: Ui, play: Res<Play>, mut list: ResMut<List>, mut sounds: Sounds) {
+    *list = List::new(pages(&play).len());
     sounds.play("page");
     let (_, node) = ui.window(1200.0, 770.0);
     commands.spawn((DespawnOnExit(Mode::Notebook), Paper, ui.frame(true), node));
 }
 
 fn leaf(controls: Res<Controls>, mut open: ResMut<Open>, mut next: ResMut<NextState<Mode>>, mut sounds: Sounds) {
-    if controls.any_just_pressed([Control::Journal, Control::Back]) || controls.any_just_pressed(YES) {
+    if controls.any_just_pressed([Control::Journal, Control::Back, Control::Use, Control::Enter]) {
         sounds.play("page");
         next.set(Mode::World);
         return;
@@ -48,8 +52,8 @@ fn leaf(controls: Res<Controls>, mut open: ResMut<Open>, mut next: ResMut<NextSt
     }
 }
 
-fn write(mut commands: Commands, ui: Ui, open: Res<Open>, play: Res<Play>, paper: Single<(Entity, Ref<Paper>)>) {
-    if !open.is_changed() && !paper.1.is_added() {
+fn write(mut commands: Commands, ui: Ui, open: Res<Open>, list: Res<List>, play: Res<Play>, paper: Single<(Entity, Ref<Paper>)>) {
+    if !open.is_changed() && !list.is_changed() && !paper.1.is_added() {
         return;
     }
     commands.entity(paper.0).despawn_children().with_children(|paper| {
@@ -59,14 +63,15 @@ fn write(mut commands: Commands, ui: Ui, open: Res<Open>, play: Res<Play>, paper
             }
         });
         match open.0 {
-            0 => chain(paper, &ui, &play),
-            1 => wishes(paper, &ui, &play),
-            2 => neighbours(paper, &ui, &play),
-            3 => finds(paper, &ui, &play),
+            0 => recipes(paper, &ui, &play, list.row),
+            1 => chain(paper, &ui, &play),
+            2 => wishes(paper, &ui, &play),
+            3 => neighbours(paper, &ui, &play),
+            4 => finds(paper, &ui, &play),
             _ => comfort(paper, &ui, &play),
         }
         paper.spawn(spacer());
-        paper.spawn(ui.text("A/D: turn the page    J or Esc: close", 22.0, RUST));
+        paper.spawn(ui.text(if open.0 == 0 { "A/D: turn the page    W/S: other recipe    J or Esc: close" } else { "A/D: turn the page    J or Esc: close" }, 22.0, RUST));
     });
 }
 
@@ -82,6 +87,41 @@ fn entry(paper: &mut ChildSpawnerCommands, ui: &Ui, icon: (ImageNode, Node), tit
     });
 }
 
+fn pages(play: &Play) -> Vec<&'static Recipe> {
+    RECIPES.iter().filter(|r| play.pieces(r.drink) > 0 || play.made.contains_key(&r.drink)).collect()
+}
+
+/// The pages that have turned up, the open one large, and what came of it so far.
+fn recipes(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play, row: usize) {
+    let pages = pages(play);
+    let Some(recipe) = pages.get(row) else { return };
+    paper.spawn(Node { column_gap: px(30), ..default() }).with_children(|spread| {
+        spread.spawn(Node { width: px(300), flex_direction: FlexDirection::Column, ..default() }).with_children(|column| {
+            for (i, recipe) in pages.iter().enumerate() {
+                ui.row(column, i).insert(Node { align_items: AlignItems::Center, column_gap: px(10), padding: UiRect::axes(px(8), px(1)), ..default() }).with_children(|line| {
+                    line.spawn(ui.icon(recipe.icon, 1.5));
+                    line.spawn(ui.text(recipe.name, 24.0, if play.made.contains_key(&recipe.drink) { INK } else { RUST }));
+                });
+            }
+        });
+        spread.spawn(Node { width: px(440), ..default() }).with_children(|middle| match play.pieces(recipe.drink) {
+            0 => _ = middle.spawn((ui.text("You made this without any page. It must have been in your hands already.", 27.0, RUST), Node { max_width: px(420), ..default() })),
+            pieces => card(middle, ui, recipe, pieces, 4.4),
+        });
+        spread.spawn(Node { flex_direction: FlexDirection::Column, flex_grow: 1.0, flex_basis: px(0), row_gap: px(8), ..default() }).with_children(|side| {
+            side.spawn(ui.icon(recipe.icon, 5.0));
+            side.spawn(ui.text(recipe.origin, 25.0, RUST));
+            let Some(best) = play.made.get(&recipe.drink) else {
+                side.spawn(ui.text("Not made yet.", 26.0, INK));
+                return;
+            };
+            side.spawn(ui.text("Your best one:", 26.0, INK));
+            stars(side, ui, best.score, 2.0);
+            side.spawn(ui.text(best.cup.taste(recipe.drink).join(" "), 24.0, RUST));
+        });
+    });
+}
+
 fn chain(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
     let have = |form: fn(Form) -> bool| match play.pantry.count(form) {
         0 => String::new(),
@@ -91,11 +131,11 @@ fn chain(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
     let drying = play.beds.iter().filter(|b| b.beans.is_some()).count();
     let steps: [(&str, &str, &str, String); 7] = [
         ("seed_valley", "1. Grow", "Plant seeds in the coffee fields and water them daily. Four good days make a bush, and it bears again and again.", if ripe > 0 { format!("{ripe} ripe") } else { String::new() }),
-        ("cherry_valley", "2. Pick", "Only the red ones. Green cherries taste of grass, dark ones of vinegar. Cloud coffee grows wild in the forest.", have(|f| f == Form::Cherry)),
+        ("cherry_valley", "2. Pick", "The red ones are for coffee. Dark ones taste of vinegar. Cloud coffee grows wild in the forest.", have(|f| f == Form::Cherry)),
         ("washed_valley", "3. Wash", "The river mill rubs the fruit off the beans. Too slow leaves them sticky, too fast breaks them.", have(|f| f == Form::Washed)),
         ("green_valley", "4. Dry", "Spread them on a bed at the sun patio. Turn them every two hours or so, or they spoil on one side.", if drying > 0 { format!("{drying} on the beds") } else { have(|f| f == Form::Green) }),
         ("medium_valley", "5. Roast", "At the brick yard. Valley is best medium, Cloud light, Ember dark. Stop at the crack you want.", have(|f| matches!(f, Form::Roasted(_)))),
-        ("espresso", "6. Brew", "Grind 18 grams, tamp it level, stop the shot while it is golden. For a latte, pour a picture into the milk.", String::new()),
+        ("espresso", "6. Brew", "At the bench in your cafe. Nobody can tell you what will come out, but some have written down what worked for them.", String::new()),
         ("coin", "7. Serve", "Turn the sign to open. The ticket shows the drink and the roast they like. The closer, the better the tip.", String::new()),
     ];
     for (icon, title, text, right) in steps {
@@ -140,9 +180,9 @@ fn neighbours(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
                 row.spawn(ui.text("You haven't served them yet.", 23.0, RUST));
                 return;
             }
-            row.spawn(ui.icon(if taste.drink == Drink::Latte { "latte" } else { "espresso" }, 2.5));
+            row.spawn(ui.icon(taste.drink.icon(), 2.5));
             row.spawn(ui.icon(&roast_icon(taste.roast), 2.5));
-            let mut words = format!("{} {}", taste.roast.name(), taste.drink.name());
+            let mut words = format!("{}, {} roast", taste.drink.name(), taste.roast.name());
             if let Some(variety) = taste.favourite.filter(|_| hearts >= 1) {
                 words += &format!(", loves {}", variety.name());
             }
@@ -181,7 +221,7 @@ fn comfort(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
     entry(paper, ui, ui.icon("charm", 3.0), "Charm", "How lovely the cafe is. More guests come, sooner, and they tip better. Different things count more than many of the same. A table with chairs in its own colour counts extra.", &charm);
     entry(paper, ui, ui.icon("hammer", 3.0), "Furniture", "Build it at the bench in the carpenter's clearing. Then press B at the cafe to put it up, move it or change its colour. A chair needs a table within reach.", &store);
     entry(paper, ui, ui.icon("vase", 3.0), "Cups", "Shape clay on the potter's wheel, then light the kiln with two pieces of wood. After four hours the cups are done.", &shelf);
-    entry(paper, ui, ui.picture("wares", 0, 3.0), "Tulip cup", "For espresso. A bowl is for lattes, and a mug is fine for both.", "");
+    entry(paper, ui, ui.picture("wares", 0, 3.0), "Tulip cup", "For small strong coffee. A bowl is for anything milky, a mug for tall and iced ones.", "");
     entry(paper, ui, ui.picture("wares", 5, 3.0), "Glaze", "Berries make rose, glowcaps make sky, flowers make sun. White clay turns into porcelain.", "");
     entry(paper, ui, ui.icon(&light, 3.0), "Notice board", "By the terrace. Small favours for the neighbours. They pay well and make friends.", &format!("{} notes", play.board.len()));
     let pieces = Kind::ALL.into_iter().filter(|k| play.decor.iter().any(|p| p.kind == *k)).count();

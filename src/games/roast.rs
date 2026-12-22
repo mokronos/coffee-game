@@ -152,6 +152,6 @@ fn roast(
             _ => "A little late, the marker had left the coloured zone.",
         };
         let fits = if level == game.variety.best_roast() { "" } else { " This coffee would like another roast better, but some guests ask for it." };
-        outcome(&mut fx.commands, &ui, Mode::Roast, &title, score, &format!("{why}{fits} Ready for the grinder at the cafe."));
+        outcome(&mut fx.commands, &ui, Mode::Roast, None, &title, score, &format!("{why}{fits} Ready for the mill at the cafe."));
     }
 }

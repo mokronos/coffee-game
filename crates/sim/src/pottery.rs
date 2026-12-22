@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{guests::Drink, material::Material};
+use crate::{material::Material, recipes::Drink};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shape {
@@ -38,9 +38,9 @@ impl Shape {
 
     pub fn about(self) -> &'static str {
         match self {
-            Self::Tulip => "Made for espresso.",
-            Self::Mug => "Fine for anything.",
-            Self::Bowl => "Made for lattes.",
+            Self::Tulip => "Made for small, strong coffees.",
+            Self::Mug => "Made for tall and iced ones, fine for all.",
+            Self::Bowl => "Made for anything soft and milky.",
         }
     }
 
@@ -54,8 +54,11 @@ impl Shape {
     }
 
     fn suits(self, drink: Drink) -> f32 {
+        use Drink::*;
         match (self, drink) {
-            (Self::Tulip, Drink::Espresso) | (Self::Bowl, Drink::Latte) => 1.0,
+            (Self::Tulip, Espresso | Ristretto | SandCoffee | Buna | Bombon | Cortado | LanternCoffee) => 1.0,
+            (Self::Bowl, Latte | Cappuccino | ForestFog | GreenLantern | Qishr) => 1.0,
+            (Self::Mug, Americano | HandDrip | IcedPhin | PulledCoffee | CafeDeOlla | Shakerato) => 1.0,
             (Self::Mug, _) => 0.65,
             _ => 0.25,
         }

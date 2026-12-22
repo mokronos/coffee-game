@@ -238,7 +238,7 @@ fn shape(
         _ => "",
     };
     let light = if play.kiln.pots.len() == 1 { "It waits in the kiln. Light it with 2 wood, it has room for more." } else { "It waits in the kiln with the others." };
-    outcome(&mut fx.commands, &ui, Mode::Throw, &format!("A {}", cup.name()), score, &format!("{} {why}{light}", quality_words(score)));
+    outcome(&mut fx.commands, &ui, Mode::Throw, None, &format!("A {}", cup.name()), score, &format!("{} {why}{light}", quality_words(score)));
 }
 
 const EARTH: [[u8; 3]; 5] = [[0x6b, 0x3a, 0x2e], [0x96, 0x57, 0x3a], [0xb9, 0x76, 0x4b], [0xd2, 0x95, 0x64], [0xe8, 0xb5, 0x82]];

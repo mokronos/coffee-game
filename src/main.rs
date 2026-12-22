@@ -12,6 +12,7 @@ mod interact;
 mod list;
 mod menu;
 mod notebook;
+mod paper;
 mod player;
 mod save;
 mod settings;
@@ -51,7 +52,14 @@ pub enum Mode {
     Pick,
     Wash,
     Roast,
-    Brew,
+    /// The coffee bench, and its tools from close up.
+    Bench,
+    Grind,
+    Lever,
+    Sand,
+    Drip,
+    Steam,
+    Toss,
     Pour,
     /// Choosing a cup, then shaping it.
     Potter,
@@ -123,6 +131,7 @@ fn fulfil(mut commands: Commands, mut play: ResMut<Play>, mut next: ResMut<NextS
         name: wish.name().into(),
         role: format!("Alma's list, {count} of {}", Wish::ALL.len()),
         hearts: None,
+        page: None,
         text: format!("{} Up in the forest, a stone begins to glow.", wish.granted()),
     });
     next.set(Mode::Talk);

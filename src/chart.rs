@@ -8,7 +8,6 @@ use crate::{
     controls::{Control, Controls, YES},
     hud::Goal,
     player::Player,
-    settings::Settings,
     sound::Sounds,
     ui::{CREAM, GOLD, INK, SHADE, SOFT, Ui, spacer},
     world::{BUBBLE_LAYER, Map, place},
@@ -93,14 +92,13 @@ fn follow(
 fn point(
     time: Res<Time>,
     mode: Res<State<Mode>>,
-    settings: Res<Settings>,
     goal: Res<Goal>,
     sheets: Res<Sheets>,
     player: Single<&Player>,
     pointer: Single<(&mut Transform, &mut Visibility, &mut Sprite), With<Pointer>>,
 ) {
     let (mut transform, mut visibility, mut sprite) = pointer.into_inner();
-    let way = goal.at.map(|at| at - player.at).filter(|way| way.length() > 95.0 && settings.guide && **mode == Mode::World && !player.resting);
+    let way = goal.at.map(|at| at - player.at).filter(|way| way.length() > 95.0 && **mode == Mode::World && !player.resting);
     visibility.set_if_neq(if way.is_some() { Visibility::Inherited } else { Visibility::Hidden });
     let Some(way) = way else { return };
     let eighth = std::f32::consts::FRAC_PI_4;
@@ -116,7 +114,7 @@ fn point(
     transform.translation = Vec3::new(at.x, -at.y, place(at).z + BUBBLE_LAYER);
 }
 
-fn unfold(mut commands: Commands, ui: Ui, map: Res<Map>, assets: Res<AssetServer>, play: Res<Play>, mut sounds: Sounds) {
+fn unfold(mut commands: Commands, ui: Ui, map: Res<Map>, assets: Res<AssetServer>, play: Res<Play>, goal: Res<Goal>, mut sounds: Sounds) {
     sounds.play("page");
     let size = map.size / SCALE * BIG_ZOOM;
     commands.spawn((DespawnOnExit(Mode::Chart), Node { position_type: PositionType::Absolute, width: percent(100), height: percent(100), ..default() }, BackgroundColor(SHADE)));
@@ -134,7 +132,8 @@ fn unfold(mut commands: Commands, ui: Ui, map: Res<Map>, assets: Res<AssetServer
         panel.spawn(spacer());
         panel.spawn(Node { column_gap: px(24), ..default() }).with_children(|row| {
             row.spawn(ui.text(format!("Day {}", play.day), 22.0, GOLD));
-            row.spawn(ui.text("White: you    Gold: the next useful step    M or Esc: fold up", 22.0, SOFT));
+            let gold = if goal.at.is_some() { "    Gold: the next useful step" } else { "" };
+            row.spawn(ui.text(format!("White: you{gold}    M or Esc: fold up"), 22.0, SOFT));
         });
     });
 }

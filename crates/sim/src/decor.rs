@@ -295,10 +295,10 @@ mod tests {
     #[test]
     fn furniture_must_not_wall_anything_in() {
         let mut rows = vec![".".repeat(40); 40];
-        (0..40).filter(|y| !(19..23).contains(y)).for_each(|y| rows[y].replace_range(20..21, "#"));
+        (0..40).filter(|y| !(19..22).contains(y)).for_each(|y| rows[y].replace_range(20..21, "#"));
         let mut grid = Grid::new(&rows, 4.0);
         let needed = [(20.0, 80.0), (140.0, 80.0)];
-        let door = piece(Kind::Planter, 0, 84, 90);
+        let door = piece(Kind::Planter, 0, 84, 88);
         assert_eq!(fits(&mut grid, &[], &Piece { x: 40, ..door }, &needed), Ok(()));
         assert_eq!(fits(&mut grid, &[], &door, &needed), Err(Misfit::InTheWay));
         assert_eq!(fits(&mut grid, &[], &Piece { y: 40, ..door }, &needed), Err(Misfit::Taken));

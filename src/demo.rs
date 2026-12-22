@@ -1,25 +1,31 @@
 //! A scripted player for checking the game without a person:
-//! `COFFEE_DEMO=<folder> COFFEE_PART=<tour|farm|beans|cafe|craft|gadgets|story|paper|festival|soak> cargo dev` plays one part with real key presses,
-//! saves screenshots, logs frame rate and memory, and quits. Its save lives in the same folder, so use an empty one for each run.
+//! `COFFEE_DEMO=<folder> COFFEE_PART=<tour|farm|beans|cafe|bench|world|craft|gadgets|story|paper|festival|soak> cargo dev` plays one part with real key presses,
+//! saves screenshots, reports text that reaches out of its box, logs frame rate and memory, and quits. Its save lives in the same folder, so use an empty one for each run.
 
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 
 use bevy::{
     diagnostic::{DiagnosticsStore, FrameTimeDiagnosticsPlugin},
     prelude::*,
     render::view::screenshot::{Screenshot, save_to_disk},
+    text::TextLayoutInfo,
+    ui::UiGlobalTransform,
 };
 use coffee_sim::{
     beans::{Beans, Form, Pantry, RoastLevel, Variety},
+    brew::Extra,
+    game::Upgrade,
     guests::VILLAGERS,
+    latte::Pattern,
     material::Material,
+    recipes::{Drink, RECIPES},
     story::Wish,
 };
 
 use crate::{
     Mode, Play,
     controls::{self, Control, Controls},
-    games::{Outcome, pour::{Autopilot, Hand}},
+    games::{Autopilot, Bench, Outcome, PouringHand, Tool},
     guests::{Guest, Phase},
     list,
     player::Player,
@@ -52,6 +58,8 @@ pub fn plugin(app: &mut App) {
         Ok("farm") => farm(),
         Ok("beans") => beans(),
         Ok("cafe") => cafe(),
+        Ok("bench") => bench(),
+        Ok("world") => world_part(),
         Ok("craft") => craft(),
         Ok("gadgets") => gadgets(),
         Ok("story") => story(),
@@ -65,7 +73,8 @@ pub fn plugin(app: &mut App) {
         .init_resource::<Eyes>()
         .insert_resource(Settings { text_speed: 3, ..default() })
         .add_plugins(FrameTimeDiagnosticsPlugin::default())
-        .add_systems(PreUpdate, run.after(controls::read).before(list::steer));
+        .add_systems(PreUpdate, run.after(controls::read).before(list::steer))
+        .add_systems(Last, measure);
 }
 
 fn run(world: &mut World) {
@@ -90,6 +99,31 @@ fn run(world: &mut World) {
             world.write_message(AppExit::error());
         }
     });
+}
+
+/// Finds words that reach out of the panel or paper they belong to, or out of the window.
+fn measure(
+    window: Single<&Window>,
+    words: Query<(Entity, &Text, &TextLayoutInfo, &ComputedNode, &UiGlobalTransform, &InheritedVisibility)>,
+    parents: Query<&ChildOf>,
+    boxes: Query<(&ComputedNode, &UiGlobalTransform, Option<&ImageNode>, Option<&BackgroundColor>)>,
+    mut told: Local<HashSet<String>>,
+) {
+    let area = |node: &ComputedNode, at: &UiGlobalTransform| Rect::from_center_size(at.translation, node.size());
+    for (entity, text, layout, node, at, visible) in &words {
+        if text.0.is_empty() || !visible.get() || node.size() == Vec2::ZERO {
+            continue;
+        }
+        let mut words = area(node, at);
+        words.max = words.max.max(words.min + layout.size);
+        let holder = parents.iter_ancestors(entity).filter_map(|e| boxes.get(e).ok()).find(|(.., image, color)| image.is_some() || color.is_some_and(|c| c.0.alpha() > 0.3));
+        let whole = Rect::from_corners(Vec2::ZERO, window.physical_size().as_vec2());
+        let room = holder.map_or(whole, |(node, at, image, _)| area(node, at).inflate(if image.is_some() { -8.0 } else { 0.0 }));
+        let out = (room.min - words.min).max(words.max - room.max).max_element();
+        if out > 2.0 && told.insert(text.0.clone()) {
+            error!("demo text out of its box by {out:.0}: {:?}", text.0.chars().take(60).collect::<String>());
+        }
+    }
 }
 
 fn key(world: &mut World, key: Control, down: bool) {
@@ -208,7 +242,7 @@ fn start() -> Vec<Step> {
         act(|w| {
             let mut play = w.resource_mut::<Play>();
             let finds = Material::ALL.map(Material::id);
-            ["cherry", "washed", "green", "roasted", "cup", "furniture", "seed"].into_iter().chain(finds).for_each(|thing| play.learn(thing));
+            ["cherry", "unripe", "washed", "green", "roasted", "cup", "furniture", "seed"].into_iter().chain(finds).for_each(|thing| play.learn(thing));
         }),
         wait(0.4), tap(Control::Use), until(Mode::Story), wait(0.3), tap(Control::Back), until(Mode::World), wait(0.2),
     ]
@@ -237,7 +271,7 @@ fn paper() -> Vec<Step> {
             VILLAGERS.iter().for_each(|v| play.befriend(v.id, 90));
         }),
         tap(Journal), until(Mode::Notebook), wait(0.4), shot("notebook_1"), tap(Right), wait(0.3), shot("notebook_2"), tap(Right), wait(0.3), shot("notebook_3"), tap(Right), wait(0.3), shot("notebook_4"),
-        tap(Right), wait(0.3), shot("notebook_5"), tap(Back), until(Mode::World), wait(0.3), tap(Map), until(Mode::Chart), wait(0.4), shot("story_map"), tap(Map), until(Mode::World), wait(0.3),
+        tap(Right), wait(0.3), shot("notebook_5"), tap(Right), wait(0.3), shot("notebook_6"), tap(Back), until(Mode::World), wait(0.3), tap(Map), until(Mode::Chart), wait(0.4), shot("story_map"), tap(Map), until(Mode::World), wait(0.3),
         jump(SpotKind::Board, 0), wait(0.8), tap(Use), until(Mode::Board), wait(0.4), shot("story_board"), tap(Use), wait(0.4), check("a favour was done", |p| p.coins > 20), tap(Back), until(Mode::World),
         wait(0.2), tap(Back), until(Mode::Paused), wait(0.4), shot("story_pause"), tap(Use), until(Mode::World),
         jump(SpotKind::Home, 0), wait(0.4), tap(Use), until(Mode::Talk), check("nobody sleeps in the morning", |p| p.day == 1), wait(0.5), tap(Use), until(Mode::World),
@@ -407,26 +441,196 @@ fn meet(phase: fn(Phase) -> bool, offset: Vec2) -> Step {
     })
 }
 
-/// Pours a tulip.
-fn pour() -> Step {
-    Box::new(|world, p| {
-        let (at, pouring, lifted) = match p {
-            p if p < 0.4 => (Vec2::new(0.3, 0.0), false, true),
-            p if p < 4.2 => (Vec2::from_angle(p * 3.0) * 0.3, true, true),
-            p if p < 4.6 => (Vec2::new(0.0, 0.3), false, false),
-            p if p < 5.7 => (Vec2::new(0.0, 0.3), true, false),
-            p if p < 6.1 => (Vec2::new(0.0, -0.05), false, false),
-            p if p < 7.2 => (Vec2::new(0.0, -0.05), true, false),
-            p if p < 7.6 => (Vec2::new(0.0, -0.42), false, false),
-            p if p < 8.7 => (Vec2::new(0.0, -0.42), true, false),
-            p if p < 9.1 => (Vec2::new(0.0, -0.65), false, true),
-            p if p < 10.0 => (Vec2::new(0.0, -0.65 + 1.45 * (p - 9.1) / 0.9), true, true),
-            _ => (Vec2::new(0.0, 0.8), false, true),
+/// Mixes the milk in, then follows the sketchbook.
+fn pour(pattern: Pattern) -> Step {
+    Box::new(move |world, t| {
+        const MIX: f32 = 2.7;
+        let mut hand = world.resource_mut::<PouringHand>();
+        let drawn = pattern.hand((t - MIX - 0.3).max(0.0));
+        (hand.at, hand.pouring, hand.lifted) = match drawn {
+            _ if t < MIX => (Vec2::from_angle(t * 3.0) * 0.3, true, true),
+            Some(jug) => (Vec2::new(jug.x, jug.y), jug.flow > 0.0 && t > MIX + 0.3, jug.height > 0.5),
+            None => (Vec2::ZERO, false, false),
         };
-        let mut hand = world.resource_mut::<Hand>();
-        (hand.at, hand.pouring, hand.lifted) = (at, pouring, lifted);
-        p > 10.3
+        drawn.is_none()
     })
+}
+
+fn at_tool(tool: Tool) -> Step {
+    act(move |world| world.resource_mut::<Bench>().on = tool)
+}
+
+/// Turns to a tool and presses E.
+fn with(tool: Tool) -> Vec<Step> {
+    vec![wait(0.15), at_tool(tool), wait(0.1), tap(Control::Use), wait(0.1)]
+}
+
+fn add(extra: Extra, into: Tool, count: usize) -> Vec<Step> {
+    (0..count).flat_map(|_| with(Tool::Jar(extra)).into_iter().chain(with(into))).collect()
+}
+
+/// Turns the dial and cranks until there is enough in the glass.
+fn grind(notch: usize, spoons: f32) -> Vec<Step> {
+    let mut steps = with(Tool::Grinder);
+    steps.extend([until(Mode::Grind), wait(0.2)]);
+    steps.extend((0..8).flat_map(|_| [tap(Control::Left), wait(0.05)]));
+    steps.extend((0..notch).flat_map(|_| [tap(Control::Right), wait(0.05)]));
+    steps.push(Box::new(move |world, _| {
+        let done = world.resource::<Bench>().jar.is_some_and(|jar| jar.spoons >= spoons);
+        key(world, Control::Space, !done);
+        done
+    }));
+    steps.push(wait(0.3));
+    steps
+}
+
+fn take() -> Vec<Step> {
+    vec![tap(Control::Use), until(Mode::Bench), wait(0.2)]
+}
+
+/// Tamps straight and keeps the needle in the green.
+fn pull(ml: f32) -> Step {
+    let mut was_pressed = false;
+    Box::new(move |world, _| {
+        let lever = world.resource::<Bench>().lever.as_ref().map(|l| (l.tamped.is_some(), l.tilt, l.bar, l.ml));
+        let Some((tamped, tilt, bar, now)) = lever else { return true };
+        let press = if tamped { bar < 9.0 && now < ml } else { tilt.abs() < 0.12 && !was_pressed };
+        was_pressed = press;
+        key(world, Control::Space, press);
+        now >= ml
+    })
+}
+
+fn steam(air: f32) -> Step {
+    Box::new(move |world, t| {
+        let heat = world.resource::<Bench>().milk.map_or(99.0, |m| m.heat);
+        let done = heat > 61.0;
+        key(world, Control::Space, !done && t > 0.6);
+        // First down with the jug until the wand only sips, then up again.
+        let foam = world.resource::<Bench>().milk.map_or(0.0, |m| m.foam);
+        let depth = world.resource::<Eyes>().0;
+        let sip = foam < air;
+        key(world, Control::Down, !done && sip && depth > 5.0);
+        key(world, Control::Up, !done && (if sip { depth < 2.0 } else { depth < 16.0 }));
+        done
+    })
+}
+
+fn finish(drink: Drink, name: &'static str) -> Vec<Step> {
+    let mut steps = with(Tool::Cup);
+    steps.extend([wait(1.4), shot(name)]);
+    steps.push(act(move |world| match world.resource::<Play>().made.get(&drink) {
+        Some(best) if best.score > 0.75 => info!("demo check passed: {} with {:.2}", drink.name(), best.score),
+        Some(best) => error!("demo check FAILED: {} only with {:.2}, {:?}", drink.name(), best.score, best.cup),
+        None => error!("demo check FAILED: no {}, but {:?}", drink.name(), world.resource::<Play>().cup),
+    }));
+    steps.extend([tap(Control::Use), until(Mode::World), act(|w| w.resource_mut::<Play>().cup = None), wait(0.4)]);
+    steps
+}
+
+fn to_bench() -> Vec<Step> {
+    vec![jump(SpotKind::Brew, 0), wait(0.4), tap(Control::Use), until(Mode::Bench), wait(0.4)]
+}
+
+/// One coffee with every tool.
+fn bench() -> Vec<Step> {
+    use Control::*;
+    let mut steps = after_start(vec![act(|w| {
+        let mut play = w.resource_mut::<Play>();
+        play.upgrades.extend([Upgrade::Pot, Upgrade::Filter, Upgrade::Jugs, Upgrade::PreciseGrinder]);
+        play.pantry.add(Beans { variety: Variety::Cloud, form: Form::Unripe, quality: 0.9, amount: 5 });
+        play.pantry.add(Beans { variety: Variety::Ember, form: Form::Roasted(RoastLevel::Dark), quality: 0.9, amount: 9 });
+        play.milk = 9;
+        play.hour = 9.0;
+        RECIPES.iter().for_each(|r| play.add_page(r.drink));
+        Material::ALL.into_iter().for_each(|m| play.add_materials(m, 4));
+    })]);
+    let mut also = |more: Vec<Step>| steps.extend(more);
+    also(to_bench());
+    also(vec![shot("bench_1"), at_tool(Tool::Board), wait(0.3), shot("bench_page")]);
+    for _ in 1..RECIPES.len() {
+        also(vec![tap(Swap), wait(0.12)]);
+    }
+    also(vec![shot("bench_page_2")]);
+    also(grind(2, 2.5));
+    also(vec![shot("bench_grind")]);
+    also(take());
+    also(vec![shot("bench_held")]);
+    also(with(Tool::Machine));
+    also(vec![until(Mode::Lever), wait(0.5), shot("bench_tamp"), pull(24.0), shot("bench_lever"), pull(37.0)]);
+    also(take());
+    also(with(Tool::Cup));
+    also(with(Tool::Jug));
+    also(vec![until(Mode::Steam), steam(0.27), shot("bench_steam"), act(|w| [Space, Up, Down].into_iter().for_each(|k| key(w, k, false)))]);
+    also(take());
+    also(with(Tool::Cup));
+    also(vec![until(Mode::Pour), pour(Pattern::Heart), wait(0.3), tap(Use), wait(0.6), shot("bench_pour"), tap(Use), until(Mode::Bench), wait(0.3)]);
+    also(finish(Drink::Latte, "bench_latte"));
+    // Dust, water and sand.
+    also(to_bench());
+    also(grind(0, 1.0));
+    also(take());
+    also(with(Tool::Pot));
+    also(vec![until(Mode::Sand), hold(Up, 1.55), wait(0.2)]);
+    also(vec![sand(1), shot("bench_sand"), sand(3), act(|w| key(w, Space, false))]);
+    also(take());
+    also(with(Tool::Cup));
+    also(finish(Drink::SandCoffee, "bench_sand_coffee"));
+    // Cloth, sweet milk and two jugs.
+    also(to_bench());
+    also(grind(7, 4.0));
+    also(take());
+    also(with(Tool::Filter));
+    also(vec![until(Mode::Drip), hold(Space, 3.2), shot("bench_drip"), hold(Space, 1.4), wait(1.0)]);
+    also(take());
+    also(with(Tool::Cup));
+    also(add(Extra::SweetMilk, Tool::Cup, 1));
+    also(with(Tool::Tins));
+    also(vec![until(Mode::Toss), hold(Space, 2.0), shot("bench_toss"), hold(Space, 2.0), wait(0.8), hold(Space, 4.0), wait(0.8), hold(Space, 4.0), wait(0.8), hold(Space, 4.0), wait(0.8)]);
+    also(take());
+    also(finish(Drink::PulledCoffee, "bench_pulled"));
+    also(vec![tap(Journal), until(Mode::Notebook), wait(0.4), shot("bench_notebook"), tap(Down), tap(Down), tap(Down), tap(Down), tap(Down), tap(Down), wait(0.3), shot("bench_notebook_2"), tap(Back), until(Mode::World)]);
+    steps
+}
+
+/// Lifts the pot whenever the foam nears the brim.
+fn sand(rises: u8) -> Step {
+    let mut low = true;
+    Box::new(move |world, _| {
+        let pot = &world.resource::<Bench>().pot;
+        low = if low { pot.foam < 0.85 } else { pot.foam < 0.3 };
+        let done = pot.rises >= rises;
+        key(world, Control::Space, low && !done);
+        done
+    })
+}
+
+/// Hidden pages, neighbours who tell, and the way around the drying beds.
+fn world_part() -> Vec<Step> {
+    use Control::*;
+    let mut steps = after_start(vec![hour(9.0)]);
+    for (i, name) in ["world_ruins", "world_orchard", "world_forest", "world_pond", "world_stones", "world_clearing"].into_iter().enumerate() {
+        steps.extend([jump(SpotKind::Page, i), wait(1.2), shot(name), tap(Use), until(Mode::Talk), wait(0.6)]);
+        if i % 2 == 0 {
+            steps.push(shot(["world_page_1", "", "world_page_3", "", "world_page_5"][i]));
+        }
+        steps.extend([tap(Use), until(Mode::World), wait(0.2)]);
+    }
+    steps.extend([
+        check("all torn pieces were found", |p| p.pieces(Drink::LanternCoffee) == 3),
+        jump(SpotKind::Bed, 1),
+        act(|w| {
+            let at = w.resource::<Valley>().spot(SpotKind::Bed, 1).at();
+            put(w, at + Vec2::Y * 34.0);
+        }),
+        wait(0.3), hold(Up, 1.6), shot("world_beds"),
+        act(|w| {
+            let bed = w.resource::<Valley>().spot(SpotKind::Bed, 1).at();
+            let at = w.query::<&Player>().single(w).expect("there is a player").at;
+            if at.y < bed.y - 20.0 { info!("demo check passed: nothing stands where the second bed is not built yet") } else { error!("demo check FAILED: stuck at {at} below {bed}") }
+        }),
+    ]);
+    steps
 }
 
 fn cafe() -> Vec<Step> {
@@ -455,11 +659,11 @@ fn cafe() -> Vec<Step> {
             t >= 1.6
         }),
         meet(|p| p == Phase::Ordering, Vec2::new(0.0, -62.0)), wait(1.0), shot("cafe_queue"), tap(Use), until(Mode::Talk), wait(0.5), shot("cafe_talk"), tap(Use), until(Mode::World),
-        wait(0.3), walk(SpotKind::Brew, 0), wait(0.2), tap(Use), until(Mode::Brew), wait(0.8), shot("cafe_menu"), tap(Use), wait(0.3),
-        hold(Space, 2.62), wait(0.2), shot("cafe_tamp"), wait(0.35), tap(Space), wait(5.0), shot("cafe_shot"), tap(Space), until(Mode::Pour), pour(), shot("cafe_pour"), tap(Use), wait(1.5),
-        shot("cafe_latte"), tap(Use), until(Mode::World), check("a latte is in your hands", |p| p.cup.is_some()), wait(0.5), hold(Right, 0.4), shot("cafe_carry"),
+        wait(0.3), walk(SpotKind::Brew, 0), wait(0.2), tap(Use), until(Mode::Bench), wait(0.8), shot("cafe_bench"), tap(Back), until(Mode::World),
+        act(|w| w.resource_mut::<Play>().cup = Some(coffee_sim::guests::Coffee { drink: Drink::Latte, variety: Variety::Cloud, roast: RoastLevel::Light, beans: 0.9, shot: 0.9, art: coffee_sim::latte::Star::Gold })),
+        wait(0.5), hold(Right, 0.4), shot("cafe_carry"),
         meet(|p| p == Phase::Waiting, Vec2::new(0.0, 16.0)), wait(1.0), tap(Use), wait(0.6), shot("cafe_serve"), check("the guest paid", |p| p.today.cups == 1 && p.coins > 25), wait(0.8),
-        jump(SpotKind::Market, 0), wait(0.4), tap(Use), until(Mode::Market), wait(0.4), tap(Use), wait(0.2), shot("cafe_market"), check("milk was bought", |p| p.milk == 4), tap(Back),
+        jump(SpotKind::Market, 0), wait(0.4), tap(Use), until(Mode::Market), wait(0.4), tap(Use), wait(0.2), shot("cafe_market"), check("milk was bought", |p| p.milk == 5), tap(Back),
         until(Mode::World), hour(19.5), jump(SpotKind::Home, 0), wait(0.4), tap(Use), until(Mode::Night), wait(1.4), shot("cafe_night"), tap(Use), until(Mode::World), wait(0.5),
         check("a new day began", |p| p.day == 2 && p.hour < 7.0),
         check("the save holds the new day", |p| crate::save::load().day == 2 && crate::save::load().coins == p.coins),

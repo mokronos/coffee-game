@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from bench import BENCH
 from furniture import FURNITURE
 from gadgets import GADGETS
 from nature import NATURE
@@ -23,7 +24,7 @@ from valley import VALLEY
 
 ROOT = Path(__file__).resolve().parent.parent
 BG = (112, 128, 104)
-ALL = HEROES | PROPS | NATURE | TOWN | PEOPLE | UI | VALLEY | FURNITURE | GADGETS
+ALL = HEROES | PROPS | NATURE | TOWN | PEOPLE | UI | VALLEY | FURNITURE | GADGETS | BENCH
 
 
 def build(name):

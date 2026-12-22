@@ -1,0 +1,46 @@
+{
+ "frames": [
+  {
+   "filename": "tool_grinder 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 50,
+    "h": 84
+   },
+   "duration": 200
+  },
+  {
+   "filename": "tool_grinder 1.aseprite",
+   "frame": {
+    "x": 50,
+    "y": 0,
+    "w": 50,
+    "h": 84
+   },
+   "duration": 200
+  }
+ ],
+ "meta": {
+  "image": "tool_grinder.png",
+  "size": {
+   "w": 100,
+   "h": 84
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "idle",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   },
+   {
+    "name": "lit",
+    "from": 1,
+    "to": 1,
+    "direction": "forward"
+   }
+  ]
+ }
+}

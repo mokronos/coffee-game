@@ -12,6 +12,7 @@ use serde::Deserialize;
 use crate::{
     Mode, Play,
     anim::{Animation, Sheets},
+    fx::{Fx, Puff},
     player::Player,
     sky::Lamp,
     sound::{Loops, Mood},
@@ -86,6 +87,8 @@ pub enum SpotKind {
     Board,
     Stones,
     Forage,
+    /// A bush with a recipe page in it.
+    Page,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -158,6 +161,13 @@ impl Map {
         self.spot(kind, index).stand()
     }
 
+    /// The way from one place to another in words.
+    pub fn bearing(from: Vec2, to: Vec2) -> &'static str {
+        const WINDS: [&str; 8] = ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"];
+        let way = to - from;
+        WINDS[(way.to_angle() / std::f32::consts::FRAC_PI_4).round().rem_euclid(8.0) as usize]
+    }
+
     /// The sound of a step here.
     pub fn footstep(&self, at: Vec2) -> &'static str {
         let cell = (at / self.grid.cell).max(Vec2::ZERO).as_uvec2();
@@ -195,11 +205,20 @@ pub enum Shows {
     Owned(Upgrade),
     Sprinkler(usize),
     Beetle,
+    /// Something pale between the leaves.
+    Page(usize),
 }
 
 /// A piece of the player's furniture, by its place in the list.
 #[derive(Component)]
 pub struct Furniture;
+
+/// Rustles when somebody walks through.
+#[derive(Component)]
+struct Shrub {
+    at: Vec2,
+    inside: bool,
+}
 
 #[derive(Component)]
 struct Canopy {
@@ -212,7 +231,7 @@ pub const BUBBLE_LAYER: f32 = 400.0;
 const FLOOR: f32 = 0.5;
 const COLOR_TAGS: [&str; decor::COLORS] = ["red", "teal", "blue", "gold"];
 /// The wind pump stands in the way once it has been built.
-const PUMP: coffee_sim::map::Rect = (738, 1230, 774, 1240);
+const PUMP: coffee_sim::map::Rect = (742, 1232, 770, 1240);
 
 /// Stands something on the map; what is further south is drawn in front.
 pub fn place(at: Vec2) -> Vec3 {
@@ -220,7 +239,7 @@ pub fn place(at: Vec2) -> Vec3 {
 }
 
 pub fn plugin(app: &mut App) {
-    app.add_systems(Startup, build).add_systems(Update, (show_state, thin_canopies, crawl, hum)).add_systems(Update, furnish.run_if(resource_changed::<Play>));
+    app.add_systems(Startup, build).add_systems(Update, (show_state, thin_canopies, crawl, hum, rustle)).add_systems(Update, furnish.run_if(resource_changed::<Play>));
 }
 
 fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) {
@@ -265,6 +284,7 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) 
             "standing_stone" => _ = entity.insert(Shows::Stone(next(5))),
             "rake_beetle" => _ = entity.insert(Shows::Beetle),
             "kiln" => _ = entity.insert(Shows::Kiln),
+            "bush" => _ = entity.insert(Shrub { at, inside: false }),
             "chalkboard" => _ = entity.insert(Shows::Sign),
             "water_mill" => _ = entity.insert(Station::Mill),
             "roaster" => _ = entity.insert(Station::Roaster),
@@ -281,6 +301,10 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) 
             let transform = Transform::from_translation(place(spot.at()));
             commands.spawn((Shows::Find(spot.index, item), sheets.looping_from("forage", item.id(), spot.index as f32 * 0.4), transform));
         }
+    }
+    for spot in world.spots.iter().filter(|s| s.kind == SpotKind::Page) {
+        let transform = Transform::from_translation(place(spot.at() + Vec2::Y) + Vec3::new(6.0, 5.0, 0.0));
+        commands.spawn((Shows::Page(spot.index), sheets.looping_from("paper_find", "glint", spot.index as f32 * 0.7), transform));
     }
     for &(x, y, radius) in &world.lights {
         commands.spawn((Lamp(radius), Transform::from_xyz(x, -y, 0.0)));
@@ -324,13 +348,13 @@ fn furnish(
     sheets: Res<Sheets>,
     mut map: ResMut<Map>,
     old: Query<Entity, With<Furniture>>,
-    mut last: Local<Option<(Vec<Piece>, bool)>>,
+    mut last: Local<Option<(Vec<Piece>, bool, usize)>>,
 ) {
-    let pump = play.has(Upgrade::Sprinkler);
-    if last.as_ref().is_some_and(|(pieces, had_pump)| *pieces == play.decor && *had_pump == pump) {
+    let now = (play.decor.clone(), play.has(Upgrade::Sprinkler), play.beds.len());
+    if last.as_ref() == Some(&now) {
         return;
     }
-    *last = Some((play.decor.clone(), pump));
+    *last = Some(now);
     old.iter().for_each(|entity| commands.entity(entity).despawn());
     for piece in &play.decor {
         let entity = piece_sprite(&mut commands, &sheets, piece);
@@ -349,7 +373,12 @@ fn furnish(
 /// Everything that has been put up and must be walked around.
 pub fn block(map: &mut Map, play: &Play) {
     let pump = play.has(Upgrade::Sprinkler).then_some(PUMP);
-    map.grid.furnish(play.decor.iter().filter(|p| p.kind.is_solid()).map(Piece::rect).chain(pump));
+    let beds = (0..play.beds.len()).map(|i| {
+        let at = map.spot(SpotKind::Bed, i).at().as_ivec2();
+        (at.x - 34, at.y - 11, at.x + 34, at.y)
+    });
+    let walls: Vec<_> = play.decor.iter().filter(|p| p.kind.is_solid()).map(Piece::rect).chain(pump).chain(beds).collect();
+    map.grid.furnish(walls.into_iter());
 }
 
 fn show_state(
@@ -389,6 +418,7 @@ fn show_state(
             }
             Shows::Wild(i) => frame = Some((play.wild[i] > 0) as usize),
             Shows::Sign => frame = Some(play.open as usize),
+            Shows::Page(i) => visible = play.is_hidden(i),
             Shows::Find(i, item) => visible = play.is_lying_there(i, item),
             Shows::Kiln => {
                 if let Some(mut animation) = animation {
@@ -493,6 +523,22 @@ fn hum(mode: Res<State<Mode>>, play: Res<Play>, map: Res<Map>, player: Single<&P
         near("roast_fire", SpotKind::Kiln, 0.7);
     }
     near("roast_fire", SpotKind::Roast, 0.35);
+}
+
+fn rustle(player: Single<&Player>, mut shrubs: Query<(Entity, &mut Shrub)>, mut fx: Fx) {
+    for (entity, mut shrub) in &mut shrubs {
+        let offset = shrub.at - player.at;
+        let inside = offset.x.abs() < 13.0 && (-5.0..9.0).contains(&offset.y);
+        if inside == shrub.inside {
+            continue;
+        }
+        shrub.inside = inside;
+        if player.velocity.length() > 15.0 {
+            fx.squash(entity);
+            fx.sounds.play("rustle");
+            fx.puff(Puff::Leaf, shrub.at, 12.0, if inside { 4 } else { 2 });
+        }
+    }
 }
 
 /// Trees turn see-through while the player is behind them.

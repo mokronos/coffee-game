@@ -648,6 +648,8 @@ def gadget_icons():
     b = Canvas(32, 32); _tube(b, [(16, 27), (28, 25)], 0.9, BRASS); _tube(b, [(3, 24), (15, 27)], 0.9, ("red1", "red2", "red3")); c.blit(b.outline())
     c.rect(15, 26, 2, 2, "gold3")
     out["auto_roaster"] = c
+    from bench import bench_icons
+    out |= bench_icons()
     return {k: (1, [v]) for k, v in out.items()}
 
 

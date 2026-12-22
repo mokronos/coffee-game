@@ -155,6 +155,7 @@ pub fn roast_icon(level: RoastLevel) -> String {
 pub fn bean_icon(beans: &Beans) -> String {
     let form = match beans.form {
         Form::Cherry => "cherry",
+        Form::Unripe => "unripe",
         Form::Washed => "washed",
         Form::Green => "green",
         Form::Roasted(level) => level.name(),

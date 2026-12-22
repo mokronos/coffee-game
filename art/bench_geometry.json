@@ -1,0 +1,458 @@
+{
+ "coordinates": {
+  "scenes": "middle 480 x 270 of a 640 x 360 sheet, add offset for sheet pixels",
+  "offset": [
+   80,
+   45
+  ],
+  "sprites": "pixels of their own sheet, y down",
+  "boxes": "first inner pixel x, y and size w, h"
+ },
+ "coffee_bench": {
+  "tools_feet_y": 200,
+  "tool_sheet_bottom_y": 202,
+  "shelf": {
+   "top_y": 84,
+   "x": [
+    128,
+    460
+   ],
+   "jar_sheet_bottom_y": 85
+  },
+  "cork_inner": {
+   "x": 15,
+   "y": 19,
+   "w": 92,
+   "h": 126
+  }
+ },
+ "grind_scene": {
+  "jar_inner": {
+   "x": 262,
+   "y": 172,
+   "w": 76,
+   "h": 70
+  },
+  "jar_ticks": {
+   "heights_above_floor": [
+    12,
+    24,
+    36,
+    48,
+    60
+   ],
+   "y": [
+    230,
+    218,
+    206,
+    194,
+    182
+   ]
+  },
+  "chute_tip": [
+   300,
+   166
+  ],
+  "bean_jars": {
+   "feet_y": 232,
+   "x": [
+    10,
+    200
+   ]
+  },
+  "dial": {
+   "center": [
+    300,
+    112
+   ],
+   "radius": 38,
+   "angle_unit": "degrees clockwise from the top",
+   "notch_angles": [
+    -120,
+    -90,
+    -60,
+    -30,
+    0,
+    30,
+    60,
+    90,
+    120
+   ],
+   "finest": -120,
+   "coarsest": 120
+  }
+ },
+ "grind_crank": {
+  "pivot": [
+   75,
+   46
+  ],
+  "scene": [
+   300,
+   36
+  ],
+  "top_left_in_scene": [
+   225,
+   -10
+  ],
+  "frames": 8,
+  "frame_angle": 45,
+  "knob": "x = 75 + 60 cos a, y = 31 + 9 sin a, a = 45 * frame; frame 0 points right, frame 2 to the viewer"
+ },
+ "grind_pointer": {
+  "pivot": [
+   32,
+   32
+  ],
+  "scene": [
+   300,
+   112
+  ],
+  "top_left_in_scene": [
+   268,
+   80
+  ],
+  "length": 23
+ },
+ "lever_scene": {
+  "glass_inner": {
+   "x": 209,
+   "y": 178,
+   "w": 34,
+   "h": 62
+  },
+  "glass_ticks": {
+   "heights_above_floor": [
+    12,
+    24,
+    36,
+    48,
+    60
+   ],
+   "y": [
+    228,
+    216,
+    204,
+    192,
+    180
+   ]
+  },
+  "spout_tip": [
+   226,
+   157
+  ],
+  "filter_holder_brim_y": 114,
+  "filter_holder_x": [
+   193,
+   259
+  ],
+  "manometer": {
+   "center": [
+    374,
+    66
+   ],
+   "radius": 30,
+   "needle_length": 22,
+   "max": 12,
+   "unit": "bar",
+   "green": [
+    8,
+    10
+   ],
+   "green_angles": [
+    45,
+    90
+   ],
+   "angle_unit": "degrees clockwise from the top",
+   "angle_min": -135,
+   "angle_max": 135
+  }
+ },
+ "lever_handle": {
+  "pivot": [
+   108,
+   66
+  ],
+  "scene": [
+   226,
+   58
+  ],
+  "top_left_in_scene": [
+   118,
+   -8
+  ],
+  "frames": 6,
+  "angles_above_horizontal": [
+   35,
+   17,
+   -1,
+   -19,
+   -37,
+   -55
+  ],
+  "points": "left",
+  "grip_distance": 84
+ },
+ "tamper": {
+  "size": [
+   40,
+   60
+  ],
+  "base_center": [
+   19.5,
+   57
+  ],
+  "base_half_width": 16,
+  "center": [
+   20,
+   30
+  ]
+ },
+ "stove_scene": {
+  "sand_y": 176,
+  "sand_x": [
+   48,
+   432
+  ],
+  "coals": {
+   "x": 58,
+   "y": 226,
+   "w": 364,
+   "h": 38
+  }
+ },
+ "sand_front": {
+  "top_left_in_scene": [
+   32,
+   170
+  ],
+  "size": [
+   416,
+   58
+  ],
+  "hides_down_to_y": 224
+ },
+ "pot_big": {
+  "axis_x": 62,
+  "brim_y": 6,
+  "inner_floor_y": 84,
+  "outer_bottom_y": 90,
+  "inner_half_width_from_brim_down": [
+   30,
+   29,
+   29,
+   28,
+   28,
+   27,
+   27,
+   27,
+   26,
+   26,
+   26,
+   25,
+   24,
+   23,
+   23,
+   23,
+   22,
+   22,
+   22,
+   22,
+   22,
+   22,
+   22,
+   22,
+   22,
+   22,
+   22,
+   23,
+   23,
+   23,
+   23,
+   24,
+   25,
+   26,
+   27,
+   28,
+   30,
+   30,
+   31,
+   31,
+   32,
+   34,
+   35,
+   37,
+   38,
+   38,
+   39,
+   39,
+   40,
+   41,
+   42,
+   43,
+   43,
+   44,
+   44,
+   44,
+   44,
+   45,
+   45,
+   45,
+   45,
+   46,
+   46,
+   46,
+   46,
+   46,
+   46,
+   46,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   44,
+   44,
+   44
+  ],
+  "top_left_in_scene": {
+   "x": 178,
+   "y_out_of_sand": 78,
+   "y_deepest": 132
+  }
+ },
+ "filter_scene": {
+  "center": [
+   240,
+   135
+  ],
+  "inner_radius": 64
+ },
+ "kettle_top": {
+  "size": [
+   64,
+   132
+  ],
+  "spout_tip": [
+   32,
+   129
+  ]
+ },
+ "steam_scene": {
+  "wand_tip": [
+   240,
+   128
+  ],
+  "counter_y": 224,
+  "thermometer": {
+   "center": [
+    382,
+    92
+   ],
+   "radius": 34,
+   "needle_length": 26,
+   "max": 100,
+   "unit": "degrees C",
+   "green": [
+    58,
+    66
+   ],
+   "green_angles": [
+    21.6,
+    43.2
+   ],
+   "angle_unit": "degrees clockwise from the top",
+   "angle_min": -135,
+   "angle_max": 135
+  }
+ },
+ "steam_wand": {
+  "top_left_in_scene": [
+   226,
+   42
+  ],
+  "size": [
+   29,
+   90
+  ],
+  "tip": [
+   14,
+   86
+  ],
+  "draw": "above milk_big"
+ },
+ "milk_big": {
+  "size": [
+   104,
+   94
+  ],
+  "inner": {
+   "x": 18,
+   "y": 14,
+   "w": 64,
+   "h": 72
+  },
+  "lip": [
+   4,
+   7
+  ]
+ },
+ "pull_scene": {
+  "free": {
+   "x": 20,
+   "y": 50,
+   "w": 440,
+   "h": 170
+  },
+  "counter_y": 223
+ },
+ "jug_big": {
+  "size": [
+   65,
+   65
+  ],
+  "center": [
+   32,
+   32
+  ],
+  "lip": [
+   4,
+   9
+  ],
+  "brim_y": 12,
+  "body": {
+   "x": 12,
+   "y": 13,
+   "w": 34,
+   "h": 41
+  }
+ },
+ "sketchbook": {
+  "inner": {
+   "x": 18,
+   "y": 25,
+   "w": 116,
+   "h": 150
+  }
+ },
+ "recipe_card": {
+  "inner": {
+   "x": 10,
+   "y": 16,
+   "w": 80,
+   "h": 104
+  },
+  "frames": [
+   "neat",
+   "coffee stained",
+   "torn"
+  ],
+  "pin": [
+   49,
+   5
+  ]
+ }
+}

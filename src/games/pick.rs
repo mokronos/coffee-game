@@ -45,9 +45,9 @@ fn enter(mut commands: Commands, ui: Ui, mut dice: ResMut<Dice>, camera: Single<
         scene.spawn((Ring, ui.sheets.looping("marker", "bob"), Transform::from_xyz(0.0, 0.0, 5.0)));
     });
     commands.spawn((DespawnOnExit(Mode::Pick), lower_panel(&ui))).with_children(|panel| {
-        panel.spawn(ui.text("Pick the cherries while they are red", 32.0, CREAM));
+        panel.spawn(ui.text("Pick the cherries", 32.0, CREAM));
         live_stars(panel, &ui);
-        gauge(panel, &ui, 0, "Click them, or A/D and Space. Green ones still need a moment.", &[]);
+        gauge(panel, &ui, 0, "Click them, or A/D and Space. For washing you want them red.", &[]);
     });
 }
 
@@ -79,13 +79,13 @@ fn pick(
     let chosen = if mouse.just_pressed(MouseButton::Left) { under } else { controls.just_pressed(Control::Space).then_some(game.cursor) };
     let Some(i) = chosen else { return };
     let Some(grade) = game.branch.pick(i) else { return };
-    stars.show(game.branch.harvest().1);
+    stars.show(game.branch.harvest().0.1);
     fx.sounds.play(if grade == Grade::Ripe { "pop" } else { "pick_bad" });
     let spot = eye + hang(i);
     let at = Vec2::new(spot.x, -spot.y);
     let (word, color, puff, count) = match grade {
         Grade::Ripe => ("Perfect!", GOLD, Puff::Cherry, 16),
-        Grade::Green => ("Too green", Color::srgb_u8(0xdb, 0xe3, 0x8a), Puff::Leaf, 6),
+        Grade::Green => ("Green", Color::srgb_u8(0xdb, 0xe3, 0x8a), Puff::Leaf, 6),
         Grade::Overripe => ("Overripe", Color::srgb_u8(0xf7, 0xa9, 0x8a), Puff::Soil, 6),
     };
     fx.puff(puff, at, 0.0, count);
@@ -137,20 +137,20 @@ fn ripen(
         return;
     }
     game.done = true;
-    let (amount, quality) = game.branch.harvest();
-    if amount > 0 {
+    let ((amount, quality), unripe) = game.branch.harvest();
+    if amount + unripe > 0 {
         match *job {
-            Job::Field(plot) => play.harvest(plot, amount, quality),
-            Job::Wild(bush) => play.harvest_wild(bush, amount, quality),
+            Job::Field(plot) => play.harvest(plot, (amount, quality), unripe),
+            Job::Wild(bush) => play.harvest_wild(bush, (amount, quality), unripe),
         }
     }
-    let title = if quality > 0.95 { "A perfect basket" } else if amount == 0 { "The basket is empty" } else { "Into the basket" };
+    let title = if quality > 0.95 { "A perfect basket" } else if amount == 0 && unripe > 0 { "A basket full of green" } else if amount == 0 { "The basket is empty" } else { "Into the basket" };
     let count = |grade| game.branch.cherries.iter().filter(|c| c.picked == Some(grade)).count();
     let left = game.branch.cherries.iter().filter(|c| c.picked.is_none()).count();
-    let mut notes = vec![format!("{amount} cherries in the basket.")];
-    let (green, overripe) = (count(Grade::Green), count(Grade::Overripe));
-    if green > 0 {
-        notes.push(format!("{green} still green."));
+    let mut notes = vec![format!("{amount} red cherries in the basket.")];
+    let overripe = count(Grade::Overripe);
+    if unripe > 0 {
+        notes.push(format!("{unripe} green ones in a bag of their own."));
     }
     if overripe > 0 {
         notes.push(format!("{overripe} overripe."));
@@ -158,8 +158,7 @@ fn ripen(
     if left > 0 {
         notes.push(format!("{left} left on the branch."));
     }
-    notes.push("Next stop: the water mill.".into());
-    outcome(&mut commands, &ui, Mode::Pick, title, quality, &notes.join(" "));
+    outcome(&mut commands, &ui, Mode::Pick, None, title, quality, &notes.join(" "));
 }
 
 fn fall(mut commands: Commands, time: Res<Time>, mut falling: Query<(Entity, &mut Falling, &mut Transform)>) {

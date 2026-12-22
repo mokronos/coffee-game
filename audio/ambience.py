@@ -1,167 +1,71 @@
-"""Seamless beds, 20 seconds and more. Everything is laid on a ring."""
+"""Seamless beds of field recordings, about 45 seconds each. Mostly quiet, with something small to hear now and then."""
 import numpy as np
 
-from dsp import add, bubble, bubbles, bump, convolve, drift, echo, glide, noise, samples, tone
-from effects import ceramic, voice
+from dsp import add, convolve, drift, echo, samples, shape
+from recordings import clip, faded, hush, placed, ring
 
 
-def far(r, sound, seconds, wet, bright=3000):
-    """Puts a ring of sounds at a distance."""
-    return sound * (1 - wet * 0.6) + wet * convolve(sound, echo(r, seconds, bright)[0], ring=True)
+def far(r, x, wet, seconds=1.6, bright=3000):
+    """Puts a sound at a distance."""
+    return np.stack([(1 - wet) * side + wet * convolve(side, tail, ring=True) for side, tail in zip(x, echo(r, seconds, bright))])
 
 
-def wind(r, seconds, lo, hi, gusts=0.35, calm=0.25):
-    out = np.zeros(samples(seconds))
-    edges = np.geomspace(lo, hi, 5)
-    for i, (a, b) in enumerate(zip(edges, edges[1:])):
-        out += noise(r, seconds, a, b) * drift(r, seconds, gusts, calm, 1) ** 1.3 * 0.72 ** i
-    return out
-
-
-def tit(r, f):
-    """Two notes, back and forth."""
-    pair = [tone(glide([(0, f * k * 1.03), (0.11, f * k)], 0.11)) * bump(samples(0.11), 0.35) for k in (1.0, 0.8)]
-    out = np.zeros(samples(1.1))
-    for i in range(r.integers(2, 4)):
-        add(out, i * 0.3, pair[0])
-        add(out, i * 0.3 + 0.14, pair[1] * 0.8)
-    return out
-
-
-def finch(r, f):
-    """A falling run that ends in a flourish."""
-    out, at = np.zeros(samples(1.6)), 0.0
-    count = r.integers(6, 10)
-    for i in range(count):
-        n = 0.075 - 0.003 * i
-        g = f * (1.15 - 0.045 * i)
-        add(out, at, tone(glide([(0, g * 1.12), (n * 0.6, g * 0.92), (n, g)], n)) * bump(samples(n), 0.4) * (0.5 + 0.5 * i / count))
-        at += n + 0.035
-    add(out, at, tone(glide([(0, f * 0.75), (0.09, f * 1.1), (0.2, f * 0.85)], 0.2)) * bump(samples(0.2), 0.4))
-    return out
-
-
-def thrush(r, f):
-    """Slow flute-like whistles."""
-    out, at = np.zeros(samples(2.2)), 0.0
-    for step in r.permutation([1.0, 1.125, 1.333, 1.5])[:3]:
-        n = r.uniform(0.22, 0.42)
-        curve = glide([(0, f * step * 0.985), (n * 0.4, f * step), (n, f * step * r.choice([0.97, 1.03]))], n)
-        add(out, at, tone(curve) * bump(samples(n), 0.35, 0.8))
-        at += n + r.uniform(0.05, 0.16)
-    return out
-
-
-def birds(r, seconds, singers, gap):
-    """Each singer keeps its own pitch and distance and rests between songs."""
-    out = np.zeros(samples(seconds))
-    for song, f, loud in singers:
-        at = r.uniform(0, gap)
-        while at < seconds - gap * 0.4:
-            add(out, at, song(r, f) * loud * r.uniform(0.6, 1), ring=True)
-            at += r.uniform(0.7, 1.5) * gap
-    return out
-
-
-def murmur(r, seconds, people, rate=4.2):
-    """Voices from another table: the tune of speech without the words."""
-    out = np.zeros(samples(seconds))
-    for person in range(people):
-        base = r.choice([112, 128, 185, 205, 225]) * r.uniform(0.95, 1.05)
-        loud, at = r.uniform(0.45, 1), r.uniform(0, 3)
-        while at < seconds - 1:
-            for i in range(r.integers(4, 11)):
-                n = r.uniform(0.11, 0.24)
-                f = base * (1.12 - 0.025 * i) * r.uniform(0.92, 1.1)
-                first, second = r.uniform(330, 620), r.uniform(850, 1500)
-                sound = voice(r, glide([(0, f), (n, f * r.uniform(0.93, 1.05))], n), [(first, 180, 1), (second, 250, 0.3), (base, 90, 0.5)], 0.03)
-                add(out, at, sound * bump(samples(n), 0.4, 0.7) * loud * r.uniform(0.5, 1), ring=True)
-                at += n * 0.9 + r.uniform(0, 0.4 / rate)
-            at += r.uniform(0.7, 3.0)
-    return out
+def scattered(seconds, x, parts, into=0.5, out=0.5):
+    """Puts stretches of a recording on an empty ring: (time, start in the recording, length, loudness, pan)."""
+    tape = np.zeros((2, samples(seconds)))
+    for at, start, length, loud, pan in parts:
+        add(tape, at, loud * placed(faded(x[:, samples(start):samples(start + length)], into, out), pan), ring=True)
+    return tape
 
 
 def amb_meadow(r):
-    seconds = 24
-    air = 0.05 * wind(r, seconds, 160, 1100) + 0.007 * noise(r, seconds, 1500, 4000, 1) * drift(r, seconds, 0.4, 0.2, 1)
-    song = birds(r, seconds, [(tit, 3300, 0.6), (finch, 3000, 0.45), (thrush, 2100, 0.4), (finch, 3500, 0.2), (tit, 2900, 0.18)], 6.5)
-    return air + 0.16 * far(r, song, 1.6, 0.5, 4200)
+    seconds = 50
+    near = hush(clip("songbird", 0, 50, 1400, 6500), -34)
+    wren = hush(clip("garden", 0, 49, 2500, 5000), -26)
+    return (0.5 * far(r, scattered(seconds, near, [(0, 4, 45, 1, -0.4)]), 0.35)
+            + 0.22 * far(r, scattered(seconds, wren, [(14, 0.5, 34.5, 1, 0.5)]), 0.5))
 
 
 def amb_forest(r):
-    seconds = 25
-    pines = 0.2 * wind(r, seconds, 70, 700, 0.25, 0.3) + 0.035 * wind(r, seconds, 700, 2600, 0.25, 0.1)
-    drips = np.zeros(samples(seconds))
-    for _ in range(9):
-        at, f = r.uniform(0, seconds), r.uniform(620, 1300)
-        add(drips, at, bubble(f, rise=0.1) * r.uniform(0.3, 1), ring=True)
-        if r.random() < 0.4:
-            add(drips, at + 0.17, bubble(f * 1.2, rise=0.1) * 0.3, ring=True)
-    song = birds(r, seconds, [(thrush, 1650, 0.5)], 12)
-    return pines + 0.9 * far(r, drips, 2.2, 0.8, 2600) + 0.4 * far(r, song, 2.6, 0.9, 2600)
+    seconds = 52
+    songs = scattered(seconds, clip("blackbird", 0, 33.5, 1300, 5000), [
+        (3, 5, 4, 1, -0.5), (16, 23.5, 4, 0.6, 0.5), (27, 28.5, 4.5, 1, -0.5), (42, 10.8, 3.2, 0.5, 0.4)])
+    leaves = scattered(seconds, clip("leaves", 0, 5.5, 900, 3500), [(11, 0.1, 1.4, 1, 0.6), (36, 4.1, 1.4, 0.7, 0.3)])
+    return 0.45 * far(r, songs, 0.6, 2.4, 2600) + 0.05 * leaves
 
 
 def amb_river(r):
-    seconds = 20
-    bed = 0.12 * wind(r, seconds, 180, 1600, 0.6, 0.55) + 0.018 * noise(r, seconds, 1600, 4200, 1) * drift(r, seconds, 0.8, 0.5, 1)
-    near = drift(r, seconds, 0.7, 0.3, 1)
-    return bed + 0.5 * bubbles(r, seconds, 75, 260, 1300) * near + 0.25 * bubbles(r, seconds, 40, 900, 2200)
+    seconds = 46
+    one, other = (ring(clip("stream", start, 50, 420, 4500), seconds) for start in (0, 49))
+    # Something far away hoots on these two notes.
+    hoots = lambda f: 1 - 0.95 * np.exp(-((f - 489) / 14) ** 2) - 0.95 * np.exp(-((f - 987) / 18) ** 2)
+    return shape(one + 0.7 * other[::-1], hoots)
 
 
 def amb_village(r):
-    seconds = 24
-    fountain = 0.32 * bubbles(r, seconds, 80, 480, 1900) + 0.045 * noise(r, seconds, 500, 2400) * drift(r, seconds, 0.8, 0.7, 1)
-    song = birds(r, seconds, [(tit, 3100, 0.4), (finch, 2900, 0.25)], 9)
-    people = far(r, murmur(r, seconds, 4), 1.0, 0.8, 1500)
-    return 0.8 * far(r, fountain, 0.8, 0.3) + 0.026 * people + 0.3 * far(r, song, 1.6, 0.6, 4000) + 0.02 * wind(r, seconds, 160, 700)
-
-
-def cricket(r, seconds, f, rate, loud):
-    """Chirps of three or four pulses, in a steady rhythm."""
-    out = np.zeros(samples(seconds))
-    count = int(seconds * rate)
-    for i in range(count):
-        if r.random() < 0.08:
-            continue
-        at = (i + 0.4 + r.normal(0, 0.03)) / rate
-        for k in range(4):
-            n = samples(0.021)
-            pulse = tone(f * (1 + 0.004 * k), 0.021)[:n] * bump(n, 0.45)
-            add(out, at + k * 0.034, pulse * (0.6 + 0.13 * k), ring=True)
-    return out * loud * drift(r, seconds, 0.3, 0.5, 1)
-
-
-def owl(r, f):
-    out = np.zeros(samples(2.6))
-    for at, n, step in ((0, 0.32, 1.0), (0.62, 0.16, 0.98), (0.86, 0.16, 1.0), (1.12, 0.75, 1.0)):
-        curve = glide([(0, f * step * 0.93), (n * 0.3, f * step), (n, f * step * 0.94)], n)
-        add(out, at, (tone(curve) + 0.12 * tone(2 * curve)) * bump(samples(n), 0.35, 0.8))
-    return out
+    seconds = 45
+    bird = scattered(seconds, clip("blackcap", 0, 34.8, 1300, 6000), [(5, 1.5, 8, 1, 0.4), (27, 24.5, 10, 0.8, 0.4)])
+    fountain = ring(clip("fountain", 0.4, 49.5, 450, 3500), seconds)
+    return 0.4 * far(r, bird, 0.6) + 0.05 * fountain
 
 
 def amb_night(r):
-    seconds = 25
-    out = sum(cricket(r, seconds, f, rate, loud) for f, rate, loud in ((2950, 1.6, 0.5), (3250, 1.24, 0.3), (2700, 1.92, 0.16)))
-    out = 0.3 * far(r, out, 1.0, 0.5, 4200) + 0.035 * wind(r, seconds, 110, 500, 0.2, 0.3)
-    hoots = np.zeros(samples(seconds))
-    add(hoots, 5.0, owl(r, 355), ring=True)
-    add(hoots, 17.5, owl(r, 320) * 0.4, ring=True)
-    return out + 0.085 * far(r, hoots, 2.4, 0.8, 1500)
+    seconds = 52
+    song = ring(clip("cricket", 0, 56.5, 2800, 5500), seconds)
+    near = placed(song * drift(r, seconds, 0.12), -0.5)
+    other = placed(np.roll(song, samples(19.3), axis=-1) * drift(r, seconds, 0.12), 0.6)
+    owl = scattered(seconds, clip("owl", 0, 12.5, 300, 1800), [(14, 0, 12.4, 1, 0.4)])
+    return 0.16 * far(r, near, 0.4) + 0.07 * far(r, other, 0.7) + 0.35 * far(r, owl, 0.5, 2.4, 1500)
 
 
 def amb_cafe(r):
-    seconds = 24
-    people = far(r, murmur(r, seconds, 6), 0.7, 0.7, 1800)
-    table = np.zeros(samples(seconds))
-    for _ in range(11):
-        at, f = r.uniform(0, seconds), r.uniform(1050, 1900)
-        for k in range(r.integers(1, 4)):
-            add(table, at + k * r.uniform(0.09, 0.2), ceramic(r, f * r.uniform(0.97, 1.03), 0.3, 0.05) * r.uniform(0.2, 0.8) * 0.75 ** k, ring=True)
-    for at in (6.5, 18.2):
-        for k in range(9):
-            add(table, at + k * 0.17 + r.normal(0, 0.008), ceramic(r, 1620 + 90 * np.sin(k), 0.15, 0.03) * 0.22, ring=True)
-    air = 0.05 * noise(r, seconds, 90, 500) * drift(r, seconds, 0.3, 0.7, 1)
-    return 0.2 * people + 0.35 * far(r, table, 0.8, 0.6, 3200) + 0.6 * air
+    seconds = 48
+    cups = clip("cups", 0, 4.6, 400, 4000)
+    dishes = clip("dishes", 0, 21.4, 900, 4500)
+    table = (scattered(seconds, cups, [(2, 0.4, 0.7, 0.4, -0.5), (17, 3.8, 0.7, 1, 0.6), (31, 2.1, 0.9, 0.3, 0.2)], 0.02, 0.2)
+             + scattered(seconds, dishes, [(9.5, 19.4, 1.7, 0.7, 0.4), (24, 12.2, 0.8, 0.5, -0.3), (39, 9.6, 1.3, 0.5, -0.6)], 0.03, 0.3))
+    bird = scattered(seconds, clip("blackbird", 0, 33.5, 1000, 2600), [(12, 5, 4, 1, 0.7), (34, 28.5, 4.5, 1, 0.7)])
+    return 0.5 * far(r, table, 0.5, 0.8) + 0.05 * far(r, bird, 0.7)
 
 
 AMBIENCE = {f.__name__: f for f in (amb_meadow, amb_forest, amb_river, amb_village, amb_night, amb_cafe)}

@@ -1,4 +1,4 @@
-"""Synthesises every sound of the game into assets/sounds. Usage: make.py [name ...]"""
+"""Makes every sound of the game in assets/sounds, from synthesis and from the recordings in CREDITS.md. Usage: make.py [name ...]"""
 import subprocess
 import sys
 import time

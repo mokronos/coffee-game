@@ -1,0 +1,80 @@
+{
+ "frames": [
+  {
+   "filename": "lever_handle 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 120,
+    "h": 156
+   },
+   "duration": 83
+  },
+  {
+   "filename": "lever_handle 1.aseprite",
+   "frame": {
+    "x": 120,
+    "y": 0,
+    "w": 120,
+    "h": 156
+   },
+   "duration": 83
+  },
+  {
+   "filename": "lever_handle 2.aseprite",
+   "frame": {
+    "x": 240,
+    "y": 0,
+    "w": 120,
+    "h": 156
+   },
+   "duration": 83
+  },
+  {
+   "filename": "lever_handle 3.aseprite",
+   "frame": {
+    "x": 360,
+    "y": 0,
+    "w": 120,
+    "h": 156
+   },
+   "duration": 83
+  },
+  {
+   "filename": "lever_handle 4.aseprite",
+   "frame": {
+    "x": 480,
+    "y": 0,
+    "w": 120,
+    "h": 156
+   },
+   "duration": 83
+  },
+  {
+   "filename": "lever_handle 5.aseprite",
+   "frame": {
+    "x": 600,
+    "y": 0,
+    "w": 120,
+    "h": 156
+   },
+   "duration": 83
+  }
+ ],
+ "meta": {
+  "image": "lever_handle.png",
+  "size": {
+   "w": 720,
+   "h": 156
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "pull",
+    "from": 0,
+    "to": 5,
+    "direction": "forward"
+   }
+  ]
+ }
+}

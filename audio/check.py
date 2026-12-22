@@ -1,5 +1,6 @@
 """Measures the finished files. Usage: check.py [--pictures folder] [start of a name ...]"""
 import argparse
+import re
 import subprocess
 from pathlib import Path
 
@@ -8,8 +9,20 @@ import numpy as np
 from dsp import SR, db, loudness
 
 FOLDER = Path(__file__).resolve().parent.parent / "assets" / "sounds"
-LOOPS = {"grind", "brew", "milk", "roast_fire", "mill_wheel", "wheel_spin"}
+LOOPS = {"grind", "brew", "milk", "roast_fire", "mill_wheel", "wheel_spin", "kettle_pour", "pull_pour", "boil", "steam_wand"}
+# These are heard while walking about, so they must not drone.
+AFAR = {"roast_fire", "mill_wheel", "wheel_spin"}
+# Loudness units that the ambience stays below the music at the default settings.
+UNDER_MUSIC = 12
 RESTS = {"music_morning", "music_day", "music_evening", "music_night"}
+
+
+def mix():
+    """Decibels that the table and the default settings in the game add to a file."""
+    code = (FOLDER.parent.parent / "src" / "sound.rs").read_text()
+    table = {name: float(gain) for name, gain in re.findall(r'\("(\w+)", ([\d.]+)\)', code)}
+    levels = {kind: float(re.search(rf"Self \{{.*{kind}: ([\d.]+)", code)[1]) for kind in ("music", "ambience")}
+    return {name: 20 * np.log10(gain * levels["ambience" if name.startswith("amb_") else "music"]) for name, gain in table.items()}
 
 
 def decode(path):
@@ -89,9 +102,19 @@ def check(path, folder):
             faults.append("PAGES")
         if (step > 99 and size > 0.002) or colour > 99:
             faults.append("SEAM")
+        if name.startswith("amb_") or name in AFAR:
+            if name.startswith("amb_"):
+                under = MUSIC - loudness(x) - MIX[name]
+                line += f" under music {under:.1f}"
+                if under < UNDER_MUSIC:
+                    faults.append("LOUD")
+            rumble = np.sum(power[freq < 250]) / np.sum(power)
+            line += f" <250 {100 * rumble:.0f}%"
+            if rumble > 0.3:
+                faults.append("RUMBLE")
         body = mono[SR // 2:len(mono) - (6 * SR if name in RESTS else 0)]
         windows = body[:len(body) // 2205 * 2205].reshape(-1, 2205)
-        if np.min(np.sqrt(np.mean(windows ** 2, axis=1))) < db(-65):
+        if not name.startswith("amb_") and np.min(np.sqrt(np.mean(windows ** 2, axis=1))) < db(-65):
             faults.append("GAP")
     else:
         edge = max(np.abs(x[:, :3]).max(), np.abs(x[:, -8:]).max())
@@ -103,6 +126,11 @@ def check(path, folder):
     print(line, *faults, flush=True)
     if folder and name.startswith(("music_", "amb_")):
         picture(name, mono, folder)
+
+
+MIX = mix()
+# Every piece of music is made this loud.
+MUSIC = MIX["music_day"] - 18
 
 
 if __name__ == "__main__":

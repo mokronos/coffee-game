@@ -18,8 +18,11 @@ const SOUNDS: &[(&str, f32)] = &[
     ("place", 0.82), ("lift", 0.58), ("sign_flip", 0.7), ("sleep", 0.43), ("wake", 0.42), ("quest", 0.59), ("wish", 0.59),
     ("sit", 0.64), ("splash", 0.62), ("machine", 0.5), ("star1", 0.58), ("star2", 0.38), ("star3", 0.35), ("star4", 0.66),
     ("star5", 0.39), ("talk_low", 0.28), ("talk_mid", 0.25), ("talk_high", 0.22), ("grind", 0.35), ("brew", 0.38), ("milk", 0.3),
-    ("roast_fire", 0.32), ("mill_wheel", 0.29), ("wheel_spin", 0.26), ("amb_meadow", 1.0), ("amb_forest", 1.0),
-    ("amb_river", 1.0), ("amb_village", 1.0), ("amb_night", 1.0), ("amb_cafe", 1.0), ("music_title", 1.0), ("music_morning", 1.0),
+    ("roast_fire", 0.6), ("mill_wheel", 0.24), ("wheel_spin", 0.36), ("kettle_pour", 0.4), ("pull_pour", 0.45), ("boil", 0.5),
+    ("steam_wand", 0.28), ("drip", 0.6), ("foam_rise", 0.35), ("boil_over", 0.7), ("lever", 0.75), ("ice", 0.42), ("sugar", 0.45),
+    ("spice", 0.9), ("squirt", 0.5), ("dial", 0.7), ("cup_down", 0.85), ("pour_out", 0.7), ("sink", 0.55), ("rustle", 0.45),
+    ("paper_found", 0.42), ("discover", 0.55), ("amb_meadow", 0.42), ("amb_forest", 0.42), ("amb_river", 0.34), ("amb_village", 0.38),
+    ("amb_night", 0.34), ("amb_cafe", 0.38), ("music_title", 1.0), ("music_morning", 1.0),
     ("music_day", 1.0), ("music_evening", 1.0), ("music_night", 1.0), ("music_festival", 1.0),
 ];
 

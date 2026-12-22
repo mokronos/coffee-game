@@ -9,10 +9,12 @@ use crate::{
     decor::{self, Kind, Piece},
     errands::{BOARD, ERRANDS, FINE_CUP, Want},
     farm::{Bed, Bush, Plot, RIPE},
-    guests::{Coffee, Drink, GIFT_LEVEL, GIFTS, Gift, Table, Taste, VILLAGERS, Verdict, Villager, judge},
+    guests::{Coffee, GIFT_LEVEL, GIFTS, Gift, Table, Taste, VILLAGERS, Verdict, Villager, judge},
     latte::Star,
     material::Material,
     pottery::{Body, CLAY_PER_POT, Glaze, Kiln, Vessel, WOOD_PER_FIRING},
+    recipes::{Drink, RECIPES, Recipe, Source},
+    brew::{Charge, Cup, Extra},
     rng::Rng,
     story::Wish,
 };
@@ -21,6 +23,8 @@ pub const MILK_PRICE: u32 = 2;
 pub const BATCH: u32 = 12;
 const WAKE_UP: f32 = 6.0;
 const MIDNIGHT: f32 = 24.0;
+/// Which page lies in which hiding place on the map.
+pub const HIDDEN: [Drink; 6] = [Drink::Qishr, Drink::GreenLantern, Drink::ForestFog, Drink::LanternCoffee, Drink::LanternCoffee, Drink::LanternCoffee];
 const WILD_DAYS: u8 = 3;
 const HELPER_QUALITY: f32 = 0.65;
 /// Nobody can fall asleep before this hour.
@@ -41,11 +45,14 @@ pub enum Upgrade {
     AutoRake,
     AutoMill,
     AutoRoaster,
+    Pot,
+    Filter,
+    Jugs,
 }
 
 impl Upgrade {
-    pub const ALL: [Self; 10] = [
-        Self::WideCan, Self::SecondBed, Self::SecondRow, Self::PreciseGrinder, Self::ThirdRow, Self::ThirdBed, Self::Sprinkler, Self::AutoRake,
+    pub const ALL: [Self; 13] = [
+        Self::Pot, Self::Filter, Self::Jugs, Self::WideCan, Self::SecondBed, Self::SecondRow, Self::PreciseGrinder, Self::ThirdRow, Self::ThirdBed, Self::Sprinkler, Self::AutoRake,
         Self::AutoMill, Self::AutoRoaster,
     ];
 
@@ -61,19 +68,25 @@ impl Upgrade {
             Self::AutoRake => "Rake beetle",
             Self::AutoMill => "Bucket ladder",
             Self::AutoRoaster => "Damper balloon",
+            Self::Pot => "Copper pot and hot sand",
+            Self::Filter => "Cloth filter and kettle",
+            Self::Jugs => "Two tin jugs",
         }
     }
 
     pub fn about(self) -> &'static str {
         match self {
             Self::WideCan => "Three spouts, three plots at once.",
-            Self::PreciseGrinder => "The closer to 18 grams, the harder its arm brakes the grinder.",
+            Self::PreciseGrinder => "Stands under the grinder and shows to a tenth of a spoon how much is in the jar.",
             Self::SecondBed | Self::ThirdBed => "Dry another batch at the same time.",
             Self::SecondRow | Self::ThirdRow => "Five more plots.",
             Self::Sprinkler => "The wind lifts water from the well and rains it on every plot at dawn.",
             Self::AutoRake => "Wind it up once. It walks along the beds and turns the beans.",
             Self::AutoMill => "The mill wheel hauls cherries up by itself, a handful an hour. A bit rough with them.",
             Self::AutoRoaster => "Too hot, and the balloon rises and shuts the vent. Roasts a handful an hour, roughly right.",
+            Self::Pot => "For your coffee bench. Everything that is cooked rather than pressed starts in here.",
+            Self::Filter => "For your coffee bench. Water, coffee, a piece of cloth and a calm hand.",
+            Self::Jugs => "For your coffee bench. Throw coffee from one into the other, as far apart as you dare.",
         }
     }
 
@@ -89,6 +102,9 @@ impl Upgrade {
             Self::AutoRake => 260,
             Self::AutoMill => 420,
             Self::AutoRoaster => 550,
+            Self::Pot => 45,
+            Self::Filter => 60,
+            Self::Jugs => 40,
         }
     }
 
@@ -107,6 +123,8 @@ pub enum Ware {
     Seed(Variety),
     Material(Material),
     Upgrade(Upgrade),
+    /// A recipe page.
+    Page(Drink),
     /// The market buys this cup from the shelf.
     Sell(usize),
 }
@@ -125,6 +143,17 @@ pub struct Record {
     pub best_art: u8,
     /// Best cup of each variety.
     pub best: [f32; 3],
+}
+
+/// The best cup of one kind, as your own note next to the recipe.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+pub struct Best {
+    pub score: f32,
+    pub cup: Cup,
+}
+
+fn first_pages() -> BTreeMap<Drink, u8> {
+    Drink::START.into_iter().map(|d| (d, 1)).collect()
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -179,6 +208,14 @@ pub struct Game {
     pub intro_seen: bool,
     #[serde(default)]
     pub festival_seen: bool,
+    /// Recipe pages that have turned up, and how many pieces of each.
+    #[serde(default = "first_pages")]
+    pages: BTreeMap<Drink, u8>,
+    #[serde(default)]
+    pub made: BTreeMap<Drink, Best>,
+    /// Hiding places that have been looked into.
+    #[serde(default)]
+    searched: BTreeSet<usize>,
 }
 
 impl Game {
@@ -218,6 +255,9 @@ impl Game {
             known: BTreeSet::new(),
             intro_seen: false,
             festival_seen: false,
+            pages: first_pages(),
+            made: BTreeMap::new(),
+            searched: BTreeSet::new(),
         }
     }
 
@@ -468,15 +508,21 @@ impl Game {
         wet
     }
 
-    pub fn harvest(&mut self, plot: usize, amount: u32, quality: f32) {
+    /// Red cherries with their quality, and green ones, which are something else.
+    pub fn harvest(&mut self, plot: usize, (red, quality): (u32, f32), green: u32) {
         let Some(bush) = self.plots[plot].bush else { return };
         self.plots[plot].harvested();
-        self.pantry.add(Beans { variety: bush.variety, form: Form::Cherry, quality, amount });
+        self.store(bush.variety, (red, quality), green);
     }
 
-    pub fn harvest_wild(&mut self, bush: usize, amount: u32, quality: f32) {
+    pub fn harvest_wild(&mut self, bush: usize, red: (u32, f32), green: u32) {
         self.wild[bush] = WILD_DAYS;
-        self.pantry.add(Beans { variety: Variety::Cloud, form: Form::Cherry, quality, amount });
+        self.store(Variety::Cloud, red, green);
+    }
+
+    fn store(&mut self, variety: Variety, (red, quality): (u32, f32), green: u32) {
+        self.pantry.add(Beans { variety, form: Form::Cherry, quality, amount: red });
+        self.pantry.add(Beans { variety, form: Form::Unripe, quality: 0.9, amount: green });
     }
 
     pub fn wash(&mut self, variety: Variety, most: u32, care: f32) {
@@ -504,20 +550,112 @@ impl Game {
         }
     }
 
-    pub fn can_brew(&self, drink: Drink) -> bool {
-        self.pantry.count(|f| matches!(f, Form::Roasted(_))) > 0 && (drink == Drink::Espresso || self.milk > 0)
+    /// Puts one portion of beans into the grinder, or a handful of cherries into the pot.
+    pub fn take_charge(&mut self, variety: Variety, form: Form) -> Option<Charge> {
+        let beans = self.pantry.take(variety, form, 1)?;
+        let spoons = if matches!(form, Form::Cherry | Form::Unripe) { 2.0 } else { 0.0 };
+        Some(Charge { variety, form, quality: beans.quality, size: 0.0, spoons })
     }
 
-    /// Takes the ingredients for one cup and returns the quality of the beans.
-    pub fn use_ingredients(&mut self, variety: Variety, roast: RoastLevel, drink: Drink) -> Option<f32> {
-        if drink == Drink::Latte && self.milk == 0 {
+    /// Sugar, cinnamon, ice and water are always there. The rest comes from the bags.
+    pub fn has_extra(&self, extra: Extra) -> bool {
+        match extra {
+            Extra::SweetMilk => self.milk > 0,
+            Extra::Berry => self.materials(Material::Berry) > 0,
+            Extra::Flower => self.materials(Material::Flower) > 0,
+            Extra::Glowcap => self.materials(Material::Glowcap) > 0,
+            _ => true,
+        }
+    }
+
+    pub fn take_extra(&mut self, extra: Extra) -> bool {
+        match extra {
+            Extra::SweetMilk => self.take_milk(),
+            Extra::Berry => self.take_materials(&[(Material::Berry, 1)]),
+            Extra::Flower => self.take_materials(&[(Material::Flower, 1)]),
+            Extra::Glowcap => self.take_materials(&[(Material::Glowcap, 1)]),
+            _ => true,
+        }
+    }
+
+    /// Puts something back that was taken for nothing.
+    pub fn return_extra(&mut self, extra: Extra) {
+        match extra {
+            Extra::SweetMilk => self.milk += 1,
+            Extra::Berry => self.add_materials(Material::Berry, 1),
+            Extra::Flower => self.add_materials(Material::Flower, 1),
+            Extra::Glowcap => self.add_materials(Material::Glowcap, 1),
+            _ => {}
+        }
+    }
+
+    pub fn take_milk(&mut self) -> bool {
+        let enough = self.milk > 0;
+        self.milk -= enough as u32;
+        enough
+    }
+
+    /// Takes the finished cup off the bench. Tells what it is and whether it is the first of its kind.
+    pub fn finish(&mut self, cup: Cup) -> Option<(Coffee, bool)> {
+        let brewed = cup.coffee?;
+        let (drink, score) = cup.name();
+        let charge = brewed.charge;
+        let coffee = Coffee { drink, variety: charge.variety, roast: charge.roast(), beans: charge.quality, shot: score, art: cup.art.0 };
+        let new = drink != Drink::House && !self.made.contains_key(&drink);
+        if drink != Drink::House && self.made.get(&drink).is_none_or(|best| best.score < score) {
+            self.made.insert(drink, Best { score, cup });
+        }
+        self.cup = Some(coffee);
+        Some((coffee, new))
+    }
+
+    pub fn has_page(&self, recipe: &Recipe) -> bool {
+        self.pages.get(&recipe.drink).is_some_and(|&n| n >= recipe.pieces())
+    }
+
+    pub fn pieces(&self, drink: Drink) -> u8 {
+        self.pages.get(&drink).copied().unwrap_or(0)
+    }
+
+    pub fn add_page(&mut self, drink: Drink) {
+        *self.pages.entry(drink).or_default() += 1;
+    }
+
+    /// What guests may ask for: what you have made before, and what everybody expects of a cafe.
+    pub fn menu(&self) -> Vec<Drink> {
+        RECIPES.iter().map(|r| r.drink).filter(|d| Drink::START.contains(d) || self.made.contains_key(d)).collect()
+    }
+
+    /// A recipe that this friend is ready to share.
+    pub fn told_by_friend(&mut self, villager: &str) -> Option<&'static Recipe> {
+        let hearts = self.hearts(villager);
+        let recipe = RECIPES.iter().find(|r| matches!(r.source, Source::Friend(who, level) if who == villager && hearts >= level) && !self.has_page(r))?;
+        self.add_page(recipe.drink);
+        Some(recipe)
+    }
+
+    pub fn told_by_traveller(&mut self) -> Option<&'static Recipe> {
+        let unknown: Vec<&Recipe> = RECIPES.iter().filter(|r| r.source == Source::Traveller && !self.has_page(r)).collect();
+        if unknown.is_empty() || self.rng.unit() > 0.45 {
             return None;
         }
-        let beans = self.pantry.take(variety, Form::Roasted(roast), 1)?;
-        if drink == Drink::Latte {
-            self.milk -= 1;
+        let recipe = self.rng.choose(&unknown);
+        self.add_page(recipe.drink);
+        Some(recipe)
+    }
+
+    pub fn is_hidden(&self, place: usize) -> bool {
+        place < HIDDEN.len() && !self.searched.contains(&place)
+    }
+
+    /// Looks into a hiding place.
+    pub fn search(&mut self, place: usize) -> Option<&'static Recipe> {
+        if !self.is_hidden(place) {
+            return None;
         }
-        Some(beans.quality)
+        self.searched.insert(place);
+        self.add_page(HIDDEN[place]);
+        HIDDEN[place].recipe()
     }
 
     /// The cup from the shelf that this guest would enjoy most.
@@ -551,6 +689,7 @@ impl Game {
             Ware::Seed(variety) => variety.seed_price(),
             Ware::Material(material) => if material == Material::Wood { 4 } else { 5 },
             Ware::Upgrade(upgrade) => upgrade.price(),
+            Ware::Page(drink) => drink.recipe().map_or(0, |r| if let Source::Market(price) = r.source { price } else { 0 }),
             Ware::Sell(i) => self.cupboard[i].price(),
         }
     }
@@ -559,7 +698,8 @@ impl Game {
         let seeds = Variety::ALL.map(Ware::Seed);
         let upgrades = Upgrade::ALL.into_iter().filter(|&u| !self.has(u) && u.requires().is_none_or(|r| self.has(r)));
         let materials = [Material::Wood, Material::Stone].map(Ware::Material);
-        [Ware::Milk].into_iter().chain(seeds).chain(materials).chain(upgrades.map(Ware::Upgrade)).chain((0..self.cupboard.len()).map(Ware::Sell)).collect()
+        let pages = RECIPES.iter().filter(|r| matches!(r.source, Source::Market(_)) && !self.has_page(r)).map(|r| Ware::Page(r.drink));
+        [Ware::Milk].into_iter().chain(seeds).chain(materials).chain(pages).chain(upgrades.map(Ware::Upgrade)).chain((0..self.cupboard.len()).map(Ware::Sell)).collect()
     }
 
     pub fn trade(&mut self, ware: Ware) -> bool {
@@ -585,6 +725,7 @@ impl Game {
                     _ => {}
                 }
             }
+            Ware::Page(drink) => self.add_page(drink),
             Ware::Sell(_) => {}
         }
         true
@@ -594,7 +735,7 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{guests::Visitor, pottery::Shape};
+    use crate::{brew::{Brewed, Brewer}, guests::Visitor, pottery::Shape};
 
     fn cup() -> Coffee {
         Coffee { drink: Drink::Latte, variety: Variety::Valley, roast: RoastLevel::Medium, beans: 0.9, shot: 0.9, art: Star::Gold }
@@ -604,7 +745,7 @@ mod tests {
     fn cherries_become_a_paid_cup() {
         let mut game = Game::new(1);
         game.pantry = Pantry::default();
-        game.harvest(0, 10, 0.95);
+        game.harvest(0, (10, 0.95), 2);
         game.wash(Variety::Valley, BATCH, 1.0);
         assert!(game.spread(0, Variety::Valley));
         while !game.beds[0].is_dry() {
@@ -616,15 +757,20 @@ mod tests {
         assert!(game.hour < 19.0, "a morning harvest dries the same day");
         game.collect(0).unwrap();
         game.roast(Variety::Valley, BATCH, RoastLevel::Medium, 1.0);
-        let beans = game.use_ingredients(Variety::Valley, RoastLevel::Medium, Drink::Latte).unwrap();
-        assert!(beans > 0.85);
-        game.cup = Some(Coffee { beans, ..cup() });
-        let guest = Visitor::random(&mut game.rng);
+        let mut charge = game.take_charge(Variety::Valley, Form::Roasted(RoastLevel::Medium)).unwrap();
+        assert!(charge.quality > 0.85);
+        (charge.size, charge.spoons) = (0.2, 2.5);
+        let mut mug = Cup::default();
+        mug.pour_in(Brewed { charge, brewer: Brewer::Machine, ml: 36.0, care: 0.9, rises: 0, boiled: 0.0, steeped: 0.0, extras: Default::default() });
+        let (coffee, new) = game.finish(mug).unwrap();
+        assert!(coffee.drink == Drink::Espresso && new && !game.finish(mug).unwrap().1);
+        let menu = game.menu();
+        let guest = Visitor::random(&mut game.rng, &menu);
         let coins = game.coins;
         game.serve(&guest.taste, 0.0, None).unwrap();
         assert!(game.coins > coins + 10 && game.cup.is_none());
         assert_eq!(game.pantry.count(|f| matches!(f, Form::Roasted(_))), 9);
-        assert_eq!(game.milk, 3);
+        assert_eq!(game.pantry.count(|f| f == Form::Unripe), 2);
     }
 
     #[test]
@@ -714,12 +860,33 @@ mod tests {
         assert!(game.can_light_lanterns());
     }
 
+    #[test]
+    fn every_recipe_can_be_found_and_torn_pages_need_all_their_pieces() {
+        let mut game = Game::new(1);
+        game.coins = 1000;
+        VILLAGERS.iter().for_each(|v| {
+            assert!(game.told_by_friend(v.id).is_none());
+            game.befriend(v.id, 100);
+            assert!(game.told_by_friend(v.id).is_some());
+        });
+        (0..200).for_each(|_| _ = game.told_by_traveller());
+        while let Some(page) = game.wares().into_iter().find(|w| matches!(w, Ware::Page(_))) {
+            assert!(game.trade(page));
+        }
+        let lantern = Drink::LanternCoffee.recipe().unwrap();
+        for place in 0..HIDDEN.len() {
+            assert!(!game.has_page(lantern) && game.search(place).is_some() && game.search(place).is_none());
+        }
+        assert!(RECIPES.iter().all(|r| game.has_page(r)));
+        assert_eq!(game.menu(), Drink::START);
+    }
+
     /// The first version of the game knew nothing about materials, furniture and wishes.
     #[test]
     fn a_first_version_save_still_loads() {
         let game = Game::new(3);
         let mut old = serde_json::to_value(&game).unwrap();
-        for new in ["materials", "gathered", "kiln", "cupboard", "decor", "storage", "board", "record", "granted", "visited", "gifts", "known", "intro_seen", "festival_seen"] {
+        for new in ["materials", "gathered", "kiln", "cupboard", "decor", "storage", "board", "record", "granted", "visited", "gifts", "known", "intro_seen", "festival_seen", "pages", "made", "searched"] {
             assert!(old.as_object_mut().unwrap().remove(new).is_some());
         }
         let mut loaded: Game = serde_json::from_value(old).unwrap();

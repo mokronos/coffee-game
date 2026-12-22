@@ -1,22 +1,19 @@
 //! The hands-on steps from cherry to cup. While one runs, the valley waits.
 
-mod brew;
+mod bench;
 mod build;
 mod pick;
-pub mod pour;
 mod roast;
+pub mod scene;
 mod throw;
 mod wash;
 
+pub use bench::CLOSE;
+#[cfg(feature = "dev")]
+pub use bench::{Autopilot, Bench, PouringHand, Tool};
 pub use build::portrait;
 
 use bevy::{ecs::system::SystemParam, prelude::*};
-use coffee_sim::{
-    beans::{RoastLevel, Variety},
-    guests::{Coffee, Drink},
-    latte::Star,
-};
-
 use crate::{
     Mode,
     controls::{Control, Controls, YES},
@@ -31,29 +28,6 @@ use crate::{
 pub enum Job {
     Field(usize),
     Wild(usize),
-}
-
-/// The coffee being made right now.
-#[derive(Resource)]
-pub struct Making {
-    pub drink: Drink,
-    pub variety: Variety,
-    pub roast: RoastLevel,
-    pub beans: f32,
-    pub shot: f32,
-}
-
-impl Making {
-    pub fn coffee(&self, art: Star) -> Coffee {
-        Coffee { drink: self.drink, variety: self.variety, roast: self.roast, beans: self.beans, shot: self.shot, art }
-    }
-
-    pub fn quality(&self, art: Star) -> f32 {
-        match self.drink {
-            Drink::Espresso => 0.45 * self.beans + 0.55 * self.shot,
-            Drink::Latte => 0.35 * self.beans + 0.35 * self.shot + 0.3 * art as u8 as f32 / 4.0,
-        }
-    }
 }
 
 pub const OVERLAY_LAYER: f32 = 700.0;
@@ -71,14 +45,14 @@ pub struct Outcome {
 }
 
 pub fn plugin(app: &mut App) {
-    app.add_plugins((pick::plugin, wash::plugin, roast::plugin, brew::plugin, pour::plugin, throw::plugin, build::plugin)).add_systems(Update, (ring, leave)).add_systems(
+    app.add_plugins((pick::plugin, wash::plugin, roast::plugin, bench::plugin, throw::plugin, build::plugin)).add_systems(Update, (ring, leave)).add_systems(
         OnEnter(Mode::World),
         |mut focus: ResMut<Focus>, mut layer: ResMut<FxLayer>| {
             focus.on = None;
             layer.0 = 0.0;
         },
     );
-    for mode in [Mode::Pick, Mode::Pour, Mode::Throw, Mode::Hammer] {
+    for mode in [Mode::Pick, Mode::Throw, Mode::Hammer, Mode::Bench].into_iter().chain(CLOSE) {
         app.add_systems(OnEnter(mode), |mut focus: ResMut<Focus>, mut layer: ResMut<FxLayer>| {
             focus.on = None;
             focus.reset_zoom();
@@ -114,14 +88,15 @@ fn open_overlay<'a>(commands: &'a mut Commands, camera: Entity, mode: Mode) -> E
 }
 
 /// Shows how it went. E then returns to the valley.
-fn outcome(commands: &mut Commands, ui: &Ui, mode: Mode, title: &str, quality: f32, detail: &str) {
-    // Never hide the latte art behind its own praise.
-    let side = if mode == Mode::Pour { JustifyContent::Start } else { JustifyContent::Center };
-    let cover = Node { position_type: PositionType::Absolute, width: percent(100), height: percent(88), align_items: AlignItems::Center, justify_content: side, padding: UiRect::horizontal(px(40)), ..default() };
+fn outcome(commands: &mut Commands, ui: &Ui, mode: Mode, icon: Option<&str>, title: &str, quality: f32, detail: &str) {
+    let cover = Node { position_type: PositionType::Absolute, width: percent(100), height: percent(88), align_items: AlignItems::Center, justify_content: JustifyContent::Center, padding: UiRect::horizontal(px(40)), ..default() };
     commands.spawn((Outcome { stars: star_count(quality), rung: 0, time: 0.0 }, DespawnOnExit(mode), cover, GlobalZIndex(5))).with_children(|cover| {
-        let panel = Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: px(10), padding: UiRect::axes(px(56), px(38)), ..default() };
+        let panel = Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: px(10), padding: UiRect::axes(px(56), px(38)), max_width: px(840), ..default() };
         cover.spawn((ui.frame(false), panel)).with_children(|panel| {
-            panel.spawn(ui.text(title, 44.0, CREAM));
+            if let Some(icon) = icon {
+                panel.spawn(ui.icon(icon, 5.0));
+            }
+            panel.spawn((ui.text(title, 44.0, CREAM), TextLayout::justify(Justify::Center)));
             stars(panel, ui, quality, 3.0);
             panel.spawn((ui.text(detail, 26.0, SOFT), TextLayout::justify(Justify::Center), Node { max_width: px(620), ..default() }));
             panel.spawn(ui.text("E: continue", 24.0, CREAM));

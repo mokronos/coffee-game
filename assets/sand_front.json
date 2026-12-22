@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "sand_front 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 416,
+    "h": 58
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "sand_front.png",
+  "size": {
+   "w": 416,
+   "h": 58
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "front",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

@@ -1,0 +1,106 @@
+{
+ "frames": [
+  {
+   "filename": "tool_pot 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 64,
+    "h": 50
+   },
+   "duration": 250
+  },
+  {
+   "filename": "tool_pot 1.aseprite",
+   "frame": {
+    "x": 64,
+    "y": 0,
+    "w": 64,
+    "h": 50
+   },
+   "duration": 250
+  },
+  {
+   "filename": "tool_pot 2.aseprite",
+   "frame": {
+    "x": 128,
+    "y": 0,
+    "w": 64,
+    "h": 50
+   },
+   "duration": 250
+  },
+  {
+   "filename": "tool_pot 3.aseprite",
+   "frame": {
+    "x": 192,
+    "y": 0,
+    "w": 64,
+    "h": 50
+   },
+   "duration": 250
+  },
+  {
+   "filename": "tool_pot 4.aseprite",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 64,
+    "h": 50
+   },
+   "duration": 250
+  },
+  {
+   "filename": "tool_pot 5.aseprite",
+   "frame": {
+    "x": 320,
+    "y": 0,
+    "w": 64,
+    "h": 50
+   },
+   "duration": 250
+  },
+  {
+   "filename": "tool_pot 6.aseprite",
+   "frame": {
+    "x": 384,
+    "y": 0,
+    "w": 64,
+    "h": 50
+   },
+   "duration": 250
+  },
+  {
+   "filename": "tool_pot 7.aseprite",
+   "frame": {
+    "x": 448,
+    "y": 0,
+    "w": 64,
+    "h": 50
+   },
+   "duration": 250
+  }
+ ],
+ "meta": {
+  "image": "tool_pot.png",
+  "size": {
+   "w": 512,
+   "h": 50
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "idle",
+    "from": 0,
+    "to": 3,
+    "direction": "forward"
+   },
+   {
+    "name": "lit",
+    "from": 4,
+    "to": 7,
+    "direction": "forward"
+   }
+  ]
+ }
+}

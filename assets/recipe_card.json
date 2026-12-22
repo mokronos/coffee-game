@@ -1,0 +1,50 @@
+{
+ "frames": [
+  {
+   "filename": "recipe_card 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 100,
+    "h": 130
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "recipe_card 1.aseprite",
+   "frame": {
+    "x": 100,
+    "y": 0,
+    "w": 100,
+    "h": 130
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "recipe_card 2.aseprite",
+   "frame": {
+    "x": 200,
+    "y": 0,
+    "w": 100,
+    "h": 130
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "recipe_card.png",
+  "size": {
+   "w": 300,
+   "h": 130
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "card",
+    "from": 0,
+    "to": 2,
+    "direction": "forward"
+   }
+  ]
+ }
+}

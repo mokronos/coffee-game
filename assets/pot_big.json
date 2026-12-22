@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "pot_big 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 204,
+    "h": 98
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "pot_big.png",
+  "size": {
+   "w": 204,
+   "h": 98
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "pot",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

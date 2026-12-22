@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "milk_big 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 94
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "milk_big.png",
+  "size": {
+   "w": 104,
+   "h": 94
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "jug",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

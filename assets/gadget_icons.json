@@ -79,12 +79,52 @@
     "h": 32
    },
    "duration": 1000
+  },
+  {
+   "filename": "gadget_icons 8.aseprite",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 32,
+    "h": 32
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "gadget_icons 9.aseprite",
+   "frame": {
+    "x": 288,
+    "y": 0,
+    "w": 32,
+    "h": 32
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "gadget_icons 10.aseprite",
+   "frame": {
+    "x": 320,
+    "y": 0,
+    "w": 32,
+    "h": 32
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "gadget_icons 11.aseprite",
+   "frame": {
+    "x": 352,
+    "y": 0,
+    "w": 32,
+    "h": 32
+   },
+   "duration": 1000
   }
  ],
  "meta": {
   "image": "gadget_icons.png",
   "size": {
-   "w": 256,
+   "w": 384,
    "h": 32
   },
   "scale": "1",
@@ -135,6 +175,30 @@
     "name": "auto_roaster",
     "from": 7,
     "to": 7,
+    "direction": "forward"
+   },
+   {
+    "name": "pot",
+    "from": 8,
+    "to": 8,
+    "direction": "forward"
+   },
+   {
+    "name": "filter",
+    "from": 9,
+    "to": 9,
+    "direction": "forward"
+   },
+   {
+    "name": "jugs",
+    "from": 10,
+    "to": 10,
+    "direction": "forward"
+   },
+   {
+    "name": "page",
+    "from": 11,
+    "to": 11,
     "direction": "forward"
    }
   ]

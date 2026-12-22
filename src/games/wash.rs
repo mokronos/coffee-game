@@ -125,6 +125,6 @@ fn wash(
             (sticky, broken) => format!("{sticky}% stayed sticky (too slow), {broken}% broke (too fast)."),
         };
         let title = if care > 0.9 { "Clean beans" } else if care > 0.5 { "Mostly clean beans" } else { "Well, they are wet" };
-        outcome(&mut fx.commands, &ui, Mode::Wash, title, care, &format!("{lost} Now spread them on a drying bed at the sun patio."));
+        outcome(&mut fx.commands, &ui, Mode::Wash, None, title, care, &format!("{lost} Now spread them on a drying bed at the sun patio."));
     }
 }

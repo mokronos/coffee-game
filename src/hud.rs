@@ -1,14 +1,16 @@
 //! What is shown over the valley while walking around.
 
 use bevy::prelude::*;
-use coffee_sim::{beans::Variety, guests::Drink, material::Material};
+use coffee_sim::{beans::Variety, material::Material};
 
 use crate::{
     Mode, Play,
     chart::Minimap,
     guests::{Guest, Phase},
     interact::Offer,
+    games::CLOSE,
     player::Player,
+    settings::Settings,
     ui::{CREAM, GOLD, INK, SHADE, SOFT, Ui, bean_icon, roast_icon, seed_icon, set_text},
     world::{Map, SpotKind},
 };
@@ -17,6 +19,7 @@ use crate::{
 #[derive(Resource, Default)]
 pub struct Goal {
     text: &'static str,
+    /// Nothing while the arrow is switched off.
     pub at: Option<Vec2>,
 }
 
@@ -34,6 +37,8 @@ struct Prompt;
 struct PromptPanel;
 #[derive(Component)]
 struct Advice;
+#[derive(Component)]
+struct AdvicePanel;
 #[derive(Component)]
 struct Bags;
 #[derive(Component)]
@@ -67,7 +72,7 @@ fn build(mut commands: Commands, ui: Ui) {
         Tickets,
         Node { position_type: PositionType::Absolute, top: px(14), left: px(0), width: percent(100), justify_content: JustifyContent::Center, column_gap: px(8), ..default() },
     ));
-    commands.spawn((Hud, Node { position_type: PositionType::Absolute, top: px(92), left: px(18), max_width: px(440), padding: UiRect::axes(px(14), px(6)), ..default() }, BackgroundColor(SHADE), children![(Advice, ui.text("", 25.0, CREAM))]));
+    commands.spawn((Hud, AdvicePanel, Node { position_type: PositionType::Absolute, top: px(92), left: px(18), max_width: px(440), padding: UiRect::axes(px(14), px(6)), ..default() }, BackgroundColor(SHADE), children![(Advice, ui.text("", 25.0, CREAM))]));
     commands.spawn((Hud, Node { position_type: PositionType::Absolute, bottom: px(26), width: percent(100), justify_content: JustifyContent::Center, ..default() })).with_children(|row| {
         row.spawn((PromptPanel, ui.frame(false), Node { padding: UiRect::axes(px(30), px(16)), ..default() })).with_child((Prompt, ui.text("", 32.0, CREAM)));
     });
@@ -84,21 +89,26 @@ fn build(mut commands: Commands, ui: Ui) {
     ));
 }
 
-fn hide(mode: Res<State<Mode>>, mut parts: Query<&mut Visibility, Or<(With<Hud>, With<Minimap>)>>) {
-    let visible = matches!(**mode, Mode::World);
-    for mut visibility in &mut parts {
+fn hide(mode: Res<State<Mode>>, goal: Res<Goal>, mut parts: Query<(&mut Visibility, Has<Tickets>, Has<AdvicePanel>), Or<(With<Hud>, With<Minimap>)>>) {
+    let working = **mode == Mode::Bench || CLOSE.contains(&mode);
+    for (mut visibility, tickets, advice) in &mut parts {
+        let visible = **mode == Mode::World && !(advice && goal.text.is_empty()) || tickets && working;
         visibility.set_if_neq(if visible { Visibility::Inherited } else { Visibility::Hidden });
     }
 }
 
-fn aim(play: Res<Play>, map: Res<Map>, guests: Query<&Guest>, mut goal: ResMut<Goal>) {
+fn aim(play: Res<Play>, map: Res<Map>, settings: Res<Settings>, guests: Query<&Guest>, mut goal: ResMut<Goal>) {
+    if !settings.arrow {
+        *goal = Goal::default();
+        return;
+    }
     let spot = |kind| Some(map.spot(kind, 0).stand());
     let (text, at) = if let Some(guest) = guests.iter().find(|g| g.phase == Phase::Ordering) {
         ("Someone is waiting at the counter. Take their order.", Some(guest.at))
     } else if play.cup.is_some() {
         (play.next_step().text, guests.iter().find(|g| g.phase == Phase::Waiting).map(|g| g.at))
     } else if guests.iter().any(Guest::has_ordered) && play.pantry.count(|f| matches!(f, coffee_sim::beans::Form::Roasted(_))) > 0 {
-        ("Make the coffee on the ticket at the espresso machine.", spot(SpotKind::Brew))
+        ("Make the coffee on the ticket at your coffee bench.", spot(SpotKind::Brew))
     } else {
         let step = play.next_step();
         (step.text, step.place.map(|place| map.place(place)))
@@ -191,8 +201,10 @@ fn tickets(mut commands: Commands, ui: Ui, guests: Query<&Guest>, tickets: Singl
             let taste = guest.taste();
             row.spawn((ui.frame(true), Node { padding: UiRect::axes(px(20), px(14)), align_items: AlignItems::Center, column_gap: px(4), ..default() })).with_children(|ticket| {
                 ticket.spawn(ui.face(guest.face(), 2.0));
-                ticket.spawn(ui.icon(if taste.drink == Drink::Latte { "latte" } else { "espresso" }, 2.0));
-                ticket.spawn(ui.icon(&roast_icon(taste.roast), 2.0));
+                ticket.spawn(ui.icon(taste.drink.icon(), 2.0));
+                if taste.drink.has_roast() {
+                    ticket.spawn(ui.icon(&roast_icon(taste.roast), 2.0));
+                }
             });
         }
     });

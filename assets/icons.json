@@ -559,12 +559,462 @@
     "h": 16
    },
    "duration": 1000
+  },
+  {
+   "filename": "icons 56.aseprite",
+   "frame": {
+    "x": 896,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 57.aseprite",
+   "frame": {
+    "x": 912,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 58.aseprite",
+   "frame": {
+    "x": 928,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 59.aseprite",
+   "frame": {
+    "x": 944,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 60.aseprite",
+   "frame": {
+    "x": 960,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 61.aseprite",
+   "frame": {
+    "x": 976,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 62.aseprite",
+   "frame": {
+    "x": 992,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 63.aseprite",
+   "frame": {
+    "x": 1008,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 64.aseprite",
+   "frame": {
+    "x": 1024,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 65.aseprite",
+   "frame": {
+    "x": 1040,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 66.aseprite",
+   "frame": {
+    "x": 1056,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 67.aseprite",
+   "frame": {
+    "x": 1072,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 68.aseprite",
+   "frame": {
+    "x": 1088,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 69.aseprite",
+   "frame": {
+    "x": 1104,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 70.aseprite",
+   "frame": {
+    "x": 1120,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 71.aseprite",
+   "frame": {
+    "x": 1136,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 72.aseprite",
+   "frame": {
+    "x": 1152,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 73.aseprite",
+   "frame": {
+    "x": 1168,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 74.aseprite",
+   "frame": {
+    "x": 1184,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 75.aseprite",
+   "frame": {
+    "x": 1200,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 76.aseprite",
+   "frame": {
+    "x": 1216,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 77.aseprite",
+   "frame": {
+    "x": 1232,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 78.aseprite",
+   "frame": {
+    "x": 1248,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 79.aseprite",
+   "frame": {
+    "x": 1264,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 80.aseprite",
+   "frame": {
+    "x": 1280,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 81.aseprite",
+   "frame": {
+    "x": 1296,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 82.aseprite",
+   "frame": {
+    "x": 1312,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 83.aseprite",
+   "frame": {
+    "x": 1328,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 84.aseprite",
+   "frame": {
+    "x": 1344,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 85.aseprite",
+   "frame": {
+    "x": 1360,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 86.aseprite",
+   "frame": {
+    "x": 1376,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 87.aseprite",
+   "frame": {
+    "x": 1392,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 88.aseprite",
+   "frame": {
+    "x": 1408,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 89.aseprite",
+   "frame": {
+    "x": 1424,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 90.aseprite",
+   "frame": {
+    "x": 1440,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 91.aseprite",
+   "frame": {
+    "x": 1456,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 92.aseprite",
+   "frame": {
+    "x": 1472,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 93.aseprite",
+   "frame": {
+    "x": 1488,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 94.aseprite",
+   "frame": {
+    "x": 1504,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 95.aseprite",
+   "frame": {
+    "x": 1520,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 96.aseprite",
+   "frame": {
+    "x": 1536,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 97.aseprite",
+   "frame": {
+    "x": 1552,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 98.aseprite",
+   "frame": {
+    "x": 1568,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 99.aseprite",
+   "frame": {
+    "x": 1584,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 100.aseprite",
+   "frame": {
+    "x": 1600,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
   }
  ],
  "meta": {
   "image": "icons.png",
   "size": {
-   "w": 896,
+   "w": 1616,
    "h": 16
   },
   "scale": "1",
@@ -903,6 +1353,276 @@
     "name": "wish",
     "from": 55,
     "to": 55,
+    "direction": "forward"
+   },
+   {
+    "name": "cappuccino",
+    "from": 56,
+    "to": 56,
+    "direction": "forward"
+   },
+   {
+    "name": "cortado",
+    "from": 57,
+    "to": 57,
+    "direction": "forward"
+   },
+   {
+    "name": "ristretto",
+    "from": 58,
+    "to": 58,
+    "direction": "forward"
+   },
+   {
+    "name": "americano",
+    "from": 59,
+    "to": 59,
+    "direction": "forward"
+   },
+   {
+    "name": "sand_coffee",
+    "from": 60,
+    "to": 60,
+    "direction": "forward"
+   },
+   {
+    "name": "hand_drip",
+    "from": 61,
+    "to": 61,
+    "direction": "forward"
+   },
+   {
+    "name": "iced_phin",
+    "from": 62,
+    "to": 62,
+    "direction": "forward"
+   },
+   {
+    "name": "pulled_coffee",
+    "from": 63,
+    "to": 63,
+    "direction": "forward"
+   },
+   {
+    "name": "cafe_de_olla",
+    "from": 64,
+    "to": 64,
+    "direction": "forward"
+   },
+   {
+    "name": "buna",
+    "from": 65,
+    "to": 65,
+    "direction": "forward"
+   },
+   {
+    "name": "qishr",
+    "from": 66,
+    "to": 66,
+    "direction": "forward"
+   },
+   {
+    "name": "shakerato",
+    "from": 67,
+    "to": 67,
+    "direction": "forward"
+   },
+   {
+    "name": "bombon",
+    "from": 68,
+    "to": 68,
+    "direction": "forward"
+   },
+   {
+    "name": "green_lantern",
+    "from": 69,
+    "to": 69,
+    "direction": "forward"
+   },
+   {
+    "name": "forest_fog",
+    "from": 70,
+    "to": 70,
+    "direction": "forward"
+   },
+   {
+    "name": "lantern_coffee",
+    "from": 71,
+    "to": 71,
+    "direction": "forward"
+   },
+   {
+    "name": "house",
+    "from": 72,
+    "to": 72,
+    "direction": "forward"
+   },
+   {
+    "name": "unripe_valley",
+    "from": 73,
+    "to": 73,
+    "direction": "forward"
+   },
+   {
+    "name": "unripe_cloud",
+    "from": 74,
+    "to": 74,
+    "direction": "forward"
+   },
+   {
+    "name": "unripe_ember",
+    "from": 75,
+    "to": 75,
+    "direction": "forward"
+   },
+   {
+    "name": "do_grind_powder",
+    "from": 76,
+    "to": 76,
+    "direction": "forward"
+   },
+   {
+    "name": "do_grind_fine",
+    "from": 77,
+    "to": 77,
+    "direction": "forward"
+   },
+   {
+    "name": "do_grind_medium",
+    "from": 78,
+    "to": 78,
+    "direction": "forward"
+   },
+   {
+    "name": "do_grind_coarse",
+    "from": 79,
+    "to": 79,
+    "direction": "forward"
+   },
+   {
+    "name": "do_spoon",
+    "from": 80,
+    "to": 80,
+    "direction": "forward"
+   },
+   {
+    "name": "do_lever",
+    "from": 81,
+    "to": 81,
+    "direction": "forward"
+   },
+   {
+    "name": "do_drop",
+    "from": 82,
+    "to": 82,
+    "direction": "forward"
+   },
+   {
+    "name": "do_kettle",
+    "from": 83,
+    "to": 83,
+    "direction": "forward"
+   },
+   {
+    "name": "do_wave",
+    "from": 84,
+    "to": 84,
+    "direction": "forward"
+   },
+   {
+    "name": "do_flame",
+    "from": 85,
+    "to": 85,
+    "direction": "forward"
+   },
+   {
+    "name": "do_boil",
+    "from": 86,
+    "to": 86,
+    "direction": "forward"
+   },
+   {
+    "name": "do_no_boil",
+    "from": 87,
+    "to": 87,
+    "direction": "forward"
+   },
+   {
+    "name": "do_milk",
+    "from": 88,
+    "to": 88,
+    "direction": "forward"
+   },
+   {
+    "name": "do_foam",
+    "from": 89,
+    "to": 89,
+    "direction": "forward"
+   },
+   {
+    "name": "do_sweet_milk",
+    "from": 90,
+    "to": 90,
+    "direction": "forward"
+   },
+   {
+    "name": "do_sugar",
+    "from": 91,
+    "to": 91,
+    "direction": "forward"
+   },
+   {
+    "name": "do_cinnamon",
+    "from": 92,
+    "to": 92,
+    "direction": "forward"
+   },
+   {
+    "name": "do_ice",
+    "from": 93,
+    "to": 93,
+    "direction": "forward"
+   },
+   {
+    "name": "do_pull",
+    "from": 94,
+    "to": 94,
+    "direction": "forward"
+   },
+   {
+    "name": "do_berry",
+    "from": 95,
+    "to": 95,
+    "direction": "forward"
+   },
+   {
+    "name": "do_flower",
+    "from": 96,
+    "to": 96,
+    "direction": "forward"
+   },
+   {
+    "name": "do_glowcap",
+    "from": 97,
+    "to": 97,
+    "direction": "forward"
+   },
+   {
+    "name": "do_cherry",
+    "from": 98,
+    "to": 98,
+    "direction": "forward"
+   },
+   {
+    "name": "do_unripe",
+    "from": 99,
+    "to": 99,
+    "direction": "forward"
+   },
+   {
+    "name": "do_moon",
+    "from": 100,
+    "to": 100,
     "direction": "forward"
    }
   ]

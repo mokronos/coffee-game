@@ -1046,6 +1046,9 @@ def _tabletop(c, light, seed=3):
             c.rect(x, y0 + 19, 2, 2, "wood0") if y0 < 290 else None
 
 
+SERVER = (36, 40, 48, 92)
+
+
 def filter_scene():
     c = Scene()
     _tabletop(c, lambda x, y: .62 + .16 * max(0, 1 - math.hypot(x - 90, y - 20) / 260) - .1 * max(0, (x - 260) / 300) - .0005 * y)
@@ -1107,7 +1110,7 @@ def filter_scene():
     for _ in range(150):
         a, q = rnd.uniform(0, TAU), math.sqrt(rnd.random()) * 9.6
         c.px(388 + q * math.cos(a), 68 + q * .9 * math.sin(a), rnd.choice(("coffee2", "coffee3", "coffee2", "coffee1")))
-    for x, y, a in ((420, 112, .4), (440, 128, 1.9), (406, 134, 2.6), (62, 42, .3), (82, 58, 2.2), (54, 70, 1.2), (350, 246, .7), (170, 250, 2.4)):
+    for x, y, a in ((420, 112, .4), (440, 128, 1.9), (406, 134, 2.6), (350, 246, .7), (170, 250, 2.4)):
         _drop(c, x + 2, y + 3, 6, 4.6, 90)
         l = Canvas(17, 17)
         for v in range(17):
@@ -1116,6 +1119,7 @@ def filter_scene():
                 if (p / 6.2) ** 2 + (q / 4.4) ** 2 <= 1:
                     l.px(u, v, "coffee0" if abs(q - math.sin(p * .7) * .8) < .6 else "coffee4" if u + v < 12 else "coffee3" if u + v < 16 else "coffee2")
         c.blit(l.outline(), x - 8, y - 8)
+    _beaker(c, *SERVER, (18, 37, 55, 74), wall=3, floor=5)
     return {"scene": (1, [c])}
 
 
@@ -1555,7 +1559,7 @@ def geometry():
         "sand_front": {"top_left_in_scene": list(SAND_FRONT), "size": [416, 58], "hides_down_to_y": 224},
         "pot_big": {"axis_x": axis, "brim_y": top, "inner_floor_y": top + len(inner) - 1, "outer_bottom_y": top + len(rows), "inner_half_width_from_brim_down": inner,
                     "top_left_in_scene": {"x": 240 - axis, "y_out_of_sand": 78, "y_deepest": 132}},
-        "filter_scene": {"center": [240, 135], "inner_radius": 64},
+        "filter_scene": {"center": [240, 135], "inner_radius": 64, "glass_inner": box(*SERVER)},
         "kettle_top": {"size": [64, 132], "spout_tip": [32, 129]},
         "steam_scene": {"wand_tip": list(STEAM["tip"]), "counter_y": 224,
                         "thermometer": {"center": list(STEAM["gauge"][:2]), "radius": STEAM["gauge"][2], "needle_length": 26, "max": 100, "unit": "degrees C", "green": [58, 66], "green_angles": [21.6, 43.2]} | clock},

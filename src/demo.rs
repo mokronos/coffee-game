@@ -1,5 +1,5 @@
 //! A scripted player for checking the game without a person:
-//! `COFFEE_DEMO=<folder> COFFEE_PART=<tour|farm|beans|cafe|bench|pots|screens|world|craft|gadgets|story|paper|festival|old|soak> cargo dev` plays one part with real key presses,
+//! `COFFEE_DEMO=<folder> COFFEE_PART=<tour|farm|beans|cafe|bench|pots|boiled|iced|screens|world|craft|gadgets|story|paper|festival|old|soak> cargo dev` plays one part with real key presses,
 //! saves screenshots, reports text that reaches out of its box, logs frame rate and memory, and quits. Its save lives in the same folder, so use an empty one for each run.
 
 use std::collections::{HashSet, VecDeque};
@@ -13,7 +13,7 @@ use bevy::{
 };
 use coffee_sim::{
     beans::{Beans, Form, Pantry, RoastLevel, Variety},
-    brew::{Cup, Extra},
+    brew::{Cup, Extra, Pot},
     errands::{BOARD, ERRANDS},
     game::{Best, Upgrade},
     guests::VILLAGERS,
@@ -63,6 +63,8 @@ pub fn plugin(app: &mut App) {
         Ok("cafe") => cafe(),
         Ok("bench") => bench(),
         Ok("pots") => pots(),
+        Ok("boiled") => boiled(),
+        Ok("iced") => iced(),
         Ok("screens") => screens(),
         Ok("world") => world_part(),
         Ok("craft") => craft(),
@@ -618,6 +620,79 @@ fn pots() -> Vec<Step> {
     also(take());
     also(finish(Drink::PulledCoffee, "bench_pulled"));
     also(vec![tap(Journal), until(Mode::Notebook), wait(0.4), shot("bench_notebook"), tap(Down), tap(Down), tap(Down), tap(Down), tap(Down), tap(Down), wait(0.3), shot("bench_notebook_2"), tap(Back), until(Mode::World)]);
+    steps
+}
+
+/// Keeps the pot below a heat until it is done.
+fn cook(below: f32, done: fn(&Pot) -> bool) -> Step {
+    Box::new(move |world, _| {
+        let pot = &world.resource::<Bench>().pot;
+        let (cold, done) = (pot.heat < below, done(pot));
+        key(world, Control::Space, cold && !done);
+        done
+    })
+}
+
+/// Two coffees from a full pot, one of them without beans.
+fn boiled() -> Vec<Step> {
+    use Control::*;
+    let mut steps = after_start(vec![act(stock)]);
+    let mut also = |more: Vec<Step>| steps.extend(more);
+    also(to_bench());
+    also(add(Extra::Cinnamon, Tool::Pot, 1));
+    also(add(Extra::Sugar, Tool::Pot, 2));
+    also(grind(7, 2.4));
+    also(take());
+    also(with(Tool::Pot));
+    also(vec![until(Mode::Sand), hold(Up, 3.6), cook(101.0, |p| p.heat > 90.0), cook(101.0, |p| p.boiled > 4.0), shot("bench_olla")]);
+    also(take());
+    also(with(Tool::Cup));
+    also(finish(Drink::CafeDeOlla, "bench_olla_cup"));
+    also(to_bench());
+    also(add(Extra::Flower, Tool::Pot, 1));
+    also(vec![act(|w| {
+        let mut play = w.resource_mut::<Play>();
+        play.pantry = Pantry::default();
+        play.pantry.add(Beans { variety: Variety::Cloud, form: Form::Unripe, quality: 0.9, amount: 5 });
+    })]);
+    also(with(Tool::Grinder));
+    also(vec![until(Mode::Grind), wait(0.3)]);
+    also(take());
+    also(with(Tool::Pot));
+    also(vec![until(Mode::Sand), hold(Up, 3.6), cook(88.0, |p| p.steeped > 9.0), shot("bench_green")]);
+    also(take());
+    also(with(Tool::Cup));
+    also(finish(Drink::GreenLantern, "bench_green_cup"));
+    steps
+}
+
+/// A plain filter coffee, and an espresso thrown with ice.
+fn iced() -> Vec<Step> {
+    use Control::*;
+    let mut steps = after_start(vec![act(stock)]);
+    let mut also = |more: Vec<Step>| steps.extend(more);
+    also(to_bench());
+    also(grind(4, 2.3));
+    also(take());
+    also(with(Tool::Filter));
+    also(vec![until(Mode::Drip), hold(Space, 6.8), shot("bench_hand_drip"), wait(0.5)]);
+    also(take());
+    also(with(Tool::Cup));
+    also(finish(Drink::HandDrip, "bench_hand_drip_cup"));
+    also(to_bench());
+    also(grind(2, 2.5));
+    also(take());
+    also(with(Tool::Machine));
+    also(vec![until(Mode::Lever), wait(0.5), pull(37.0)]);
+    also(take());
+    also(with(Tool::Cup));
+    also(add(Extra::Sugar, Tool::Cup, 1));
+    also(add(Extra::Ice, Tool::Cup, 3));
+    also(with(Tool::Tins));
+    also(vec![until(Mode::Toss)]);
+    also((0..4).flat_map(|_| [hold(Space, 4.0), wait(0.8)]).collect());
+    also(take());
+    also(finish(Drink::Shakerato, "bench_shakerato"));
     steps
 }
 

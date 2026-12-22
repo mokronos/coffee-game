@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Plays scripted parts on an invisible display and prints what happened.
-# Usage: [SIZE=1440x810] ./demo.sh <empty folder> [tour farm beans cafe bench pots screens world craft gadgets story paper festival soak]
+# Usage: [SIZE=1440x810] ./demo.sh <empty folder> [tour farm beans cafe bench pots boiled iced screens world craft gadgets story paper festival soak]
 set -euo pipefail
 folder=$(realpath "$1"); shift
-parts=("$@"); [ ${#parts[@]} -gt 0 ] || parts=(tour farm beans cafe bench pots screens world craft gadgets story paper festival)
+parts=("$@"); [ ${#parts[@]} -gt 0 ] || parts=(tour farm beans cafe bench pots boiled iced screens world craft gadgets story paper festival)
 cargo build --quiet --features dev
 play() {
   local part=$1
@@ -17,9 +17,8 @@ CONF
   env -u DISPLAY -u WAYLAND_DISPLAY -u SWAYSOCK WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 \
     timeout 100 sway --unsupported-gpu -c "$folder/$part/sway.conf" > "$folder/$part/sway.log" 2>&1 || true
 }
-# Three at a time.
 for part in "${parts[@]}"; do
-  while [ "$(jobs -rp | wc -l)" -ge 3 ]; do wait -n; done
+  while [ "$(jobs -rp | wc -l)" -ge $(($(nproc) * 3 / 4)) ]; do wait -n; done
   play "$part" &
 done
 wait

@@ -13,7 +13,7 @@ use crate::{
         scene::{Hands, Remarks, at, canvas, fit, footer, grain, mix, paint, rect, stage},
     },
     sound::Loops,
-    ui::{INK, Ui},
+    ui::Ui,
 };
 
 const SIZE: usize = 128;
@@ -45,14 +45,7 @@ fn enter(mut commands: Commands, ui: Ui, bed: Res<Bed>, camera: Single<Entity, W
         scene.spawn((Splash, Sprite::from_color(Color::srgb_u8(0xdf, 0xf4, 0xf4), Vec2::splat(5.0)), at(0.0, 0.0, 1.5), Visibility::Hidden));
         scene.spawn((Kettle(Vec2::new(0.0, -0.4)), ui.sheets.still("kettle_top", 0), Anchor::TOP_LEFT, at(0.0, 0.0, 3.0)));
         let (x, y, w, h) = GLASS;
-        let glass = Color::srgb_u8(0xa9, 0xdc, 0xd8);
-        for (color, x, y, w, h, z) in [(INK, x - 3.0, y - 3.0, w + 6.0, h + 6.0, 1.0), (glass, x - 2.0, y - 3.0, w + 4.0, h + 5.0, 1.1), (Color::srgb_u8(0x3a, 0x5a, 0x5c), x, y - 3.0, w, h + 3.0, 1.2)] {
-            scene.spawn(rect(color, x, y, w, h, z));
-        }
         scene.spawn((Served, rect(Color::srgb_u8(0x5a, 0x2a, 0x17), x, y + h, w, 0.0, 1.3)));
-        for i in 1..5 {
-            scene.spawn(rect(glass, x + w - 10.0, y + h - h / 5.0 * i as f32, 10.0, 1.0, 1.4));
-        }
     });
     stage(&mut commands, Mode::Drip).with_children(|stage| footer(stage, &ui, "Mouse or A/D/W/S: move the kettle    Hold Space or mouse: pour    E: take the glass    Esc: back"));
 }
@@ -156,7 +149,7 @@ fn show(time: Res<Time>, bench: Res<Bench>, bed: Res<Bed>, mut images: ResMut<As
         let bright = 1.12 + lump * 0.4 - 0.62 * (wet * 3.0).min(1.0);
         let base = dry.map(|c| (c as f32 * bright).clamp(0.0, 255.0) as u8);
         // What has given its best looks paler.
-        let [r, g, b, _] = mix(base, [0xb8, 0x90, 0x62], spent * 0.75);
+        let [r, g, b, _] = mix(base, [0xb4, 0x6a, 0x38], spent * 0.65);
         let pool = ((wet - 0.75) * 0.8).clamp(0.0, 0.75);
         let glint = grain(x / 4, y / 3 + shimmer) > 0.93;
         if pool > 0.05 && glint { mix([r, g, b], [0xff, 0xf0, 0xd8], 0.6) } else { mix([r, g, b], [0x3a, 0x1c, 0x12], pool) }

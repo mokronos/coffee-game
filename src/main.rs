@@ -11,6 +11,7 @@ pub const VIEW: Vec2 = Vec2::new(480.0, 270.0);
 #[derive(States, Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Scene {
     #[default]
+    Loading,
     Shop,
     Latte,
 }
@@ -40,6 +41,8 @@ fn main() {
     .init_resource::<Wallet>()
     .init_state::<Scene>()
     .add_systems(PreStartup, setup)
+    .add_systems(PostStartup, |mut next: ResMut<NextState<Scene>>| next.set(Scene::Shop))
+    .add_systems(Update, scale_ui)
     .add_plugins((anim::plugin, shop::plugin, latte::plugin));
     #[cfg(feature = "dev")]
     app.add_plugins(demo::plugin);
@@ -47,7 +50,7 @@ fn main() {
 }
 
 fn setup(mut commands: Commands, assets: Res<AssetServer>) {
-    commands.insert_resource(PixelFont(assets.load("fonts/PixelifySans.ttf")));
+    commands.insert_resource(PixelFont(assets.load("fonts/Jersey10.ttf")));
     commands.spawn((
         Camera2d,
         Msaa::Off,
@@ -56,6 +59,10 @@ fn setup(mut commands: Commands, assets: Res<AssetServer>) {
             ..OrthographicProjection::default_2d()
         }),
     ));
+}
+
+fn scale_ui(window: Single<&Window, Changed<Window>>, mut scale: ResMut<UiScale>) {
+    scale.0 = (window.width() / 1440.0).min(window.height() / 810.0);
 }
 
 /// Converts top-left based pixel coordinates (as drawn in the art) to world space.

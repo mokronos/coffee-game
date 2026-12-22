@@ -1,5 +1,4 @@
-/target
-/art/.venv
-__pycache__/
 /node_modules
 /dist
+/art/.venv
+__pycache__/

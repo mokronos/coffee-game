@@ -117,8 +117,9 @@ fn point(
 fn unfold(mut commands: Commands, ui: Ui, map: Res<Map>, assets: Res<AssetServer>, play: Res<Play>, goal: Res<Goal>, mut sounds: Sounds) {
     sounds.play("page");
     let size = map.size / SCALE * BIG_ZOOM;
-    commands.spawn((DespawnOnExit(Mode::Chart), Node { position_type: PositionType::Absolute, width: percent(100), height: percent(100), ..default() }, BackgroundColor(SHADE)));
-    commands.spawn((DespawnOnExit(Mode::Chart), ui.window(size.x + 60.0, size.y + 110.0))).with_children(|panel| {
+    let whole = Node { position_type: PositionType::Absolute, width: percent(100), height: percent(100), ..default() };
+    let curtain = commands.spawn((DespawnOnExit(Mode::Chart), whole, BackgroundColor(SHADE))).id();
+    commands.spawn((ChildOf(curtain), ui.window(size.x + 60.0, size.y + 110.0))).with_children(|panel| {
         panel.spawn((ImageNode::new(assets.load("map.png")), Node { width: px(size.x), height: px(size.y), align_self: AlignSelf::Center, flex_shrink: 0.0, ..default() })).with_children(|picture| {
             for area in &map.areas {
                 let middle = if area.name == "Cloud Forest" { Vec2::new(1000.0, 90.0) } else { area.rect().center() };

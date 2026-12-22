@@ -11,6 +11,8 @@ pub const GOLD: Color = Color::srgb(1.0, 0.898, 0.541);
 pub const INK: Color = Color::srgb(0.169, 0.102, 0.141);
 pub const RUST: Color = Color::srgb(0.588, 0.341, 0.227);
 pub const SHADE: Color = Color::srgba(0.169, 0.102, 0.141, 0.62);
+/// Behind the chosen row of a menu, on wood as well as on paper.
+pub const PICKED: Color = Color::srgba(0.169, 0.102, 0.141, 0.3);
 
 #[derive(Resource)]
 pub struct PixelFont(pub Handle<Font>);
@@ -70,14 +72,15 @@ impl Ui<'_> {
         parent.spawn((ListRow(index), node, BackgroundColor(Color::NONE)))
     }
 
-    /// A panel in the middle of the screen, with a title and room for a menu.
-    pub fn window(&self, width: f32, height: f32) -> (ImageNode, Node) {
+    /// A panel in the middle of the screen, with a title and room for a menu. It grows with what it holds.
+    pub fn window(&self, width: f32, min_height: f32) -> (ImageNode, Node) {
         let node = Node {
             position_type: PositionType::Absolute,
-            left: px((1440.0 - width) / 2.0),
-            top: px((810.0 - height) / 2.0),
+            align_self: AlignSelf::Center,
+            left: percent(50),
+            margin: px(-width / 2.0).left(),
             width: px(width),
-            height: px(height),
+            min_height: px(min_height),
             padding: UiRect::axes(px(44), px(36)),
             flex_direction: FlexDirection::Column,
             row_gap: px(4),

@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Plays scripted parts on an invisible display and prints what happened.
-# Usage: ./demo.sh <empty folder> [tour farm beans cafe bench world craft gadgets story paper festival soak]
+# Usage: [SIZE=1440x810] ./demo.sh <empty folder> [tour farm beans cafe bench pots screens world craft gadgets story paper festival soak]
 set -euo pipefail
 folder=$(realpath "$1"); shift
-parts=("$@"); [ ${#parts[@]} -gt 0 ] || parts=(tour farm beans cafe bench world craft gadgets story paper festival)
+parts=("$@"); [ ${#parts[@]} -gt 0 ] || parts=(tour farm beans cafe bench pots screens world craft gadgets story paper festival)
 cargo build --quiet --features dev
 play() {
   local part=$1
   mkdir -p "$folder/$part"
   cat > "$folder/$part/sway.conf" <<CONF
 xwayland disable
-output * resolution 1440x810
+output * resolution ${SIZE:-1440x810}
 default_border none
 exec sh -c 'cd "$(pwd)" && COFFEE_DEMO="$folder/$part" COFFEE_PART="$part" nice -n 10 cargo run --quiet --features dev > "$folder/$part/log" 2>&1; swaymsg exit'
 CONF

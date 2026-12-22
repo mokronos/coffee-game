@@ -50,12 +50,13 @@ enum Choice {
 #[derive(Component)]
 struct Sheet;
 
-const KEYS: [(&str, &str); 12] = [
+const KEYS: [(&str, &str); 13] = [
     ("W A S D or arrows", "walk"),
     ("Shift", "sprint"),
     ("Space", "dash"),
     ("E", "use, pick up, talk"),
-    ("Q", "other seed or other piece of furniture"),
+    ("Q", "other seed, other furniture, next recipe page"),
+    ("X", "empty the glass of the mill, put furniture away"),
     ("B", "furnish the cafe"),
     ("J", "Alma's notebook"),
     ("M", "map"),
@@ -98,10 +99,7 @@ fn open(mut commands: Commands, mode: Res<State<Mode>>, mut page: ResMut<Page>, 
     *list = List::new(choices(**mode, Page::Main).len());
     let here = DespawnOnExit(**mode);
     let whole = Node { position_type: PositionType::Absolute, width: percent(100), height: percent(100), ..default() };
-    if **mode == Mode::Paused {
-        commands.spawn((here.clone(), whole.clone(), BackgroundColor(SHADE)));
-    }
-    commands.spawn((here, Sheet, whole));
+    commands.spawn((here, Sheet, whole, BackgroundColor(if **mode == Mode::Paused { SHADE } else { Color::NONE })));
 }
 
 fn label(choice: Choice, settings: &Settings) -> (&'static str, String) {
@@ -207,15 +205,18 @@ fn draw(mut commands: Commands, ui: Ui, mode: Res<State<Mode>>, page: Res<Page>,
                 head.spawn((ui.text("A coffee shop at the end of the line", 34.0, GOLD), TextShadow { offset: Vec2::splat(3.0), color: INK }));
             });
         }
-        let (width, height) = match *page {
-            Page::Main => (430.0, 130.0 + 50.0 * choices(**mode, *page).len() as f32),
-            Page::Settings => (700.0, 640.0),
-            Page::Keys => (720.0, 560.0),
-            Page::StartOver => (620.0, 330.0),
+        let width = match *page {
+            Page::Main => 430.0,
+            Page::Settings => 700.0,
+            Page::Keys => 860.0,
+            Page::StartOver => 620.0,
         };
-        let height = if title && main { height - 55.0 } else { height };
-        let (frame, node) = ui.window(width, height);
-        let node = if title { Node { left: px(80), top: px(if main { 270.0 } else { 85.0 }), ..node } } else { node };
+        let (frame, node) = ui.window(width, 0.0);
+        let node = match title {
+            true if main => Node { left: px(80), margin: default(), align_self: AlignSelf::Start, top: px(270), ..node },
+            true => Node { left: px(80), margin: default(), ..node },
+            false => node,
+        };
         cover.spawn((frame, node)).with_children(|panel| {
             let heading = match *page {
                 Page::Main if title => "",
@@ -233,7 +234,7 @@ fn draw(mut commands: Commands, ui: Ui, mode: Res<State<Mode>>, page: Res<Page>,
                         if !key.is_empty() {
                             row.spawn((Node { width: px(250), ..default() }, children![ui.text(key, 25.0, GOLD)]));
                         }
-                        row.spawn(ui.text(what, 25.0, CREAM));
+                        row.spawn((Node { flex_grow: 1.0, flex_basis: px(0), ..default() }, children![ui.text(what, 25.0, CREAM)]));
                     });
                 }
             }
@@ -250,8 +251,7 @@ fn draw(mut commands: Commands, ui: Ui, mode: Res<State<Mode>>, page: Res<Page>,
                 });
             }
             if *page == Page::Settings {
-                panel.spawn(spacer());
-                panel.spawn(ui.text("A/D: change    Esc: back", 22.0, SOFT));
+                panel.spawn((ui.text("A/D: change    Esc: back", 22.0, SOFT), Node { margin: px(10).top(), ..default() }));
             }
         });
     });

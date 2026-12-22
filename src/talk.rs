@@ -63,7 +63,7 @@ fn open(mut commands: Commands, ui: Ui, talk: Res<Talk>, mut sounds: Sounds) {
         left: px(260),
         width: px(920),
         min_height: px(196),
-        padding: UiRect::axes(px(40), px(30)),
+        padding: UiRect::axes(px(40), px(30)).with_bottom(px(42)),
         column_gap: px(28),
         align_items: AlignItems::Center,
         ..default()

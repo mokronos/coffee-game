@@ -154,10 +154,12 @@ fn enter(mut commands: Commands, ui: Ui, play: Res<Play>, camera: Single<Entity,
         scene.spawn((Carried, ui.sheets.tagged("icons", "drop"), at(0.0, 0.0, 6.0), Visibility::Hidden));
     });
     stage(&mut commands, Mode::Bench).with_children(|stage| {
-        let plate = Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, justify_content: JustifyContent::Center, ..node(100.0, 207.0, 280.0, 36.0) };
-        stage.spawn((plate, BackgroundColor(INK.with_alpha(0.72)))).with_children(|plate| {
-            plate.spawn((Label, ui.text("", 32.0, CREAM)));
-            plate.spawn((Contents, ui.text("", 23.0, SOFT)));
+        stage.spawn(Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, justify_content: JustifyContent::Center, ..node(80.0, 205.0, 320.0, 36.0) }).with_children(|middle| {
+            let plate = Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, padding: UiRect::axes(px(22), px(6)), ..default() };
+            middle.spawn((plate, BackgroundColor(INK.with_alpha(0.8)))).with_children(|plate| {
+                plate.spawn((Label, ui.text("", 32.0, CREAM)));
+                plate.spawn((Contents, ui.text("", 23.0, SOFT), TextLayout::justify(Justify::Center)));
+            });
         });
         stage.spawn((Pinned, node(0.0, 0.0, 480.0, 270.0)));
         footer(stage, &ui, "A/D/W/S or mouse: look around    E or click: take, use, put in    Q: next page    Esc: leave");

@@ -18,7 +18,7 @@ use crate::{
     },
     list::is_under,
     sound::Loops,
-    ui::{CREAM, GOLD, INK, SOFT, Ui, bean_icon, set_text},
+    ui::{CREAM, GOLD, INK, PICKED, SOFT, Ui, bean_icon, set_text},
 };
 
 const JAR: (f32, f32, usize, usize) = (262.0, 172.0, 76, 70);
@@ -78,7 +78,7 @@ fn enter(mut commands: Commands, ui: Ui, play: Res<Play>, glass: Res<Glass>, cam
             }
         });
         if play.has(Upgrade::PreciseGrinder) {
-            stage.spawn((node(268.0, 246.0, 64.0, 14.0), BackgroundColor(INK), children![(Scale, ui.text("", 32.0, GOLD), Node { margin: px(8).left(), ..default() })]));
+            stage.spawn((Node { width: auto(), padding: px(10).horizontal(), ..node(344.0, 208.0, 0.0, 13.0) }, BackgroundColor(INK), children![(Scale, ui.text("", 30.0, GOLD))]));
         }
         footer(stage, &ui, "W/S: bag    A/D: finer, coarser    Hold Space or mouse: grind    X: empty the glass    E: take    Esc: back");
     });
@@ -194,7 +194,7 @@ fn show(
     let angle = -120.0 + 30.0 * bench.notch.unwrap_or(NOTCHES / 2) as f32;
     pointer.rotation = pointer.rotation.slerp(turned(angle), 0.35);
     for (bag, mut color) in &mut rows {
-        color.set_if_neq(BackgroundColor(if bag.0 == sack.row { GOLD.with_alpha(0.19) } else { Color::NONE }));
+        color.set_if_neq(BackgroundColor(if bag.0 == sack.row { PICKED } else { Color::NONE }));
     }
     for mut text in &mut scale {
         set_text(&mut text, format!("{:.1} spoons", bench.jar.map_or(0.0, |j| j.spoons)));

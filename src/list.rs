@@ -11,7 +11,7 @@ use bevy::{
 use crate::{
     controls::{self, Control, Controls, YES},
     sound::Sounds,
-    ui::GOLD,
+    ui::PICKED,
 };
 
 /// The menu on screen. There is never more than one.
@@ -94,6 +94,6 @@ pub fn steer(
 
 fn highlight(list: Res<List>, mut rows: Query<(&ListRow, &mut BackgroundColor)>) {
     for (row, mut color) in &mut rows {
-        color.set_if_neq(BackgroundColor(if row.0 == list.row { GOLD.with_alpha(0.19) } else { Color::NONE }));
+        color.set_if_neq(BackgroundColor(if row.0 == list.row { PICKED } else { Color::NONE }));
     }
 }

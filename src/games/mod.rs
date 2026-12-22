@@ -76,10 +76,6 @@ impl Button<'_> {
     fn pressed(&self) -> bool {
         self.mouse.just_pressed(MouseButton::Left) || self.controls.just_pressed(Control::Space)
     }
-
-    fn released(&self) -> bool {
-        self.mouse.just_released(MouseButton::Left) || self.controls.just_released(Control::Space)
-    }
 }
 
 fn open_overlay<'a>(commands: &'a mut Commands, camera: Entity, mode: Mode) -> EntityCommands<'a> {

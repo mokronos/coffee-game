@@ -13,7 +13,7 @@ use bevy::{
 use crate::{
     Mode, VIEW,
     controls::{Control, Controls},
-    ui::{CREAM, INK, SHADE, SOFT, Ui, set_text},
+    ui::{CREAM, INK, Ui, set_text},
 };
 
 /// From a place in the picture to one relative to the middle of the camera.
@@ -63,7 +63,7 @@ pub fn footer(stage: &mut ChildSpawnerCommands, ui: &Ui, keys: &str) {
     let line = Node { position_type: PositionType::Absolute, bottom: px(12), width: percent(100), flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: px(8), ..default() };
     stage.spawn(line).with_children(|line| {
         line.spawn((Remark(0.0), ui.text("", 30.0, CREAM), TextShadow { offset: Vec2::splat(3.0), color: INK }));
-        line.spawn((Node { padding: UiRect::axes(px(14), px(4)), ..default() }, BackgroundColor(SHADE))).with_child(ui.text(keys, 22.0, SOFT));
+        line.spawn((Node { padding: UiRect::axes(px(14), px(4)), ..default() }, BackgroundColor(INK.with_alpha(0.8)))).with_child(ui.text(keys, 22.0, CREAM));
     });
 }
 

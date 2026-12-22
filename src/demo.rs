@@ -1,5 +1,5 @@
 //! A scripted player for checking the game without a person:
-//! `COFFEE_DEMO=<folder> COFFEE_PART=<tour|farm|beans|cafe|bench|world|craft|gadgets|story|paper|festival|soak> cargo dev` plays one part with real key presses,
+//! `COFFEE_DEMO=<folder> COFFEE_PART=<tour|farm|beans|cafe|bench|pots|screens|world|craft|gadgets|story|paper|festival|old|soak> cargo dev` plays one part with real key presses,
 //! saves screenshots, reports text that reaches out of its box, logs frame rate and memory, and quits. Its save lives in the same folder, so use an empty one for each run.
 
 use std::collections::{HashSet, VecDeque};
@@ -13,11 +13,13 @@ use bevy::{
 };
 use coffee_sim::{
     beans::{Beans, Form, Pantry, RoastLevel, Variety},
-    brew::Extra,
-    game::Upgrade,
+    brew::{Cup, Extra},
+    errands::{BOARD, ERRANDS},
+    game::{Best, Upgrade},
     guests::VILLAGERS,
     latte::Pattern,
     material::Material,
+    pottery::{Body, Glaze, Shape, Vessel},
     recipes::{Drink, RECIPES},
     story::Wish,
 };
@@ -26,10 +28,11 @@ use crate::{
     Mode, Play,
     controls::{self, Control, Controls},
     games::{Autopilot, Bench, Outcome, PouringHand, Tool},
-    guests::{Guest, Phase},
+    guests::{Guest, Phase, face_of},
     list,
     player::Player,
     settings::Settings,
+    talk::{Face, Talk},
     world::{Map as Valley, SpotKind},
 };
 
@@ -59,12 +62,15 @@ pub fn plugin(app: &mut App) {
         Ok("beans") => beans(),
         Ok("cafe") => cafe(),
         Ok("bench") => bench(),
+        Ok("pots") => pots(),
+        Ok("screens") => screens(),
         Ok("world") => world_part(),
         Ok("craft") => craft(),
         Ok("gadgets") => gadgets(),
         Ok("story") => story(),
         Ok("paper") => paper(),
         Ok("festival") => festival(),
+        Ok("old") => old(),
         Ok("soak") => soak(),
         _ => tour(),
     };
@@ -101,7 +107,7 @@ fn run(world: &mut World) {
     });
 }
 
-/// Finds words that reach out of the panel or paper they belong to, or out of the window.
+/// Finds words that reach out of the panel or paper they belong to, out of the window, or into other words.
 fn measure(
     window: Single<&Window>,
     words: Query<(Entity, &Text, &TextLayoutInfo, &ComputedNode, &UiGlobalTransform, &InheritedVisibility)>,
@@ -110,19 +116,29 @@ fn measure(
     mut told: Local<HashSet<String>>,
 ) {
     let area = |node: &ComputedNode, at: &UiGlobalTransform| Rect::from_center_size(at.translation, node.size());
+    let short = |text: &str| text.chars().take(60).collect::<String>();
+    let mut placed: Vec<(Option<Entity>, Rect, &str)> = Vec::new();
     for (entity, text, layout, node, at, visible) in &words {
         if text.0.is_empty() || !visible.get() || node.size() == Vec2::ZERO {
             continue;
         }
         let mut words = area(node, at);
         words.max = words.max.max(words.min + layout.size);
-        let holder = parents.iter_ancestors(entity).filter_map(|e| boxes.get(e).ok()).find(|(.., image, color)| image.is_some() || color.is_some_and(|c| c.0.alpha() > 0.3));
+        let holder = parents.iter_ancestors(entity).find(|&e| boxes.get(e).is_ok_and(|(.., image, color)| image.is_some() || color.is_some_and(|c| c.0.alpha() > 0.3)));
         let whole = Rect::from_corners(Vec2::ZERO, window.physical_size().as_vec2());
-        let room = holder.map_or(whole, |(node, at, image, _)| area(node, at).inflate(if image.is_some() { -8.0 } else { 0.0 }));
+        let room = holder.and_then(|e| boxes.get(e).ok()).map_or(whole, |(node, at, image, _)| area(node, at).inflate(if image.is_some() { -8.0 } else { 0.0 }));
         let out = (room.min - words.min).max(words.max - room.max).max_element();
         if out > 2.0 && told.insert(text.0.clone()) {
-            error!("demo text out of its box by {out:.0}: {:?}", text.0.chars().take(60).collect::<String>());
+            error!("demo text out of its box by {out:.0}: {:?}", short(&text.0));
         }
+        let group = holder.or_else(|| parents.iter_ancestors(entity).last());
+        for (_, other, theirs) in placed.iter().filter(|(g, ..)| *g == group) {
+            let shared = words.intersect(*other).size();
+            if shared.min_element() > 6.0 && told.insert(format!("{}{theirs}", text.0)) {
+                error!("demo words on top of each other by {:.0}: {:?} and {:?}", shared.min_element(), short(&text.0), short(theirs));
+            }
+        }
+        placed.push((group, words, &text.0));
     }
 }
 
@@ -387,6 +403,11 @@ fn tour() -> Vec<Step> {
     steps
 }
 
+/// Goes on with a save that already lies in the folder.
+fn old() -> Vec<Step> {
+    vec![until(Mode::Title), wait(1.0), shot("old_title"), tap(Control::Use), until(Mode::World), wait(1.5), shot("old_world"), check("the game went on", |p| p.intro_seen && p.pieces(Drink::Latte) == 1)]
+}
+
 /// A busy day at ten times the speed, to see whether memory stays flat.
 fn soak() -> Vec<Step> {
     let mut steps = after_start(vec![
@@ -532,26 +553,25 @@ fn to_bench() -> Vec<Step> {
     vec![jump(SpotKind::Brew, 0), wait(0.4), tap(Control::Use), until(Mode::Bench), wait(0.4)]
 }
 
-/// One coffee with every tool.
+/// Everything a coffee can need, and every page.
+fn stock(world: &mut World) {
+    let mut play = world.resource_mut::<Play>();
+    play.upgrades.extend([Upgrade::Pot, Upgrade::Filter, Upgrade::Jugs, Upgrade::PreciseGrinder]);
+    play.pantry.add(Beans { variety: Variety::Cloud, form: Form::Unripe, quality: 0.9, amount: 5 });
+    play.pantry.add(Beans { variety: Variety::Ember, form: Form::Roasted(RoastLevel::Dark), quality: 0.9, amount: 9 });
+    play.milk = 9;
+    play.hour = 9.0;
+    RECIPES.iter().for_each(|r| play.add_page(r.drink));
+    Material::ALL.into_iter().for_each(|m| play.add_materials(m, 4));
+}
+
+/// Two coffees with lever and milk.
 fn bench() -> Vec<Step> {
     use Control::*;
-    let mut steps = after_start(vec![act(|w| {
-        let mut play = w.resource_mut::<Play>();
-        play.upgrades.extend([Upgrade::Pot, Upgrade::Filter, Upgrade::Jugs, Upgrade::PreciseGrinder]);
-        play.pantry.add(Beans { variety: Variety::Cloud, form: Form::Unripe, quality: 0.9, amount: 5 });
-        play.pantry.add(Beans { variety: Variety::Ember, form: Form::Roasted(RoastLevel::Dark), quality: 0.9, amount: 9 });
-        play.milk = 9;
-        play.hour = 9.0;
-        RECIPES.iter().for_each(|r| play.add_page(r.drink));
-        Material::ALL.into_iter().for_each(|m| play.add_materials(m, 4));
-    })]);
+    let mut steps = after_start(vec![act(stock)]);
     let mut also = |more: Vec<Step>| steps.extend(more);
     also(to_bench());
     also(vec![shot("bench_1"), at_tool(Tool::Board), wait(0.3), shot("bench_page")]);
-    for _ in 1..RECIPES.len() {
-        also(vec![tap(Swap), wait(0.12)]);
-    }
-    also(vec![shot("bench_page_2")]);
     also(grind(2, 2.5));
     also(vec![shot("bench_grind")]);
     also(take());
@@ -566,6 +586,14 @@ fn bench() -> Vec<Step> {
     also(with(Tool::Cup));
     also(vec![until(Mode::Pour), pour(Pattern::Heart), wait(0.3), tap(Use), wait(0.6), shot("bench_pour"), tap(Use), until(Mode::Bench), wait(0.3)]);
     also(finish(Drink::Latte, "bench_latte"));
+    steps
+}
+
+/// Two coffees without the machine.
+fn pots() -> Vec<Step> {
+    use Control::*;
+    let mut steps = after_start(vec![act(stock)]);
+    let mut also = |more: Vec<Step>| steps.extend(more);
     // Dust, water and sand.
     also(to_bench());
     also(grind(0, 1.0));
@@ -590,6 +618,71 @@ fn bench() -> Vec<Step> {
     also(take());
     also(finish(Drink::PulledCoffee, "bench_pulled"));
     also(vec![tap(Journal), until(Mode::Notebook), wait(0.4), shot("bench_notebook"), tap(Down), tap(Down), tap(Down), tap(Down), tap(Down), tap(Down), wait(0.3), shot("bench_notebook_2"), tap(Back), until(Mode::World)]);
+    steps
+}
+
+/// Every menu and page with as much in it as there can be.
+fn screens() -> Vec<Step> {
+    use Control::*;
+    let mut steps = vec![until(Mode::Title), wait(0.6), tap(Down), tap(Use), wait(0.2), shot("screens_settings"), tap(Back), wait(0.1), tap(Down), tap(Down), tap(Use), wait(0.2), shot("screens_keys"), tap(Back), wait(0.2)];
+    steps.extend(start());
+    let mut also = |more: Vec<Step>| steps.extend(more);
+    let down = |times: usize| (0..times).flat_map(|_| [tap(Down), wait(0.07)]).collect::<Vec<_>>();
+    also(vec![
+        tap(Back), until(Mode::Paused), wait(0.2), tap(Down), tap(Down), tap(Use), wait(0.2), shot("screens_pause_keys"), tap(Back), wait(0.1), tap(Down), tap(Use), wait(0.2), shot("screens_pause_settings"), tap(Back), wait(0.1),
+        tap(Down), tap(Down), tap(Down), tap(Use), until(Mode::Title), wait(0.3), tap(Down), tap(Use), wait(0.2), shot("screens_start_over"), tap(Back), wait(0.2), tap(Use), until(Mode::World),
+        // The market while there is still everything to buy.
+        act(|w| {
+            let mut play = w.resource_mut::<Play>();
+            play.coins = 12345;
+            for (glaze, shape) in [(Glaze::Natural, Shape::Tulip), (Glaze::Rose, Shape::Mug), (Glaze::Sky, Shape::Bowl), (Glaze::Sun, Shape::Mug)] {
+                play.cupboard.push(Vessel { shape, body: Body::Porcelain, glaze, quality: 0.6 });
+            }
+        }),
+        jump(SpotKind::Market, 0), wait(0.3), tap(Use), until(Mode::Market), wait(0.2), shot("screens_market"),
+    ]);
+    also(down(12));
+    also(vec![shot("screens_market_2")]);
+    also(down(14));
+    also(vec![shot("screens_market_3")]);
+    also((0..22).flat_map(|_| [tap(Use), wait(0.05), tap(Down), wait(0.05)]).collect());
+    also(vec![tap(Back), until(Mode::World), jump(SpotKind::Board, 0), wait(0.3), tap(Use), until(Mode::Board)]);
+    for first in (0..ERRANDS.len()).step_by(BOARD) {
+        also(vec![act(move |w| w.resource_mut::<Play>().board = (first..ERRANDS.len().min(first + BOARD)).collect()), wait(0.15)]);
+    }
+    also(vec![shot("screens_board"), tap(Back), until(Mode::World), jump(SpotKind::Workbench, 0), wait(0.3), tap(Use), until(Mode::Carpenter)]);
+    also(down(coffee_sim::decor::Kind::ALL.len()));
+    also(vec![tap(Back), until(Mode::World), act(stock), act(|w| {
+        let mut play = w.resource_mut::<Play>();
+        let mut cup = Cup::default();
+        for extra in Extra::ALL {
+            (0..3).for_each(|_| _ = cup.add(extra));
+        }
+        RECIPES.iter().for_each(|r| _ = play.made.insert(r.drink, Best { score: 0.7, cup }));
+        w.resource_mut::<Bench>().cup = cup;
+    }), tap(Journal), until(Mode::Notebook), wait(0.2)]);
+    also(down(5));
+    also(vec![shot("screens_recipes")]);
+    also(down(RECIPES.len() - 5));
+    also(vec![tap(Back), until(Mode::World)]);
+    also(to_bench());
+    also(vec![at_tool(Tool::Cup), wait(0.3), shot("screens_cup"), at_tool(Tool::Board), wait(0.2)]);
+    also((0..RECIPES.len()).flat_map(|_| [tap(Swap), wait(0.1)]).collect());
+    also(vec![shot("screens_page"), tap(Back), until(Mode::World)]);
+    for (i, recipe) in RECIPES.iter().enumerate() {
+        let villager = &VILLAGERS[i % VILLAGERS.len()];
+        also(vec![
+            act(move |w| {
+                w.insert_resource(Talk { face: Face::Person(face_of(villager.id)), name: villager.name.into(), role: villager.role.into(), hearts: Some(3), page: Some((recipe, 1)), text: recipe.told.into() });
+                w.resource_mut::<NextState<Mode>>().set(Mode::Talk);
+            }),
+            until(Mode::Talk), wait(0.25),
+        ]);
+        if i == 6 {
+            also(vec![shot("screens_told")]);
+        }
+        also(vec![tap(Use), until(Mode::World)]);
+    }
     steps
 }
 

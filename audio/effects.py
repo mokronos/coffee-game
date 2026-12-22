@@ -118,12 +118,16 @@ def crack(r):
 
 
 def grind(r):
-    seconds = 1.0
+    """Four turns of a hand mill: beans that break, a scrape per half turn, and the wooden box now and then."""
+    turn, turns = 0.667, 4
+    seconds = turn * turns
     t = clock(seconds)
-    hum = sum(np.sin(TAU * f * t + r.uniform(0, TAU)) * a for f, a in ((60, 0.3), (120, 1), (180, 0.35), (240, 0.45), (360, 0.2), (480, 0.1)))
-    burr = noise(r, seconds, 450, 2100) * (0.65 + 0.35 * np.sin(TAU * 24 * t)) * drift(r, seconds, 6, 0.6, 1)
-    crunch = grains(r, seconds, 170, lambda: bean(r, 500, 1700), ring=True)
-    return 0.32 * hum + 0.22 * burr + 0.4 * crunch
+    push = 0.25 + 0.75 * np.sin(np.pi * t / turn) ** 2
+    crunch = grains(r, seconds, 150, lambda: bean(r, 500, 1900) if r.uniform(0, 1) < 0.8 else burst(r, 0.03, 700, 2800, 0.001, 0.006, 0.7), ring=True)
+    out = 0.9 * crunch * push + 0.05 * noise(r, seconds, 500, 1900) * push ** 2
+    for i in range(turns):
+        add(out, (i + 0.5) * turn + r.normal(0, 0.02), knock(r, 260 * r.uniform(0.94, 1.06), 0.03, 0.2, 0.2) * r.uniform(0.1, 0.2), ring=True)
+    return out
 
 
 def tamp(r):
@@ -133,10 +137,7 @@ def tamp(r):
 
 def brew(r):
     seconds = 2.0
-    t = clock(seconds)
-    pump = sum(a * np.sin(TAU * f * t + r.uniform(0, TAU)) for f, a in ((50, 0.5), (100, 1), (150, 0.4), (200, 0.35), (300, 0.12)))
-    hiss = noise(r, seconds, 1500, 4300, 1) * drift(r, seconds, 3, 0.75, 1)
-    return 0.16 * pump + 0.05 * hiss + 0.6 * bubbles(r, seconds, 65, 520, 1800) + 0.05 * noise(r, seconds, 300, 900)
+    return 0.7 * bubbles(r, seconds, 65, 520, 1800) + 0.05 * noise(r, seconds, 300, 1100) * drift(r, seconds, 3, 0.6, 1)
 
 
 def milk(r):

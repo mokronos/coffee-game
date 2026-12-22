@@ -73,6 +73,14 @@ impl Sheets {
         self.0[sheet].image.clone()
     }
 
+    pub fn has(&self, sheet: &str, tag: &str) -> bool {
+        self.0[sheet].tags.contains_key(tag)
+    }
+
+    pub fn atlas_of(&self, sheet: &str) -> TextureAtlas {
+        TextureAtlas { layout: self.0[sheet].layout.clone(), index: 0 }
+    }
+
     pub fn atlas(&self, sheet: &str, tag: &str) -> TextureAtlas {
         TextureAtlas { layout: self.0[sheet].layout.clone(), index: self.0[sheet].tags[tag].0 }
     }

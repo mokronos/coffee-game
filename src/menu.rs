@@ -1,124 +1,230 @@
-//! The market list and the night.
+//! The market, the notice board and the night.
 
 use bevy::prelude::*;
-use coffee_sim::game::{Upgrade, Ware};
+use coffee_sim::{
+    beans::{Beans, Form},
+    errands::{BOARD, ERRANDS, Want},
+    game::{Upgrade, Ware},
+    guests::VILLAGERS,
+    pottery::{Body, Shape, Vessel},
+};
 
 use crate::{
     Mode, Play,
-    save::Save,
-    ui::{CREAM, GOLD, INK, SOFT, Ui, seed_icon},
+    controls::{Control, Controls, YES},
+    guests::face_of,
+    list::List,
+    save,
+    sound::Sounds,
+    ui::{CREAM, GOLD, INK, SOFT, Ui, bean_icon, seed_icon, spacer},
 };
 
-const VISIBLE_ROWS: usize = 9;
+const VISIBLE_WARES: usize = 9;
 
-#[derive(Resource, Default)]
-struct Cursor {
-    row: usize,
-    note: &'static str,
-}
+/// What Basil says.
+#[derive(Resource)]
+struct Remark(&'static str);
 
+/// The panel that is filled again whenever something changes.
 #[derive(Component)]
-struct List;
+struct Panel;
 #[derive(Component)]
 struct Curtain(f32);
 
 pub fn plugin(app: &mut App) {
-    app.init_resource::<Cursor>()
+    app.insert_resource(Remark(""))
         .add_systems(OnEnter(Mode::Market), open_market)
-        .add_systems(Update, (browse, list).chain().run_if(in_state(Mode::Market)))
+        .add_systems(Update, (trade, show_wares).chain().run_if(in_state(Mode::Market)))
+        .add_systems(OnEnter(Mode::Board), open_board)
+        .add_systems(Update, (help, show_notes).chain().run_if(in_state(Mode::Board)))
         .add_systems(OnEnter(Mode::Night), fall_asleep)
         .add_systems(Update, dream.run_if(in_state(Mode::Night)));
 }
 
-fn open_market(mut commands: Commands, ui: Ui, mut cursor: ResMut<Cursor>) {
-    *cursor = Cursor { row: 0, note: "Fresh seeds, cold milk, bad puns! What will it be?" };
-    let panel = Node {
-        position_type: PositionType::Absolute,
-        left: px(330),
-        top: px(70),
-        width: px(780),
-        height: px(670),
-        padding: UiRect::axes(px(44), px(36)),
-        flex_direction: FlexDirection::Column,
-        row_gap: px(4),
-        ..default()
-    };
-    commands.spawn((DespawnOnExit(Mode::Market), List, ui.frame(false), panel));
+fn open_market(mut commands: Commands, ui: Ui, play: Res<Play>, mut remark: ResMut<Remark>, mut list: ResMut<List>) {
+    remark.0 = "Fresh seeds, cold milk, bad puns! What will it be?";
+    *list = List::new(play.wares().len());
+    commands.spawn((DespawnOnExit(Mode::Market), Panel, ui.window(860.0, 690.0)));
 }
 
-fn browse(keys: Res<ButtonInput<KeyCode>>, mut cursor: ResMut<Cursor>, mut play: ResMut<Play>, mut next: ResMut<NextState<Mode>>) {
-    let wares = play.wares();
-    if keys.any_just_pressed([KeyCode::KeyS, KeyCode::ArrowDown]) {
-        cursor.row = (cursor.row + 1) % wares.len();
-    }
-    if keys.any_just_pressed([KeyCode::KeyW, KeyCode::ArrowUp]) {
-        cursor.row = (cursor.row + wares.len() - 1) % wares.len();
-    }
-    if keys.any_just_pressed([KeyCode::KeyE, KeyCode::Enter, KeyCode::Space]) {
-        let ware = wares[cursor.row];
-        cursor.note = match (play.buy(ware), ware) {
-            (false, _) => "Not quite enough coins, friend. I'll keep it warm for you.",
-            (true, Ware::Milk) => "Straight from the cow. Say thanks to the cow.",
-            (true, Ware::Seed(_)) => "Water it every day and it'll be ripe in four.",
-            (true, Ware::Upgrade(_)) => "Ooh, the good stuff! It'll be there before you are.",
-        };
-        cursor.row = cursor.row.min(play.wares().len() - 1);
-    }
-    if keys.any_just_pressed([KeyCode::Escape, KeyCode::Tab, KeyCode::Backspace]) {
+fn trade(controls: Res<Controls>, mut list: ResMut<List>, mut remark: ResMut<Remark>, mut play: ResMut<Play>, mut next: ResMut<NextState<Mode>>, mut sounds: Sounds) {
+    if controls.just_pressed(Control::Back) {
+        sounds.play("ui_no");
         next.set(Mode::World);
+        return;
     }
+    let Some(row) = list.chosen() else { return };
+    let ware = play.wares()[row];
+    let done = play.trade(ware);
+    sounds.play(if done { "coin" } else { "ui_no" });
+    remark.0 = match (done, ware) {
+        (false, _) => "Not quite enough coins, friend. I'll keep it warm for you.",
+        (_, Ware::Milk) => "Straight from the cow. Say thanks to the cow.",
+        (_, Ware::Seed(_)) => "Water it every day and it'll be ripe in four.",
+        (_, Ware::Material(_)) => "You know there's plenty of that lying around? Pleasure doing business.",
+        (_, Ware::Upgrade(_)) => "Ooh, the good stuff! It'll be there before you are.",
+        (_, Ware::Sell(_)) => "Handmade! I know somebody who knows somebody who collects these.",
+    };
+    let count = play.wares().len();
+    list.resize(count);
 }
 
-fn list(mut commands: Commands, ui: Ui, cursor: Res<Cursor>, play: Res<Play>, panel: Single<Entity, With<List>>) {
-    if !cursor.is_changed() && !play.is_changed() {
+fn show_wares(mut commands: Commands, ui: Ui, list: Res<List>, remark: Res<Remark>, play: Res<Play>, panel: Single<(Entity, Ref<Panel>)>) {
+    if !(list.is_changed() || play.is_changed() || panel.1.is_added()) {
         return;
     }
     let wares = play.wares();
-    let first = cursor.row.saturating_sub(VISIBLE_ROWS - 2).min(wares.len().saturating_sub(VISIBLE_ROWS));
-    commands.entity(*panel).despawn_children().with_children(|panel| {
+    commands.entity(panel.0).despawn_children().with_children(|panel| {
         panel.spawn(Node { align_items: AlignItems::Center, column_gap: px(18), margin: px(10).bottom(), ..default() }).with_children(|head| {
             head.spawn(ui.face(6, 3.0));
-            head.spawn(Node { flex_direction: FlexDirection::Column, width: px(460), ..default() }).with_children(|column| {
+            head.spawn(Node { flex_direction: FlexDirection::Column, width: px(560), ..default() }).with_children(|column| {
                 column.spawn(ui.text("Basil's market stall", 34.0, CREAM));
-                column.spawn(ui.text(cursor.note, 24.0, SOFT));
+                column.spawn(ui.text(remark.0, 24.0, SOFT));
             });
             head.spawn(ui.icon("coin", 2.0));
             head.spawn(ui.text(play.coins.to_string(), 34.0, GOLD));
         });
-        for (i, ware) in wares.iter().enumerate().skip(first).take(VISIBLE_ROWS) {
-            let selected = i == cursor.row;
-            let (icon, name, about) = describe(*ware);
-            let color = if play.coins < ware.price() { SOFT } else { CREAM };
-            let row = Node { align_items: AlignItems::Center, column_gap: px(14), padding: UiRect::axes(px(12), px(5)), ..default() };
-            let shade = if selected { Color::srgba_u8(0xff, 0xe5, 0x8a, 0x30) } else { Color::NONE };
-            panel.spawn((row, BackgroundColor(shade))).with_children(|row| {
-                row.spawn(ui.icon(&icon, 2.0));
+        for i in list.window(VISIBLE_WARES) {
+            let ware = wares[i];
+            let selling = matches!(ware, Ware::Sell(_));
+            let price = play.price(ware);
+            let (name, about) = describe(ware, &play);
+            let color = if !selling && play.coins < price { SOFT } else { CREAM };
+            ui.row(panel, i).with_children(|row| {
+                row.spawn(Node { width: px(56), height: px(48), align_items: AlignItems::Center, justify_content: JustifyContent::Center, ..default() }).with_children(|cell| {
+                    match ware {
+                        Ware::Milk => cell.spawn(ui.icon("milk", 2.0)),
+                        Ware::Seed(v) => cell.spawn(ui.icon(&seed_icon(v), 2.0)),
+                        Ware::Material(m) => cell.spawn(ui.icon(m.id(), 2.0)),
+                        Ware::Upgrade(u) => cell.spawn(ui.tagged("gadget_icons", gadget(u), 1.5)),
+                        Ware::Sell(c) => cell.spawn(ui.picture("wares", play.cupboard[c].frame(), 2.0)),
+                    };
+                });
                 row.spawn((Node { width: px(230), ..default() }, children![ui.text(name, 27.0, color)]));
                 row.spawn((Node { flex_grow: 1.0, flex_basis: px(0), ..default() }, children![ui.text(about, 21.0, SOFT)]));
-                row.spawn(ui.text(ware.price().to_string(), 28.0, if selected { GOLD } else { color }));
+                row.spawn(ui.text(if selling { format!("+{price}") } else { price.to_string() }, 28.0, if selling { GOLD } else { color }));
             });
         }
-        panel.spawn(Node { flex_grow: 1.0, ..default() });
-        panel.spawn(ui.text("W/S: choose    E: buy    Esc: leave", 22.0, SOFT));
+        panel.spawn(spacer());
+        panel.spawn(ui.text("W/S: choose    E: buy or sell    Esc: leave", 22.0, SOFT));
     });
 }
 
-fn describe(ware: Ware) -> (String, String, String) {
+fn gadget(upgrade: Upgrade) -> &'static str {
+    match upgrade {
+        Upgrade::WideCan => "wide_can",
+        Upgrade::PreciseGrinder => "precise_grinder",
+        Upgrade::SecondBed | Upgrade::ThirdBed => "second_bed",
+        Upgrade::SecondRow | Upgrade::ThirdRow => "field_row",
+        Upgrade::Sprinkler => "sprinkler",
+        Upgrade::AutoRake => "auto_rake",
+        Upgrade::AutoMill => "auto_mill",
+        Upgrade::AutoRoaster => "auto_roaster",
+    }
+}
+
+fn describe(ware: Ware, play: &Play) -> (String, String) {
     match ware {
-        Ware::Milk => ("milk".into(), "Milk".into(), "One latte's worth.".into()),
-        Ware::Seed(v) => (seed_icon(v), format!("{} seed", v.name()), v.notes().into()),
-        Ware::Upgrade(u) => {
-            let icon = match u {
-                Upgrade::WideCan | Upgrade::Sprinkler => "drop",
-                Upgrade::SecondRow | Upgrade::ThirdRow => "bag",
-                _ => "gear",
-            };
-            (icon.into(), u.name().into(), u.about().into())
+        Ware::Milk => ("Milk".into(), format!("One latte's worth. You have {}.", play.milk)),
+        Ware::Seed(v) => (format!("{} seed", v.name()), v.notes().into()),
+        Ware::Material(m) => (m.name().into(), format!("{} You have {}.", m.about(), play.materials(m))),
+        Ware::Upgrade(u) => (u.name().into(), u.about().into()),
+        Ware::Sell(i) => {
+            let cup = &play.cupboard[i];
+            (format!("Sell: {}", cup.name()), format!("{} From your shelf.", quality_words(cup.quality)))
         }
     }
 }
 
-fn fall_asleep(mut commands: Commands, ui: Ui, play: Res<Play>) {
+pub fn quality_words(quality: f32) -> &'static str {
+    match quality {
+        q if q > 0.9 => "A masterpiece.",
+        q if q > 0.7 => "Lovely work.",
+        q if q > 0.45 => "A little wonky, with charm.",
+        _ => "It does hold liquid.",
+    }
+}
+
+fn open_board(mut commands: Commands, ui: Ui, play: Res<Play>, mut list: ResMut<List>, mut sounds: Sounds) {
+    sounds.play("page");
+    *list = List::new(play.board.len());
+    commands.spawn((DespawnOnExit(Mode::Board), Panel, ui.window(880.0, 600.0)));
+}
+
+fn help(controls: Res<Controls>, mut list: ResMut<List>, mut play: ResMut<Play>, mut next: ResMut<NextState<Mode>>, mut sounds: Sounds) {
+    if controls.just_pressed(Control::Back) || play.board.is_empty() && controls.any_just_pressed(YES) {
+        sounds.play("ui_no");
+        next.set(Mode::World);
+        return;
+    }
+    let Some(note) = list.chosen() else { return };
+    if play.fulfil(note) {
+        sounds.play("quest");
+        sounds.play("coin");
+        list.resize(play.board.len());
+    } else {
+        sounds.play("ui_no");
+    }
+}
+
+fn show_notes(mut commands: Commands, ui: Ui, list: Res<List>, play: Res<Play>, panel: Single<(Entity, Ref<Panel>)>) {
+    if !(list.is_changed() || play.is_changed() || panel.1.is_added()) {
+        return;
+    }
+    commands.entity(panel.0).despawn_children().with_children(|panel| {
+        panel.spawn(ui.text("Notice board", 38.0, CREAM));
+        let news = if play.board.len() < BOARD { "Every morning a new note goes up." } else { "Help out, and the next note finds its way here." };
+        panel.spawn((ui.text(news, 24.0, SOFT), Node { margin: px(12).bottom(), ..default() }));
+        for (i, &errand) in play.board.iter().enumerate() {
+            let errand = &ERRANDS[errand];
+            let ready = play.can_fulfil(i);
+            let who = VILLAGERS.iter().find(|v| v.id == errand.who).map_or("Somebody", |v| v.name);
+            ui.row(panel, i).with_children(|row| {
+                row.spawn(ui.face(face_of(errand.who), 3.0));
+                row.spawn(Node { flex_direction: FlexDirection::Column, flex_grow: 1.0, flex_basis: px(0), row_gap: px(2), ..default() }).with_children(|column| {
+                    column.spawn(ui.text(who, 28.0, GOLD));
+                    column.spawn(ui.text(errand.text, 25.0, CREAM));
+                    column.spawn(Node { align_items: AlignItems::Center, column_gap: px(8), ..default() }).with_children(|line| {
+                        match errand.want {
+                            Want::Material(m, n) => {
+                                line.spawn(ui.icon(m.id(), 2.0));
+                                line.spawn(ui.text(format!("{} of {n} {}", play.materials(m).min(n), m.name().to_lowercase()), 23.0, SOFT));
+                            }
+                            Want::Roasted(variety, level, n) => {
+                                let beans = Beans { variety, form: Form::Roasted(level), quality: 1.0, amount: n };
+                                let have = play.pantry.stacks(|f| f == beans.form).iter().filter(|b| b.variety == variety).map(|b| b.amount).sum::<u32>();
+                                line.spawn(ui.icon(&bean_icon(&beans), 2.0));
+                                line.spawn(ui.text(format!("{} of {n} {}", have.min(n), beans.name()), 23.0, SOFT));
+                            }
+                            Want::Vessel(glaze) => {
+                                let example = Vessel { shape: Shape::Mug, body: Body::Earthenware, glaze, quality: 1.0 };
+                                line.spawn(ui.picture("wares", example.frame(), 2.0));
+                                line.spawn(ui.text(format!("A handmade cup, {} glaze, three stars or better", glaze.name()), 23.0, SOFT));
+                            }
+                        }
+                    });
+                });
+                row.spawn(Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: px(4), ..default() }).with_children(|pay| {
+                    pay.spawn(Node { align_items: AlignItems::Center, column_gap: px(6), ..default() }).with_children(|line| {
+                        line.spawn(ui.icon("coin", 1.5));
+                        line.spawn(ui.text(errand.coins.to_string(), 28.0, GOLD));
+                    });
+                    if ready {
+                        pay.spawn(ui.text("Hand over", 23.0, GOLD));
+                    }
+                });
+            });
+        }
+        if play.board.is_empty() {
+            panel.spawn(ui.text("No notes today. You have helped everybody.", 28.0, CREAM));
+        }
+        panel.spawn(spacer());
+        panel.spawn(ui.text("W/S: choose    E: hand over    Esc: leave", 22.0, SOFT));
+    });
+}
+
+fn fall_asleep(mut commands: Commands, ui: Ui, play: Res<Play>, mut sounds: Sounds) {
+    sounds.play("sleep");
     let today = play.today;
     let words = match today.cups {
         0 => "A quiet day. Those count too.",
@@ -147,18 +253,19 @@ fn fall_asleep(mut commands: Commands, ui: Ui, play: Res<Play>) {
 
 fn dream(
     time: Res<Time>,
-    keys: Res<ButtonInput<KeyCode>>,
+    controls: Res<Controls>,
     curtain: Single<(&mut Curtain, &mut BackgroundColor)>,
     mut play: ResMut<Play>,
-    mut save: MessageWriter<Save>,
     mut next: ResMut<NextState<Mode>>,
+    mut sounds: Sounds,
 ) {
     let (mut curtain, mut color) = curtain.into_inner();
     curtain.0 += time.delta_secs();
     color.0.set_alpha((curtain.0 * 1.6).min(0.96));
-    if curtain.0 > 0.7 && keys.any_just_pressed([KeyCode::KeyE, KeyCode::Space, KeyCode::Enter]) {
+    if curtain.0 > 0.9 && controls.any_just_pressed(YES) {
         play.sleep();
-        save.write(Save);
+        save::store(&play);
+        sounds.play("wake");
         next.set(Mode::World);
     }
 }

@@ -10,6 +10,8 @@ use coffee_sim::latte::{Cup, N, Pattern, Pour, Score, Star};
 use super::{Making, Overlay, open_overlay, outcome};
 use crate::{
     Mode, Play,
+    controls::{Control, Controls},
+    sound::Loops,
     ui::{CREAM, INK, SOFT, Ui, set_text},
 };
 
@@ -126,7 +128,7 @@ fn read_hand(
     window: Single<&Window, With<PrimaryWindow>>,
     camera: Single<(&Camera, &GlobalTransform)>,
     mouse: Res<ButtonInput<MouseButton>>,
-    keys: Res<ButtonInput<KeyCode>>,
+    controls: Res<Controls>,
     mut hand: ResMut<Hand>,
 ) {
     let (camera, transform) = *camera;
@@ -137,7 +139,7 @@ fn read_hand(
         hand.at = Vec2::new(local.x, -local.y) / (N as f32 / 2.0);
     }
     hand.pouring = mouse.pressed(MouseButton::Left);
-    hand.lifted = mouse.pressed(MouseButton::Right) || keys.pressed(KeyCode::Space);
+    hand.lifted = mouse.pressed(MouseButton::Right) || controls.pressed(Control::Space);
 }
 
 fn simulate(time: Res<Time>, mut hand: ResMut<Hand>, mut session: ResMut<Session>) {
@@ -155,6 +157,7 @@ fn simulate(time: Res<Time>, mut hand: ResMut<Hand>, mut session: ResMut<Session
 fn show_hand(
     hand: Res<Hand>,
     session: Res<Session>,
+    mut loops: ResMut<Loops>,
     mut pitcher: Single<(&mut Transform, &mut Visibility), (With<Pitcher>, Without<Stream>)>,
     mut stream: Single<(&mut Transform, &mut Visibility, &mut Sprite), With<Stream>>,
 ) {
@@ -163,6 +166,9 @@ fn show_hand(
     pitcher.0.translation = Vec3::new(spot.x, spout - 2.0, 4.0);
     *pitcher.1 = if session.served { Visibility::Hidden } else { Visibility::Inherited };
     let flowing = hand.pouring && !session.served && !session.cup.is_full() && hand.at.length() < 0.95;
+    if flowing {
+        loops.want("milk", 0.7);
+    }
     *stream.1 = if flowing { Visibility::Inherited } else { Visibility::Hidden };
     stream.0.translation = Vec3::new(spot.x, spot.y, 3.0);
     stream.2.custom_size = Some(Vec2::new(4.0 - (2.0 * hand.height).round(), spout - spot.y + 1.0));
@@ -246,21 +252,24 @@ fn describe(score: &Score) -> String {
 
 fn serve(
     mut commands: Commands,
-    keys: Res<ButtonInput<KeyCode>>,
+    controls: Res<Controls>,
     ui: Ui,
     making: Res<Making>,
     overlay: Single<Entity, With<Overlay>>,
     mut session: ResMut<Session>,
     mut play: ResMut<Play>,
 ) {
-    if !keys.just_pressed(KeyCode::KeyE) || session.served || session.cup.fill() < 0.3 {
+    if !controls.any_just_pressed([Control::Use, Control::Enter]) || session.served || session.cup.fill() < 0.3 {
         return;
     }
     session.served = true;
     let score = session.cup.score();
     play.cup = Some(making.coffee(score.star));
     let percent_of = |v: f32| (v * 100.0).round();
-    let detail = format!("Shape {}%\nSymmetry {}%\nCentering {}%", percent_of(score.shape), percent_of(score.symmetry), percent_of(score.centering));
+    let detail = format!(
+        "Picture: shape {}%, symmetry {}%, centering {}%\nEspresso {}%, beans {}%",
+        percent_of(score.shape), percent_of(score.symmetry), percent_of(score.centering), percent_of(making.shot), percent_of(making.beans)
+    );
     outcome(&mut commands, &ui, Mode::Pour, &describe(&score), making.quality(score.star), &detail);
     if score.star > Star::None {
         let star = (ui.sheets.still("stars", score.star as usize - 1), Transform::from_xyz(150.0, 60.0, 8.0).with_scale(Vec3::splat(3.0)));

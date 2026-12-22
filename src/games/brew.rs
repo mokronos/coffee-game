@@ -11,9 +11,12 @@ use super::{Button, Making, outcome};
 use crate::{
     Mode, Play,
     anim::Animation,
+    controls::{Control, Controls},
     fx::{Fx, Puff},
     guests::Guest,
+    list::List,
     player::Focus,
+    sound::{Loops, Sounds},
     ui::{CREAM, Caption, GOLD, GaugeFill, GaugeMarker, SOFT, Ui, Zone, bean_icon, gauge, lower_panel, set_text},
     world::{Map, SpotKind, Station},
 };
@@ -29,7 +32,6 @@ struct Recipe {
 #[derive(Resource)]
 struct Brewing {
     recipes: Vec<Recipe>,
-    row: usize,
     shot: Option<Shot>,
     drawn: Option<Step>,
     puff: f32,
@@ -55,8 +57,8 @@ fn animate(stations: &mut Query<(&Station, &mut Animation)>, grinding: bool, mac
     }
 }
 
-fn enter(mut commands: Commands, play: Res<Play>, map: Res<Map>, guests: Query<&Guest>, mut focus: ResMut<Focus>, ui: Ui) {
-    focus.closeup = Some(map.spot(SpotKind::Brew, 0).at() + Vec2::new(-6.0, -32.0));
+fn enter(mut commands: Commands, play: Res<Play>, map: Res<Map>, guests: Query<&Guest>, mut focus: ResMut<Focus>, mut list: ResMut<List>, ui: Ui) {
+    focus.close_up(map.spot(SpotKind::Brew, 0).at() + Vec2::new(-6.0, -32.0));
     let mut recipes = Vec::new();
     for beans in play.pantry.stacks(|f| matches!(f, Form::Roasted(_))) {
         let Form::Roasted(level) = beans.form else { continue };
@@ -66,39 +68,36 @@ fn enter(mut commands: Commands, play: Res<Play>, map: Res<Map>, guests: Query<&
         }
     }
     recipes.sort_by_key(|r| r.wanted.is_none());
-    commands.insert_resource(Brewing { recipes, row: 0, shot: None, drawn: None, puff: 0.0, done: false });
+    *list = List::new(recipes.len());
+    commands.insert_resource(Brewing { recipes, shot: None, drawn: None, puff: 0.0, done: false });
     commands.spawn((DespawnOnExit(Mode::Brew), Bench, lower_panel(&ui)));
 }
 
 fn choose(
-    keys: Res<ButtonInput<KeyCode>>,
+    controls: Res<Controls>,
+    list: Res<List>,
     mut game: ResMut<Brewing>,
     mut play: ResMut<Play>,
     mut commands: Commands,
     mut next: ResMut<NextState<Mode>>,
+    mut sounds: Sounds,
 ) {
     if game.shot.is_some() {
         return;
     }
-    let count = game.recipes.len();
-    if keys.just_pressed(KeyCode::Escape) || count == 0 {
+    if controls.just_pressed(Control::Back) || game.recipes.is_empty() {
         next.set(Mode::World);
         return;
     }
-    if keys.any_just_pressed([KeyCode::KeyS, KeyCode::ArrowDown]) {
-        game.row = (game.row + 1) % count;
+    if list.is_changed() {
         game.drawn = None;
     }
-    if keys.any_just_pressed([KeyCode::KeyW, KeyCode::ArrowUp]) {
-        game.row = (game.row + count - 1) % count;
-        game.drawn = None;
-    }
-    if !keys.any_just_pressed([KeyCode::KeyE, KeyCode::Enter]) {
-        return;
-    }
-    let Recipe { beans, drink, .. } = game.recipes[game.row].clone();
+    let Some(row) = list.chosen() else { return };
+    let Recipe { beans, drink, .. } = game.recipes[row].clone();
     let Form::Roasted(roast) = beans.form else { return };
-    if let Some(quality) = play.use_ingredients(beans.variety, roast, drink) {
+    let quality = play.use_ingredients(beans.variety, roast, drink);
+    sounds.play(if quality.is_some() { "ui_yes" } else { "ui_no" });
+    if let Some(quality) = quality {
         commands.insert_resource(Making { drink, variety: beans.variety, roast, beans: quality, shot: 0.0 });
         game.shot = Some(Shot::new(play.has(Upgrade::PreciseGrinder)));
         game.drawn = None;
@@ -106,7 +105,7 @@ fn choose(
 }
 
 /// Rebuilds the panel whenever the next step begins.
-fn draw(mut commands: Commands, ui: Ui, play: Res<Play>, mut game: ResMut<Brewing>, bench: Single<Entity, With<Bench>>) {
+fn draw(mut commands: Commands, ui: Ui, play: Res<Play>, list: Res<List>, mut game: ResMut<Brewing>, bench: Single<Entity, With<Bench>>) {
     // `Done` stands for the recipe list here, because the shot has no step of its own for it.
     let step = game.shot.as_ref().map_or(Step::Done, |s| s.step);
     if game.drawn == Some(step) || game.done {
@@ -139,12 +138,10 @@ fn draw(mut commands: Commands, ui: Ui, play: Res<Play>, mut game: ResMut<Brewin
             }
             Step::Done => {
                 panel.spawn(ui.text("What are you making?", 32.0, CREAM));
-                let first = game.row.saturating_sub(3);
-                for (i, recipe) in game.recipes.iter().enumerate().skip(first).take(5) {
+                for i in list.window(5) {
+                    let recipe = &game.recipes[i];
                     let possible = play.can_brew(recipe.drink);
-                    let row = Node { width: px(610), align_items: AlignItems::Center, column_gap: px(12), padding: UiRect::axes(px(10), px(3)), ..default() };
-                    let shade = if i == game.row { Color::srgba_u8(0xff, 0xe5, 0x8a, 0x30) } else { Color::NONE };
-                    panel.spawn((row, BackgroundColor(shade))).with_children(|row| {
+                    ui.row(panel, i).insert(Node { width: px(610), align_items: AlignItems::Center, column_gap: px(12), padding: UiRect::axes(px(10), px(3)), ..default() }).with_children(|row| {
                         row.spawn(ui.icon(if recipe.drink == Drink::Latte { "latte" } else { "espresso" }, 2.0));
                         row.spawn(ui.icon(&bean_icon(&recipe.beans), 2.0));
                         let title = match recipe.drink {
@@ -175,6 +172,7 @@ fn brew(
     mut stations: Query<(&Station, &mut Animation)>,
     mut caption: Query<&mut Text, With<Caption>>,
     mut parts: Query<(&mut Node, Option<&GaugeMarker>, Option<&GaugeFill>)>,
+    mut loops: ResMut<Loops>,
     mut fx: Fx,
 ) {
     let game = &mut *game;
@@ -188,6 +186,12 @@ fn brew(
     let brew = map.spot(SpotKind::Brew, 0).at();
     let (grinder, machine) = (brew + Vec2::new(-34.0, 2.0), brew + Vec2::new(18.0, 2.0));
     let grinding = shot.step == Step::Grind && button.held() && shot.dose < MAX_DOSE;
+    if grinding {
+        loops.want("grind", 0.9);
+    }
+    if shot.step == Step::Pull {
+        loops.want("brew", 0.9);
+    }
     animate(&mut stations, grinding, if shot.step == Step::Pull { 1.8 } else { 0.5 });
 
     let value = match shot.step {
@@ -243,7 +247,9 @@ fn brew(
     if score > 0.9 {
         fx.puff(Puff::Spark, at, 34.0, 18);
     }
+    fx.sounds.play(if score > 0.6 { "success" } else { "dull" });
     if before == Step::Tamp {
+        fx.sounds.play("tamp");
         fx.shake.0 = 0.45;
     }
     if shot.step != Step::Done {
@@ -255,6 +261,17 @@ fn brew(
         next.set(Mode::Pour);
     } else {
         play.cup = Some(making.coffee(Star::None));
-        outcome(&mut fx.commands, &ui, Mode::Brew, &making.coffee(Star::None).name(), making.quality(Star::None), "Careful, it's hot. Bring it to your guest.");
+        outcome(&mut fx.commands, &ui, Mode::Brew, &making.coffee(Star::None).name(), making.quality(Star::None), &report(shot, making.beans));
     }
+}
+
+/// How each part of an espresso went.
+fn report(shot: &Shot, beans: f32) -> String {
+    let word = |score: f32| match score {
+        s if s > 0.9 => "perfect",
+        s if s > 0.6 => "good",
+        s if s > 0.3 => "okay",
+        _ => "off",
+    };
+    format!("Beans {}, grind {}, tamping {}, shot {}. Careful, it's hot. Bring it to your guest.", word(beans), word(shot.dose_score()), word(shot.tamp_score()), word(shot.pull_score()))
 }

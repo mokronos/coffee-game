@@ -322,9 +322,12 @@ impl Game {
         amount
     }
 
-    /// True the first time it is asked about something.
-    pub fn is_news(&mut self, thing: &str) -> bool {
-        self.known.insert(thing.into())
+    pub fn knows(&self, thing: &str) -> bool {
+        self.known.contains(thing)
+    }
+
+    pub fn learn(&mut self, thing: &str) {
+        self.known.insert(thing.into());
     }
 
     fn pot_cost(body: Body, glaze: Glaze) -> Vec<(Material, u32)> {

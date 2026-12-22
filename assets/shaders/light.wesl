@@ -21,7 +21,7 @@ fn fragment(@location(0) world_position: vec4<f32>) -> @location(0) vec4<f32> {
     for (var i = 0; i < 32; i++) {
         let lamp = light.lamps[i];
         if lamp.z > 0.0 {
-            let flicker = 1.0 + 0.03 * sin(light.state.y * 2.3 + f32(i) * 1.7);
+            let flicker = 1.0 + 0.03 * sin(light.state.y * 2.3 + lamp.x);
             let near = clamp(1.0 - distance(texel, lamp.xy) / (lamp.z * flicker), 0.0, 1.0);
             glow += near * near * (3.0 - 2.0 * near);
         }

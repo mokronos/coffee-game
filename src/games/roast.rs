@@ -10,8 +10,10 @@ use crate::{
     Mode, Play,
     anim::Animation,
     fx::{Fx, Puff},
+    controls::{Control, Controls},
     player::Focus,
-    ui::{CREAM, Caption, GOLD, GaugeFill, GaugeMarker, Ui, Zone, gauge, lower_panel, set_text},
+    sound::Loops,
+    ui::{CREAM, Caption, GOLD, GaugeFill, GaugeMarker, LiveStars, Ui, Zone, gauge, live_stars, lower_panel, set_text},
     world::{Map, SpotKind, Station},
 };
 
@@ -42,11 +44,12 @@ fn enter(mut commands: Commands, ui: Ui, play: Res<Play>, map: Res<Map>, mut foc
         next.set(Mode::World);
         return;
     };
-    focus.closeup = Some(map.spot(SpotKind::Roast, 0).at() + Vec2::new(4.0, -18.0));
+    focus.close_up(map.spot(SpotKind::Roast, 0).at() + Vec2::new(4.0, -18.0));
     commands.insert_resource(Roasting { roast: Roast::default(), variety: stack.variety, spark: 0.0, pop: 0.0, done: false });
     let zone = |level: RoastLevel, color, label| Zone { from: (target(level) - 0.055) / FULL, to: (target(level) + 0.055) / FULL, color, label };
     commands.spawn((DespawnOnExit(Mode::Roast), lower_panel(&ui))).with_children(|panel| {
         panel.spawn((Caption, ui.text("", 32.0, CREAM)));
+        live_stars(panel, &ui);
         gauge(
             panel,
             &ui,
@@ -59,14 +62,14 @@ fn enter(mut commands: Commands, ui: Ui, play: Res<Play>, map: Res<Map>, mut foc
             ],
         );
         let scorch = (SCORCH_TEMP - HEAT.0) / (HEAT.1 - HEAT.0);
-        gauge(panel, &ui, 1, "Heat. Hold the mouse or Space for more flame. E: stop the roast.", &[Zone { from: scorch, to: 1.0, color: Color::srgb_u8(0xd9, 0x43, 0x1f), label: "scorching" }]);
+        gauge(panel, &ui, 1, "Heat. Hold the mouse or Space for more flame. E: stop. The stars show what you would get now.", &[Zone { from: scorch, to: 1.0, color: Color::srgb_u8(0xd9, 0x43, 0x1f), label: "scorching" }]);
     });
 }
 
 fn roast(
     time: Res<Time>,
     button: Button,
-    keys: Res<ButtonInput<KeyCode>>,
+    controls: Res<Controls>,
     ui: Ui,
     map: Res<Map>,
     mut game: ResMut<Roasting>,
@@ -74,6 +77,8 @@ fn roast(
     mut stations: Query<(&Station, &mut Animation)>,
     mut caption: Single<&mut Text, With<Caption>>,
     mut parts: Query<(&mut Node, Option<&GaugeMarker>, Option<&GaugeFill>)>,
+    mut stars: LiveStars,
+    mut loops: ResMut<Loops>,
     mut fx: Fx,
 ) {
     if game.done {
@@ -94,6 +99,8 @@ fn roast(
         }
     }
     let scorching = temp > SCORCH_TEMP;
+    stars.show(game.roast.score());
+    loops.want("roast_fire", 0.3 + 0.7 * flame);
     set_text(
         &mut caption,
         match development {
@@ -122,20 +129,29 @@ fn roast(
     if cracking && game.pop <= 0.0 {
         game.pop = fx.dice.0.range(0.1, 0.4);
         fx.puff(Puff::Bean, drum, 34.0, 3);
+        fx.sounds.play("crack");
         fx.shake.0 = fx.shake.0.max(0.28);
         if fx.dice.0.unit() < 0.4 {
             let side = fx.dice.0.range(-14.0, 14.0);
             fx.text(drum + Vec2::X * side, "pop", GOLD);
         }
     }
-    if game.roast.can_stop() && keys.just_pressed(KeyCode::KeyE) || game.roast.development >= 1.25 {
+    if game.roast.can_stop() && controls.any_just_pressed([Control::Use, Control::Enter]) || game.roast.development >= 1.25 {
         game.done = true;
         let (level, score) = (game.roast.level(), game.roast.score());
         play.roast(game.variety, BATCH, level, score);
         fx.puff(Puff::Bean, drum, 30.0, 30);
         fx.puff(Puff::Smoke, drum, 30.0, 8);
         let title = format!("{} {} roast", game.variety.name(), level.name());
-        let detail = if game.roast.scorch > 0.05 { "A little scorched. Ease off the flame sooner." } else { "Ready for the grinder." };
-        outcome(&mut fx.commands, &ui, Mode::Roast, &title, score, detail);
+        let off = game.roast.development - target(level);
+        let why = match () {
+            _ if game.roast.scorch > 0.05 => "Some beans scorched, the drum was too hot.",
+            _ if game.roast.development > 1.1 => "Rather black. A moment earlier next time.",
+            _ if off.abs() < 0.055 => "Stopped at just the right moment.",
+            _ if off < 0.0 => "A little early, the marker had not reached the coloured zone.",
+            _ => "A little late, the marker had left the coloured zone.",
+        };
+        let fits = if level == game.variety.best_roast() { "" } else { " This coffee would like another roast better, but some guests ask for it." };
+        outcome(&mut fx.commands, &ui, Mode::Roast, &title, score, &format!("{why}{fits} Ready for the grinder at the cafe."));
     }
 }

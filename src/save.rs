@@ -1,50 +1,76 @@
 use std::{fs, path::PathBuf};
 
-use bevy::prelude::*;
+use bevy::{prelude::*, window::WindowCloseRequested};
 use coffee_sim::game::Game;
+use serde::Serialize;
 
-use crate::Play;
-
-/// Write this to store the game.
-#[derive(Message)]
-pub struct Save;
+use crate::{Mode, Play};
 
 pub fn plugin(app: &mut App) {
-    app.add_message::<Save>().add_systems(Update, save);
+    app.add_systems(Update, (every_hour.run_if(in_state(Mode::World)), at_the_end));
 }
 
-fn file() -> Option<PathBuf> {
+fn folder() -> Option<PathBuf> {
     if let Some(folder) = std::env::var_os("COFFEE_DEMO") {
-        return Some(PathBuf::from(folder).join("save.json"));
+        return Some(folder.into());
     }
     let home = || Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/share"));
     let data = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).or_else(home)?;
-    Some(data.join("coffee-game/save.json"))
+    Some(data.join("coffee-game"))
+}
+
+pub fn read(name: &str) -> Option<String> {
+    fs::read_to_string(folder()?.join(name)).ok()
+}
+
+pub fn write(name: &str, value: &impl Serialize) {
+    let Some(folder) = folder() else { return };
+    let text = serde_json::to_string(value).expect("saved things are plain data");
+    let fresh = folder.join(format!("{name}.new"));
+    let written = fs::create_dir_all(&folder).and_then(|()| fs::write(&fresh, text)).and_then(|()| fs::rename(&fresh, folder.join(name)));
+    if let Err(e) = written {
+        error!("Saving {name} failed: {e}");
+    }
+}
+
+pub fn exists() -> bool {
+    folder().is_some_and(|f| f.join("save.json").exists())
+}
+
+pub fn new_game() -> Game {
+    let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
+    Game::new(seed)
+}
+
+/// Puts the save aside under another name, so that nothing is ever lost.
+pub fn set_aside(name: &str) {
+    if let Some(folder) = folder() {
+        let _ = fs::rename(folder.join("save.json"), folder.join(name));
+    }
 }
 
 pub fn load() -> Game {
-    let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
-    let Some(text) = file().and_then(|f| fs::read_to_string(f).ok()) else { return Game::new(seed) };
+    let Some(text) = read("save.json") else { return new_game() };
     serde_json::from_str(&text).unwrap_or_else(|e| {
-        // Keep the unreadable save so that nothing is lost when the new game is saved.
-        if let Some(file) = file() {
-            let _ = fs::rename(&file, file.with_extension("broken.json"));
-        }
+        set_aside("save.broken.json");
         eprintln!("The save could not be read, starting a new game: {e}");
-        Game::new(seed)
+        new_game()
     })
 }
 
-fn save(mut requests: MessageReader<Save>, play: Res<Play>) {
-    if requests.read().count() == 0 {
-        return;
+pub fn store(play: &Play) {
+    write("save.json", &play.0);
+}
+
+fn every_hour(play: Res<Play>, mut last: Local<Option<u32>>) {
+    let hour = play.hour as u32;
+    if last.replace(hour).is_some_and(|last| last != hour) {
+        store(&play);
     }
-    let Some(file) = file() else { return };
-    let text = serde_json::to_string(&play.0).expect("the game state is plain data");
-    let written = fs::create_dir_all(file.parent().expect("the save has a folder"))
-        .and_then(|()| fs::write(file.with_extension("new"), text))
-        .and_then(|()| fs::rename(file.with_extension("new"), &file));
-    if let Err(e) = written {
-        error!("Saving failed: {e}");
+}
+
+fn at_the_end(mut closing: MessageReader<WindowCloseRequested>, mode: Res<State<Mode>>, play: Res<Play>) {
+    if closing.read().count() > 0 && !matches!(**mode, Mode::Loading | Mode::Title | Mode::Story) {
+        store(&play);
     }
 }

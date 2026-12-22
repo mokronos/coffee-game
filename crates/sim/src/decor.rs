@@ -156,7 +156,7 @@ impl Kind {
     }
 
     /// Chairs can be squeezed past and rugs walked over.
-    fn is_solid(self) -> bool {
+    pub fn is_solid(self) -> bool {
         !self.is_flat() && self.seats().is_empty() && self != Self::Parasol
     }
 }

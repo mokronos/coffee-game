@@ -1,11 +1,20 @@
 use bevy::{prelude::*, sprite::Anchor};
-use coffee_sim::{farm::RIPE, map::Grid};
+use coffee_sim::{
+    decor::{self, Kind, Piece},
+    farm::RIPE,
+    game::Upgrade,
+    guide::Place,
+    map::Grid,
+    material::Material,
+};
 use serde::Deserialize;
 
 use crate::{
-    Play,
+    Mode, Play,
     anim::{Animation, Sheets},
     player::Player,
+    sky::Lamp,
+    sound::{Loops, Mood},
 };
 
 #[derive(Deserialize)]
@@ -19,6 +28,10 @@ struct WorldFile<'a> {
     props: Vec<Prop<'a>>,
     spots: Vec<Spot>,
     lights: Vec<(f32, f32, f32)>,
+    #[serde(borrow)]
+    critters: Vec<(&'a str, f32, f32)>,
+    #[serde(borrow)]
+    areas: Vec<Area<'a>>,
 }
 
 #[derive(Deserialize)]
@@ -32,6 +45,22 @@ struct Prop<'a> {
     sort: Option<f32>,
     #[serde(default)]
     flat: bool,
+    /// Only there once this has been bought.
+    upgrade: Option<Upgrade>,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+pub struct Area<'a> {
+    pub name: &'a str,
+    ambience: &'a str,
+    rect: [f32; 4],
+}
+
+impl Area<'_> {
+    pub fn rect(&self) -> Rect {
+        let [x0, y0, x1, y1] = self.rect;
+        Rect::new(x0, y0, x1, y1)
+    }
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -41,7 +70,6 @@ pub enum SpotKind {
     Brew,
     Sign,
     Queue,
-    Seat,
     Plot,
     Well,
     Bed,
@@ -51,6 +79,13 @@ pub enum SpotKind {
     Vendor,
     Wild,
     Cat,
+    Bench,
+    Kiln,
+    Wheel,
+    Workbench,
+    Board,
+    Stones,
+    Forage,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -58,6 +93,8 @@ pub enum SpotKind {
 pub struct Spot {
     pub kind: SpotKind,
     pub index: usize,
+    /// What can be found here.
+    pub item: Option<Material>,
     x: f32,
     y: f32,
     stand_x: f32,
@@ -80,7 +117,11 @@ pub struct Map {
     pub size: Vec2,
     pub grid: Grid,
     pub spots: Vec<Spot>,
-    pub lights: Vec<(f32, f32, f32)>,
+    pub areas: Vec<Area<'static>>,
+    pub critters: Vec<(&'static str, f32, f32)>,
+    /// Seats at the tables that stand in the cafe right now.
+    pub seats: Vec<Vec2>,
+    rows: Vec<&'static str>,
 }
 
 impl Map {
@@ -91,6 +132,41 @@ impl Map {
     pub fn path(&self, from: Vec2, to: Vec2) -> Vec<Vec2> {
         let path = self.grid.path(from.into(), to.into()).unwrap_or_else(|| vec![to.into()]);
         path.into_iter().map(Vec2::from).collect()
+    }
+
+    pub fn area(&self, at: Vec2) -> Option<&Area<'static>> {
+        self.areas.iter().find(|a| a.rect().contains(at))
+    }
+
+    pub fn place(&self, place: Place) -> Vec2 {
+        let (kind, index) = match place {
+            Place::Plot(i) => (SpotKind::Plot, i),
+            Place::Mill => (SpotKind::Wash, 0),
+            Place::Bed(i) => (SpotKind::Bed, i),
+            Place::Roaster => (SpotKind::Roast, 0),
+            Place::Machine => (SpotKind::Brew, 0),
+            Place::Sign => (SpotKind::Sign, 0),
+            Place::Market => (SpotKind::Market, 0),
+            Place::Forest(i) => (SpotKind::Wild, i),
+            Place::Home => (SpotKind::Home, 0),
+            Place::Board => (SpotKind::Board, 0),
+            Place::Wheel => (SpotKind::Wheel, 0),
+            Place::Kiln => (SpotKind::Kiln, 0),
+            Place::Workbench => (SpotKind::Workbench, 0),
+            Place::Stones => (SpotKind::Stones, 0),
+        };
+        self.spot(kind, index).stand()
+    }
+
+    /// The sound of a step here.
+    pub fn footstep(&self, at: Vec2) -> &'static str {
+        let cell = (at / self.grid.cell).max(Vec2::ZERO).as_uvec2();
+        match self.rows.get(cell.y as usize).and_then(|row| row.as_bytes().get(cell.x as usize)) {
+            Some(b':') => "step_dirt",
+            Some(b'=') => "step_stone",
+            Some(b'_') => "step_wood",
+            _ => "step_grass",
+        }
     }
 }
 
@@ -111,7 +187,19 @@ pub enum Shows {
     Bed(usize),
     Wild(usize),
     Sign,
+    Find(usize, Material),
+    Kiln,
+    Stone(usize),
+    /// A handmade cup on the wall.
+    Cup(usize),
+    Owned(Upgrade),
+    Sprinkler(usize),
+    Beetle,
 }
+
+/// A piece of the player's furniture, by its place in the list.
+#[derive(Component)]
+pub struct Furniture;
 
 #[derive(Component)]
 struct Canopy {
@@ -121,6 +209,10 @@ struct Canopy {
 
 pub const GLOW_LAYER: f32 = 600.0;
 pub const BUBBLE_LAYER: f32 = 400.0;
+const FLOOR: f32 = 0.5;
+const COLOR_TAGS: [&str; decor::COLORS] = ["red", "teal", "blue", "gold"];
+/// The wind pump stands in the way once it has been built.
+const PUMP: coffee_sim::map::Rect = (738, 1230, 774, 1240);
 
 /// Stands something on the map; what is further south is drawn in front.
 pub fn place(at: Vec2) -> Vec3 {
@@ -128,14 +220,14 @@ pub fn place(at: Vec2) -> Vec3 {
 }
 
 pub fn plugin(app: &mut App) {
-    app.add_systems(Startup, build).add_systems(Update, (show_state, thin_canopies));
+    app.add_systems(Startup, build).add_systems(Update, (show_state, thin_canopies, crawl, hum)).add_systems(Update, furnish.run_if(resource_changed::<Play>));
 }
 
 fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) {
     let world: WorldFile<'static> = serde_json::from_str(include_str!("../assets/world.json")).expect("the generated map is valid");
     commands.spawn((Sprite::from_image(assets.load("ground.png")), Anchor::TOP_LEFT, Transform::default()));
 
-    let mut counts = [0; 3];
+    let mut counts = [0; 6];
     let mut next = |kind: usize| {
         counts[kind] += 1;
         counts[kind] - 1
@@ -144,7 +236,7 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) 
         let at = Vec2::new(prop.x, prop.y);
         let mut transform = Transform::from_translation(place(at));
         if prop.flat {
-            transform.translation.z = 0.5;
+            transform.translation.z = FLOOR;
         } else if let Some(sort) = prop.sort {
             transform.translation.z = place(Vec2::Y * sort).z;
         }
@@ -152,6 +244,9 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) 
             Some(tag) => commands.spawn((sheets.looping_from(prop.sheet, tag, i as f32 * 0.37), transform)),
             None => commands.spawn((sheets.still(prop.sheet, prop.frame.unwrap_or(0)), Anchor::BOTTOM_CENTER, transform)),
         };
+        if let Some(upgrade) = prop.upgrade {
+            entity.insert(Shows::Owned(upgrade));
+        }
         match prop.sheet {
             "plot" => {
                 let plot = next(0);
@@ -165,16 +260,30 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) 
             }
             "drying_bed" => _ = entity.insert(Shows::Bed(next(1))),
             "wild_coffee" => _ = entity.insert(Shows::Wild(next(2))),
+            "wares" => _ = entity.insert(Shows::Cup(next(3))),
+            "sprinkler" => _ = entity.insert(Shows::Sprinkler(next(4))),
+            "standing_stone" => _ = entity.insert(Shows::Stone(next(5))),
+            "rake_beetle" => _ = entity.insert(Shows::Beetle),
+            "kiln" => _ = entity.insert(Shows::Kiln),
             "chalkboard" => _ = entity.insert(Shows::Sign),
             "water_mill" => _ = entity.insert(Station::Mill),
             "roaster" => _ = entity.insert(Station::Roaster),
             "grinder" => _ = entity.insert(Station::Grinder),
             "espresso_machine" => _ = entity.insert(Station::Espresso),
-            "oak" | "birch" | "maple" | "blossom" | "pine" | "parasol" => {
+            "oak" | "birch" | "birch_tree" | "maple" | "blossom" | "pine" => {
                 entity.insert(Canopy { at, height: sheets.size(prop.sheet).y });
             }
             _ => {}
         }
+    }
+    for spot in &world.spots {
+        if let Some(item) = spot.item {
+            let transform = Transform::from_translation(place(spot.at()));
+            commands.spawn((Shows::Find(spot.index, item), sheets.looping_from("forage", item.id(), spot.index as f32 * 0.4), transform));
+        }
+    }
+    for &(x, y, radius) in &world.lights {
+        commands.spawn((Lamp(radius), Transform::from_xyz(x, -y, 0.0)));
     }
     let vendor = world.spots.iter().find(|s| s.kind == SpotKind::Vendor).expect("the map has a vendor");
     commands.spawn((sheets.looping("basil", "idle"), Transform::from_translation(place(vendor.at()))));
@@ -183,12 +292,74 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) 
         size: Vec2::new(world.width, world.height),
         grid: Grid::new(&world.walls, world.cell),
         spots: world.spots,
-        lights: world.lights,
+        areas: world.areas,
+        critters: world.critters,
+        seats: Vec::new(),
+        rows: world.walls,
     });
 }
 
-fn show_state(play: Res<Play>, mut things: Query<(&Shows, &mut Sprite, &mut Visibility, Option<&mut Animation>)>) {
-    for (shows, mut sprite, mut visibility, animation) in &mut things {
+/// A sprite of a piece of furniture, standing or lying on its transform.
+pub fn piece_sprite(commands: &mut Commands, sheets: &Sheets, piece: &Piece) -> Entity {
+    let color = piece.color as usize % decor::COLORS;
+    let at = Vec2::new(piece.x as f32, piece.y as f32);
+    let mut transform = Transform::from_translation(place(at));
+    if piece.kind.is_flat() {
+        transform.translation.z = FLOOR + 0.1;
+    }
+    let sheet = piece.kind.sheet();
+    if sheets.has(sheet, COLOR_TAGS[color]) {
+        commands.spawn((sheets.looping_from(sheet, COLOR_TAGS[color], at.x * 0.1), transform)).id()
+    } else if piece.kind == Kind::BirdBath {
+        commands.spawn((sheets.looping(sheet, "splash"), transform)).id()
+    } else {
+        commands.spawn((sheets.still(sheet, color), Anchor::BOTTOM_CENTER, transform)).id()
+    }
+}
+
+/// Puts the furniture where the player wants it.
+fn furnish(
+    mut commands: Commands,
+    play: Res<Play>,
+    sheets: Res<Sheets>,
+    mut map: ResMut<Map>,
+    old: Query<Entity, With<Furniture>>,
+    mut last: Local<Option<(Vec<Piece>, bool)>>,
+) {
+    let pump = play.has(Upgrade::Sprinkler);
+    if last.as_ref().is_some_and(|(pieces, had_pump)| *pieces == play.decor && *had_pump == pump) {
+        return;
+    }
+    *last = Some((play.decor.clone(), pump));
+    old.iter().for_each(|entity| commands.entity(entity).despawn());
+    for piece in &play.decor {
+        let entity = piece_sprite(&mut commands, &sheets, piece);
+        commands.entity(entity).insert(Furniture);
+        let at = Vec2::new(piece.x as f32, piece.y as f32);
+        match piece.kind {
+            Kind::Lamp => _ = commands.spawn((Furniture, Lamp(56.0), Transform::from_xyz(at.x, 44.0 - at.y, 0.0))),
+            Kind::Parasol => _ = commands.entity(entity).insert(Canopy { at, height: sheets.size("parasol").y }),
+            _ => {}
+        }
+    }
+    block(&mut map, &play);
+    map.seats = decor::seats(&play.decor).into_iter().map(|(x, y)| Vec2::new(x as f32, y as f32)).collect();
+}
+
+/// Everything that has been put up and must be walked around.
+pub fn block(map: &mut Map, play: &Play) {
+    let pump = play.has(Upgrade::Sprinkler).then_some(PUMP);
+    map.grid.furnish(play.decor.iter().filter(|p| p.kind.is_solid()).map(Piece::rect).chain(pump));
+}
+
+fn show_state(
+    play: Res<Play>,
+    mode: Res<State<Mode>>,
+    time: Res<Time>,
+    mut commands: Commands,
+    mut things: Query<(Entity, &Shows, &mut Sprite, &mut Visibility, Option<&mut Animation>, Option<&Lamp>)>,
+) {
+    for (entity, shows, mut sprite, mut visibility, animation, lamp) in &mut things {
         let mut visible = true;
         let mut frame = None;
         match *shows {
@@ -218,6 +389,41 @@ fn show_state(play: Res<Play>, mut things: Query<(&Shows, &mut Sprite, &mut Visi
             }
             Shows::Wild(i) => frame = Some((play.wild[i] > 0) as usize),
             Shows::Sign => frame = Some(play.open as usize),
+            Shows::Find(i, item) => visible = play.is_lying_there(i, item),
+            Shows::Kiln => {
+                if let Some(mut animation) = animation {
+                    animation.play(if play.kiln.is_burning() { "fire" } else { "cold" });
+                }
+            }
+            Shows::Stone(i) => {
+                let lit = i < play.granted.len();
+                if let Some(mut animation) = animation {
+                    animation.play(if lit { "lit" } else { "dark" });
+                }
+                if lit && lamp.is_none() {
+                    commands.entity(entity).insert(Lamp(38.0));
+                } else if !lit && lamp.is_some() {
+                    commands.entity(entity).remove::<Lamp>();
+                }
+            }
+            Shows::Cup(i) => {
+                visible = i < play.cupboard.len();
+                frame = play.cupboard.get(i).map(|v| v.frame());
+            }
+            Shows::Owned(upgrade) => visible = play.has(upgrade),
+            Shows::Sprinkler(i) => {
+                visible = play.has(Upgrade::Sprinkler) && i < play.plots.len();
+                if let Some(mut animation) = animation {
+                    // They only rain at dawn.
+                    animation.play(if play.hour < 7.5 { "spray" } else { "idle" });
+                }
+            }
+            Shows::Beetle => {
+                visible = play.has(Upgrade::AutoRake);
+                if let Some(mut animation) = animation {
+                    animation.speed = (**mode == Mode::World && time.delta_secs() > 0.0) as u8 as f32;
+                }
+            }
         }
         visibility.set_if_neq(if visible { Visibility::Inherited } else { Visibility::Hidden });
         if let (Some(frame), Some(atlas)) = (frame, &mut sprite.texture_atlas)
@@ -226,6 +432,67 @@ fn show_state(play: Res<Play>, mut things: Query<(&Shows, &mut Sprite, &mut Visi
             atlas.index = frame;
         }
     }
+}
+
+/// The rake beetle walks up and down along the beds.
+fn crawl(time: Res<Time>, mode: Res<State<Mode>>, play: Res<Play>, map: Res<Map>, mut beetles: Query<(&Shows, &mut Transform, &mut Sprite)>) {
+    if **mode != Mode::World || !play.has(Upgrade::AutoRake) {
+        return;
+    }
+    let (first, last) = (map.spot(SpotKind::Bed, 0).at(), map.spot(SpotKind::Bed, play.beds.len() - 1).at());
+    let (from, length) = (first.x - 30.0, last.x - first.x + 60.0);
+    let way = (time.elapsed_secs() * 13.0) % (2.0 * length);
+    for (_, mut transform, mut sprite) in beetles.iter_mut().filter(|(shows, ..)| **shows == Shows::Beetle) {
+        let x = if way < length { way } else { 2.0 * length - way };
+        transform.translation = place(Vec2::new(from + x, first.y + 3.0));
+        sprite.flip_x = way > length;
+    }
+}
+
+/// How well something at a distance can be heard.
+fn nearness(at: Vec2, ear: Vec2, reach: f32) -> f32 {
+    (1.0 - at.distance(ear) / reach).max(0.0).powi(2)
+}
+
+/// Sounds of the place, the music of the hour, and machines close by.
+fn hum(mode: Res<State<Mode>>, play: Res<Play>, map: Res<Map>, player: Single<&Player>, story: Option<Res<crate::story::Tale>>, mut mood: ResMut<Mood>, mut loops: ResMut<Loops>) {
+    mood.music = match (**mode, play.hour) {
+        (Mode::Loading, _) => None,
+        (Mode::Title, _) => Some("music_title"),
+        (Mode::Story, _) => Some(if story.is_some_and(|s| s.festival) { "music_festival" } else { "music_title" }),
+        (_, h) if h < 10.0 => Some("music_morning"),
+        (_, h) if h < 17.0 => Some("music_day"),
+        (_, h) if h < 20.5 => Some("music_evening"),
+        _ => Some("music_night"),
+    };
+    let dark = ((play.hour - 18.6) / 1.4).clamp(0.0, 1.0);
+    let place = match map.area(player.at).map_or("meadow", |area| area.ambience) {
+        "forest" => "amb_forest",
+        "river" => "amb_river",
+        "village" => "amb_village",
+        "cafe" => "amb_cafe",
+        _ => "amb_meadow",
+    };
+    mood.ambience.clear();
+    let day = if place == "amb_river" { 1.0 } else { 1.0 - 0.8 * dark };
+    mood.ambience.push((place, day));
+    if dark > 0.0 {
+        mood.ambience.push(("amb_night", dark));
+    }
+    if **mode != Mode::World {
+        return;
+    }
+    let mut near = |name, kind, volume: f32| {
+        let volume = volume * nearness(map.spot(kind, 0).at(), player.at, 240.0);
+        if volume > 0.02 {
+            loops.want(name, volume);
+        }
+    };
+    near("mill_wheel", SpotKind::Wash, 0.7);
+    if play.kiln.is_burning() {
+        near("roast_fire", SpotKind::Kiln, 0.7);
+    }
+    near("roast_fire", SpotKind::Roast, 0.35);
 }
 
 /// Trees turn see-through while the player is behind them.

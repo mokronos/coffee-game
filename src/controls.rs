@@ -33,7 +33,9 @@ pub enum Control {
     /// X
     Remove,
     /// M
-    Sound,
+    Map,
+    /// J
+    Journal,
 }
 
 pub type Controls = ButtonInput<Control>;
@@ -72,6 +74,7 @@ fn meaning(event: &KeyboardInput) -> Option<Control> {
             KeyCode::KeyC => letter("c"),
             KeyCode::KeyX => letter("x"),
             KeyCode::KeyM => letter("m"),
+            KeyCode::KeyJ => letter("j"),
             _ => None,
         },
         _ => None,
@@ -87,12 +90,13 @@ fn letter(letter: &str) -> Option<Control> {
         "r" => Some(Control::Turn),
         "c" => Some(Control::Color),
         "x" => Some(Control::Remove),
-        "m" => Some(Control::Sound),
+        "m" => Some(Control::Map),
+        "j" => Some(Control::Journal),
         _ => None,
     }
 }
 
-fn read(
+pub fn read(
     mut events: MessageReader<KeyboardInput>,
     mut focus_lost: MessageReader<KeyboardFocusLost>,
     mut controls: ResMut<Controls>,

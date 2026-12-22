@@ -1,0 +1,281 @@
+//! Everything heard. `audio/make.py` makes the files; this decides which of them play, and how loud.
+
+use bevy::{
+    audio::{PlaybackMode, Volume},
+    ecs::system::SystemParam,
+    platform::collections::HashMap,
+    prelude::*,
+    time::Real,
+};
+use coffee_sim::rng::Rng;
+
+/// Every file in `assets/sounds`, and how loud it sits among the others. The files themselves are all about equally loud.
+const SOUNDS: &[(&str, f32)] = &[
+    //GAINS
+];
+
+const LOOP_FADE: f32 = 0.2;
+const AMBIENCE_FADE: f32 = 1.5;
+const MUSIC_FADE: f32 = 2.5;
+/// Seconds of quiet before a piece of music comes back.
+const MUSIC_REST: (f32, f32) = (20.0, 40.0);
+/// The same effect twice within this time only sounds louder, not richer.
+const SAME_AGAIN: f32 = 0.035;
+
+/// How loud the player wants things, from 0 to 1. Whatever is playing follows at once.
+#[derive(Resource)]
+pub struct Levels {
+    pub master: f32,
+    pub music: f32,
+    pub effects: f32,
+    pub ambience: f32,
+}
+
+impl Default for Levels {
+    fn default() -> Self {
+        Self { master: 0.8, music: 0.6, effects: 0.9, ambience: 0.7 }
+    }
+}
+
+impl Levels {
+    fn of(&self, kind: Kind) -> f32 {
+        let level = match kind {
+            Kind::Effect | Kind::Loop => self.effects,
+            Kind::Ambience => self.ambience,
+            Kind::Music => self.music,
+        };
+        self.master * level
+    }
+}
+
+/// Sounds that last as long as something goes on. Ask for them again every frame.
+#[derive(Resource, Default)]
+pub struct Loops(Vec<(&'static str, f32)>);
+
+impl Loops {
+    pub fn want(&mut self, name: &'static str, volume: f32) {
+        match self.0.iter_mut().find(|(wanted, _)| *wanted == name) {
+            Some(wanted) => wanted.1 = wanted.1.max(volume),
+            None => self.0.push((name, volume)),
+        }
+    }
+}
+
+/// What the place and the hour sound like. Changes fade over.
+#[derive(Resource, Default)]
+pub struct Mood {
+    pub music: Option<&'static str>,
+    pub ambience: Vec<(&'static str, f32)>,
+}
+
+/// Plays effects. It only holds `Commands`, so it fits into any system.
+#[derive(SystemParam)]
+pub struct Sounds<'w, 's> {
+    commands: Commands<'w, 's>,
+}
+
+impl Sounds<'_, '_> {
+    pub fn play(&mut self, name: &str) {
+        let steady = name.starts_with("ui_") || name.starts_with("star") || matches!(name, "wish" | "quest");
+        self.start(name, 1.0, 1.0, if steady { 0.0 } else { 0.06 });
+    }
+
+    pub fn play_at(&mut self, name: &str, volume: f32, pitch: f32) {
+        self.start(name, volume, pitch, 0.0);
+    }
+
+    fn start(&mut self, name: &str, volume: f32, pitch: f32, spread: f32) {
+        match SOUNDS.iter().find(|(known, _)| *known == name) {
+            Some(&(name, _)) => self.commands.queue(move |world: &mut World| strike(world, name, volume, pitch, spread)),
+            None => warn!("there is no sound called {name}"),
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Effect,
+    Loop,
+    Ambience,
+    Music,
+}
+
+impl Kind {
+    fn fade_seconds(self) -> f32 {
+        match self {
+            Kind::Effect | Kind::Loop => LOOP_FADE,
+            Kind::Ambience => AMBIENCE_FADE,
+            Kind::Music => MUSIC_FADE,
+        }
+    }
+}
+
+/// One sound that is playing, or waits for its file.
+#[derive(Component)]
+struct Voice {
+    name: &'static str,
+    kind: Kind,
+    volume: f32,
+    target: f32,
+    /// From 0 to 1, on the way in or out.
+    fade: f32,
+    wanted: bool,
+    waited: f32,
+}
+
+impl Voice {
+    fn loudness(&self, levels: &Levels) -> Volume {
+        let curve = (self.fade * std::f32::consts::FRAC_PI_2).sin();
+        Volume::Linear(self.volume * curve * levels.of(self.kind))
+    }
+}
+
+struct Sample {
+    file: Handle<AudioSource>,
+    gain: f32,
+}
+
+/// Empty in scripted test runs, which keeps them silent.
+#[derive(Resource, Default)]
+struct Bank(HashMap<&'static str, Sample>);
+
+#[derive(Resource)]
+struct Recent {
+    rng: Rng,
+    last: HashMap<&'static str, f32>,
+}
+
+/// The piece that played last, and how long it still rests.
+#[derive(Resource, Default)]
+struct Jukebox {
+    piece: Option<&'static str>,
+    rest: f32,
+}
+
+pub fn plugin(app: &mut App) {
+    app.init_resource::<Levels>()
+        .init_resource::<Loops>()
+        .init_resource::<Mood>()
+        .init_resource::<Bank>()
+        .init_resource::<Jukebox>()
+        .insert_resource(Recent { rng: Rng::new(0x5eed_50f7_ca11), last: HashMap::default() })
+        .add_systems(PreStartup, load)
+        .add_systems(PostUpdate, (follow_loops, follow_mood, follow_music, mix).chain());
+}
+
+fn load(assets: Res<AssetServer>, mut bank: ResMut<Bank>) {
+    if std::env::var_os("COFFEE_DEMO").is_some() {
+        return;
+    }
+    bank.0 = SOUNDS.iter().map(|&(name, gain)| (name, Sample { file: assets.load(format!("sounds/{name}.ogg")), gain })).collect();
+}
+
+fn strike(world: &mut World, name: &'static str, volume: f32, pitch: f32, spread: f32) {
+    let now = world.resource::<Time<Real>>().elapsed_secs();
+    let Some(sample) = world.resource::<Bank>().0.get(name) else { return };
+    let (file, volume) = (sample.file.clone(), volume * sample.gain);
+    let mut recent = world.resource_mut::<Recent>();
+    if recent.last.get(name).is_some_and(|last| now - last < SAME_AGAIN) {
+        return;
+    }
+    recent.last.insert(name, now);
+    let pitch = pitch * recent.rng.range(1.0 - spread, 1.0 + spread);
+    let voice = Voice { name, kind: Kind::Effect, volume, target: volume, fade: 1.0, wanted: true, waited: 0.0 };
+    let settings = PlaybackSettings::DESPAWN.with_volume(voice.loudness(world.resource::<Levels>())).with_speed(pitch.max(0.1));
+    world.spawn((AudioPlayer::new(file), settings, voice));
+}
+
+/// Keeps exactly the wanted sounds of one kind going.
+fn follow(commands: &mut Commands, bank: &Bank, voices: &mut Query<&mut Voice>, kind: Kind, wanted: &[(&'static str, f32)]) {
+    for mut voice in voices.iter_mut().filter(|voice| voice.kind == kind) {
+        voice.wanted = false;
+    }
+    for &(name, volume) in wanted {
+        let Some(sample) = bank.0.get(name) else { continue };
+        let target = volume * sample.gain;
+        match voices.iter_mut().find(|voice| voice.kind == kind && voice.name == name) {
+            Some(mut voice) => {
+                voice.wanted = true;
+                voice.target = target;
+            }
+            None => {
+                begin(commands, sample, Voice { name, kind, volume: target, target, fade: 0.0, wanted: true, waited: 0.0 }, PlaybackMode::Loop);
+            }
+        }
+    }
+}
+
+fn begin(commands: &mut Commands, sample: &Sample, voice: Voice, mode: PlaybackMode) {
+    let settings = PlaybackSettings { mode, volume: Volume::SILENT, ..default() };
+    commands.spawn((AudioPlayer::new(sample.file.clone()), settings, voice));
+}
+
+fn follow_loops(mut commands: Commands, bank: Res<Bank>, mut loops: ResMut<Loops>, mut voices: Query<&mut Voice>) {
+    let wanted = std::mem::take(&mut loops.0);
+    follow(&mut commands, &bank, &mut voices, Kind::Loop, &wanted);
+}
+
+fn follow_mood(mut commands: Commands, bank: Res<Bank>, mood: Res<Mood>, mut voices: Query<&mut Voice>) {
+    follow(&mut commands, &bank, &mut voices, Kind::Ambience, &mood.ambience);
+}
+
+fn follow_music(
+    mut commands: Commands,
+    time: Res<Time<Real>>,
+    bank: Res<Bank>,
+    mood: Res<Mood>,
+    mut jukebox: ResMut<Jukebox>,
+    mut recent: ResMut<Recent>,
+    mut voices: Query<&mut Voice>,
+) {
+    let (mut playing, mut others) = (false, false);
+    for mut voice in voices.iter_mut().filter(|voice| voice.kind == Kind::Music) {
+        voice.wanted = mood.music == Some(voice.name);
+        playing |= voice.wanted;
+        others |= !voice.wanted;
+    }
+    if jukebox.piece != mood.music {
+        *jukebox = Jukebox { piece: mood.music, rest: 0.0 };
+    }
+    let Some(name) = mood.music else { return };
+    let Some(sample) = bank.0.get(name) else { return };
+    if playing {
+        return;
+    }
+    jukebox.rest -= time.delta_secs();
+    if jukebox.rest > 0.0 {
+        return;
+    }
+    jukebox.rest = recent.rng.range(MUSIC_REST.0, MUSIC_REST.1);
+    let restless = matches!(name, "music_title" | "music_festival");
+    let mode = if restless { PlaybackMode::Loop } else { PlaybackMode::Despawn };
+    // Out of silence a piece starts with its first note, not with a fade.
+    let fade = if others { 0.0 } else { 1.0 };
+    begin(&mut commands, sample, Voice { name, kind: Kind::Music, volume: sample.gain, target: sample.gain, fade, wanted: true, waited: 0.0 }, mode);
+}
+
+fn mix(
+    mut commands: Commands,
+    time: Res<Time<Real>>,
+    levels: Res<Levels>,
+    mut voices: Query<(Entity, &mut Voice, Option<&mut AudioSink>)>,
+) {
+    let dt = time.delta_secs();
+    for (entity, mut voice, sink) in &mut voices {
+        let Some(mut sink) = sink else {
+            // Without its file or a sound card an effect would wait forever, or come far too late.
+            voice.waited += dt;
+            if !voice.wanted || (voice.kind == Kind::Effect && voice.waited > 1.0) {
+                commands.entity(entity).try_despawn();
+            }
+            continue;
+        };
+        let step = dt / voice.kind.fade_seconds();
+        voice.fade = (voice.fade + if voice.wanted { step } else { -step }).clamp(0.0, 1.0);
+        voice.volume += (voice.target - voice.volume) * (dt * 8.0).min(1.0);
+        sink.set_volume(voice.loudness(&levels));
+        if !voice.wanted && voice.fade == 0.0 {
+            commands.entity(entity).try_despawn();
+        }
+    }
+}

@@ -10,6 +10,7 @@ use coffee_sim::rng::Rng;
 
 use crate::{
     anim::Sheets,
+    sound::Sounds,
     ui::{INK, PixelFont},
     world::{BUBBLE_LAYER, place},
 };
@@ -77,6 +78,7 @@ pub struct Fx<'w, 's> {
     pub dice: ResMut<'w, Dice>,
     pub shake: ResMut<'w, Shake>,
     layer: Res<'w, FxLayer>,
+    pub sounds: Sounds<'w, 's>,
 }
 
 pub fn plugin(app: &mut App) {
@@ -152,6 +154,11 @@ impl Fx<'_, '_> {
 
     pub fn icon(&mut self, at: Vec2, icon: &str) {
         let sprite = self.sheets.tagged("icons", icon);
+        self.lift(at, sprite);
+    }
+
+    /// Lets a small picture rise and fade.
+    pub fn lift(&mut self, at: Vec2, sprite: Sprite) {
         let at = at + Vec2::X * self.dice.0.range(-9.0, 9.0);
         self.commands.spawn((sprite, self.above(at, 34.0), Floating { life: 1.1, age: 0.0, speed: 22.0 }));
     }

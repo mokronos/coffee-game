@@ -4,8 +4,9 @@ use coffee_sim::pick::{Branch, CHERRIES, Grade, SECONDS};
 use super::{Job, open_overlay, outcome};
 use crate::{
     Mode, Play,
+    controls::{Control, Controls},
     fx::{Dice, Fx, Puff},
-    ui::{CREAM, GOLD, GaugeFill, Ui, gauge, lower_panel},
+    ui::{CREAM, GOLD, GaugeFill, LiveStars, Ui, gauge, live_stars, lower_panel},
 };
 
 #[derive(Resource)]
@@ -45,6 +46,7 @@ fn enter(mut commands: Commands, ui: Ui, mut dice: ResMut<Dice>, camera: Single<
     });
     commands.spawn((DespawnOnExit(Mode::Pick), lower_panel(&ui))).with_children(|panel| {
         panel.spawn(ui.text("Pick the cherries while they are red", 32.0, CREAM));
+        live_stars(panel, &ui);
         gauge(panel, &ui, 0, "Click them, or A/D and Space. Green ones still need a moment.", &[]);
     });
 }
@@ -53,7 +55,8 @@ fn pick(
     window: Single<&Window, With<PrimaryWindow>>,
     camera: Single<(&Camera, &GlobalTransform)>,
     mouse: Res<ButtonInput<MouseButton>>,
-    keys: Res<ButtonInput<KeyCode>>,
+    controls: Res<Controls>,
+    mut stars: LiveStars,
     mut game: ResMut<Picking>,
     fruit: Query<(Entity, &Fruit)>,
     mut fx: Fx,
@@ -61,7 +64,7 @@ fn pick(
     if game.done {
         return;
     }
-    let step = keys.any_just_pressed([KeyCode::KeyD, KeyCode::ArrowRight]) as usize + (CHERRIES - 1) * keys.any_just_pressed([KeyCode::KeyA, KeyCode::ArrowLeft]) as usize;
+    let step = controls.just_pressed(Control::Right) as usize + (CHERRIES - 1) * controls.just_pressed(Control::Left) as usize;
     if step > 0 {
         let from = game.cursor;
         game.cursor = (1..=CHERRIES).map(|k| (from + k * step) % CHERRIES).find(|&i| game.branch.cherries[i].picked.is_none()).unwrap_or(from);
@@ -70,12 +73,14 @@ fn pick(
     let eye = view.translation().truncate();
     let pointed = window.cursor_position().and_then(|c| camera.viewport_to_world_2d(view, c).ok()).map(|world| world - eye);
     let under = pointed.and_then(|p| (0..CHERRIES).filter(|&i| game.branch.cherries[i].picked.is_none()).find(|&i| hang(i).distance(p) < 19.0));
-    if let Some(i) = under.filter(|_| window.cursor_position().is_some() && step == 0 && !keys.pressed(KeyCode::Space)) {
+    if let Some(i) = under.filter(|_| window.cursor_position().is_some() && step == 0 && !controls.pressed(Control::Space)) {
         game.cursor = i;
     }
-    let chosen = if mouse.just_pressed(MouseButton::Left) { under } else { keys.just_pressed(KeyCode::Space).then_some(game.cursor) };
+    let chosen = if mouse.just_pressed(MouseButton::Left) { under } else { controls.just_pressed(Control::Space).then_some(game.cursor) };
     let Some(i) = chosen else { return };
     let Some(grade) = game.branch.pick(i) else { return };
+    stars.show(game.branch.harvest().1);
+    fx.sounds.play(if grade == Grade::Ripe { "pop" } else { "pick_bad" });
     let spot = eye + hang(i);
     let at = Vec2::new(spot.x, -spot.y);
     let (word, color, puff, count) = match grade {
@@ -140,7 +145,21 @@ fn ripen(
         }
     }
     let title = if quality > 0.95 { "A perfect basket" } else if amount == 0 { "The basket is empty" } else { "Into the basket" };
-    outcome(&mut commands, &ui, Mode::Pick, title, quality, &format!("{amount} cherries picked. Next stop: the water mill."));
+    let count = |grade| game.branch.cherries.iter().filter(|c| c.picked == Some(grade)).count();
+    let left = game.branch.cherries.iter().filter(|c| c.picked.is_none()).count();
+    let mut notes = vec![format!("{amount} cherries in the basket.")];
+    let (green, overripe) = (count(Grade::Green), count(Grade::Overripe));
+    if green > 0 {
+        notes.push(format!("{green} still green."));
+    }
+    if overripe > 0 {
+        notes.push(format!("{overripe} overripe."));
+    }
+    if left > 0 {
+        notes.push(format!("{left} left on the branch."));
+    }
+    notes.push("Next stop: the water mill.".into());
+    outcome(&mut commands, &ui, Mode::Pick, title, quality, &notes.join(" "));
 }
 
 fn fall(mut commands: Commands, time: Res<Time>, mut falling: Query<(Entity, &mut Falling, &mut Transform)>) {

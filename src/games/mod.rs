@@ -1,10 +1,14 @@
 //! The hands-on steps from cherry to cup. While one runs, the valley waits.
 
 mod brew;
+mod build;
 mod pick;
 pub mod pour;
 mod roast;
+mod throw;
 mod wash;
+
+pub use build::portrait;
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use coffee_sim::{
@@ -15,9 +19,11 @@ use coffee_sim::{
 
 use crate::{
     Mode,
+    controls::{Control, Controls, YES},
     fx::FxLayer,
     player::Focus,
-    ui::{CREAM, SOFT, Ui, stars},
+    sound::Sounds,
+    ui::{CREAM, SOFT, Ui, star_count, stars},
 };
 
 /// Which bush is being picked.
@@ -56,20 +62,25 @@ pub const OVERLAY_LAYER: f32 = 700.0;
 #[derive(Component)]
 pub struct Overlay;
 
+/// How it went. The stars ring one after the other.
 #[derive(Component)]
-struct Outcome;
+struct Outcome {
+    stars: usize,
+    rung: usize,
+    time: f32,
+}
 
 pub fn plugin(app: &mut App) {
-    app.add_plugins((pick::plugin, wash::plugin, roast::plugin, brew::plugin, pour::plugin)).add_systems(Update, leave).add_systems(
+    app.add_plugins((pick::plugin, wash::plugin, roast::plugin, brew::plugin, pour::plugin, throw::plugin, build::plugin)).add_systems(Update, (ring, leave)).add_systems(
         OnEnter(Mode::World),
         |mut focus: ResMut<Focus>, mut layer: ResMut<FxLayer>| {
-            focus.closeup = None;
+            focus.on = None;
             layer.0 = 0.0;
         },
     );
-    for mode in [Mode::Pick, Mode::Pour] {
+    for mode in [Mode::Pick, Mode::Pour, Mode::Throw, Mode::Hammer] {
         app.add_systems(OnEnter(mode), |mut focus: ResMut<Focus>, mut layer: ResMut<FxLayer>| {
-            focus.closeup = None;
+            focus.on = None;
             focus.reset_zoom();
             layer.0 = OVERLAY_LAYER + 20.0;
         });
@@ -80,20 +91,20 @@ pub fn plugin(app: &mut App) {
 #[derive(SystemParam)]
 struct Button<'w> {
     mouse: Res<'w, ButtonInput<MouseButton>>,
-    keys: Res<'w, ButtonInput<KeyCode>>,
+    controls: Res<'w, Controls>,
 }
 
 impl Button<'_> {
     fn held(&self) -> bool {
-        self.mouse.pressed(MouseButton::Left) || self.keys.pressed(KeyCode::Space)
+        self.mouse.pressed(MouseButton::Left) || self.controls.pressed(Control::Space)
     }
 
     fn pressed(&self) -> bool {
-        self.mouse.just_pressed(MouseButton::Left) || self.keys.just_pressed(KeyCode::Space)
+        self.mouse.just_pressed(MouseButton::Left) || self.controls.just_pressed(Control::Space)
     }
 
     fn released(&self) -> bool {
-        self.mouse.just_released(MouseButton::Left) || self.keys.just_released(KeyCode::Space)
+        self.mouse.just_released(MouseButton::Left) || self.controls.just_released(Control::Space)
     }
 }
 
@@ -107,20 +118,30 @@ fn outcome(commands: &mut Commands, ui: &Ui, mode: Mode, title: &str, quality: f
     // Never hide the latte art behind its own praise.
     let side = if mode == Mode::Pour { JustifyContent::Start } else { JustifyContent::Center };
     let cover = Node { position_type: PositionType::Absolute, width: percent(100), height: percent(88), align_items: AlignItems::Center, justify_content: side, padding: UiRect::horizontal(px(40)), ..default() };
-    commands.spawn((Outcome, DespawnOnExit(mode), cover, GlobalZIndex(5))).with_children(|cover| {
+    commands.spawn((Outcome { stars: star_count(quality), rung: 0, time: 0.0 }, DespawnOnExit(mode), cover, GlobalZIndex(5))).with_children(|cover| {
         let panel = Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: px(10), padding: UiRect::axes(px(56), px(38)), ..default() };
         cover.spawn((ui.frame(false), panel)).with_children(|panel| {
             panel.spawn(ui.text(title, 44.0, CREAM));
             stars(panel, ui, quality, 3.0);
-            panel.spawn(ui.text(detail, 26.0, SOFT));
+            panel.spawn((ui.text(detail, 26.0, SOFT), TextLayout::justify(Justify::Center), Node { max_width: px(620), ..default() }));
             panel.spawn(ui.text("E: continue", 24.0, CREAM));
         });
     });
 }
 
-fn leave(keys: Res<ButtonInput<KeyCode>>, outcome: Option<Single<Ref<Outcome>>>, mut next: ResMut<NextState<Mode>>) {
+fn ring(time: Res<Time>, outcome: Option<Single<&mut Outcome>>, mut sounds: Sounds) {
+    let Some(mut outcome) = outcome else { return };
+    outcome.time += time.delta_secs();
+    if outcome.rung < outcome.stars && outcome.time > 0.25 + 0.17 * outcome.rung as f32 {
+        sounds.play(["star1", "star2", "star3", "star4", "star5"][outcome.rung]);
+        outcome.rung += 1;
+    }
+}
+
+fn leave(controls: Res<Controls>, outcome: Option<Single<&Outcome>>, mut next: ResMut<NextState<Mode>>) {
     // The key press that ended the game must not also close its result.
-    if outcome.is_some_and(|o| !o.is_added()) && keys.any_just_pressed([KeyCode::KeyE, KeyCode::Enter, KeyCode::Escape]) {
+    let go_on = controls.any_just_pressed(YES) || controls.just_pressed(Control::Back);
+    if go_on && outcome.is_some_and(|o| o.time > 0.4) {
         next.set(Mode::World);
     }
 }

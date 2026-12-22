@@ -1,14 +1,24 @@
+//! What is shown over the valley while walking around.
+
 use bevy::prelude::*;
-use coffee_sim::{beans::Variety, guests::Drink};
+use coffee_sim::{beans::Variety, guests::Drink, material::Material};
 
 use crate::{
     Mode, Play,
+    chart::Minimap,
     guests::{Guest, Phase},
     interact::Offer,
-    ui::{CREAM, GOLD, SOFT, Ui, bean_icon, roast_icon, seed_icon, set_text},
+    player::Player,
+    ui::{CREAM, GOLD, INK, SHADE, SOFT, Ui, bean_icon, roast_icon, seed_icon, set_text},
+    world::{Map, SpotKind},
 };
 
-const SHADE: Color = Color::srgba(0.169, 0.102, 0.141, 0.62);
+/// The next useful thing to do, and where.
+#[derive(Resource, Default)]
+pub struct Goal {
+    text: &'static str,
+    pub at: Option<Vec2>,
+}
 
 #[derive(Component)]
 struct Hud;
@@ -28,9 +38,12 @@ struct Advice;
 struct Bags;
 #[derive(Component)]
 struct Tickets;
+/// The name of the place you walk into.
+#[derive(Component, Default)]
+struct Banner(f32);
 
 pub fn plugin(app: &mut App) {
-    app.add_systems(PostStartup, build).add_systems(Update, (show, bags, tickets, hide));
+    app.init_resource::<Goal>().add_systems(PostStartup, build).add_systems(Update, (aim, show, bags, tickets, announce, hide));
 }
 
 fn build(mut commands: Commands, ui: Ui) {
@@ -62,15 +75,54 @@ fn build(mut commands: Commands, ui: Ui) {
         Hud,
         Node { position_type: PositionType::Absolute, bottom: px(14), left: px(18), padding: UiRect::axes(px(12), px(4)), ..default() },
         BackgroundColor(SHADE),
-        children![ui.text("WASD walk   Shift sprint   Space dash   E use", 22.0, SOFT)],
+        children![ui.text("E use    J notebook    M map    B furnish    Esc menu", 22.0, SOFT)],
+    ));
+    commands.spawn((Hud, Node { position_type: PositionType::Absolute, top: px(150), width: percent(100), justify_content: JustifyContent::Center, ..default() })).with_child((
+        Banner::default(),
+        ui.text("", 54.0, Color::NONE),
+        TextShadow { offset: Vec2::splat(4.0), color: Color::NONE },
     ));
 }
 
-fn hide(mode: Res<State<Mode>>, mut parts: Query<&mut Visibility, With<Hud>>) {
+fn hide(mode: Res<State<Mode>>, mut parts: Query<&mut Visibility, Or<(With<Hud>, With<Minimap>)>>) {
     let visible = matches!(**mode, Mode::World);
     for mut visibility in &mut parts {
         visibility.set_if_neq(if visible { Visibility::Inherited } else { Visibility::Hidden });
     }
+}
+
+fn aim(play: Res<Play>, map: Res<Map>, guests: Query<&Guest>, mut goal: ResMut<Goal>) {
+    let spot = |kind| Some(map.spot(kind, 0).stand());
+    let (text, at) = if let Some(guest) = guests.iter().find(|g| g.phase == Phase::Ordering) {
+        ("Someone is waiting at the counter. Take their order.", Some(guest.at))
+    } else if play.cup.is_some() {
+        (play.next_step().text, guests.iter().find(|g| g.phase == Phase::Waiting).map(|g| g.at))
+    } else if guests.iter().any(Guest::has_ordered) && play.pantry.count(|f| matches!(f, coffee_sim::beans::Form::Roasted(_))) > 0 {
+        ("Make the coffee on the ticket at the espresso machine.", spot(SpotKind::Brew))
+    } else {
+        let step = play.next_step();
+        (step.text, step.place.map(|place| map.place(place)))
+    };
+    goal.text = text;
+    goal.at = at;
+}
+
+fn announce(time: Res<Time>, map: Res<Map>, player: Single<&Player>, banner: Single<(&mut Banner, &mut Text, &mut TextColor, &mut TextShadow)>, mut last: Local<Option<&'static str>>) {
+    let (mut banner, mut text, mut color, mut shadow) = banner.into_inner();
+    if let Some(area) = map.area(player.at)
+        && *last != Some(area.name)
+    {
+        *last = Some(area.name);
+        banner.0 = 3.2;
+        text.0 = area.name.into();
+    }
+    if banner.0 <= 0.0 {
+        return;
+    }
+    banner.0 -= time.delta_secs();
+    let alpha = banner.0.min(3.2 - banner.0).mul_add(1.6, 0.0).clamp(0.0, 1.0);
+    color.0 = CREAM.with_alpha(alpha);
+    shadow.color = INK.with_alpha(alpha);
 }
 
 type Label<'w, 's, T> = Single<'w, 's, &'static mut Text, (With<T>, Without<Hud>)>;
@@ -78,7 +130,7 @@ type Label<'w, 's, T> = Single<'w, 's, &'static mut Text, (With<T>, Without<Hud>
 fn show(
     play: Res<Play>,
     offer: Res<Offer>,
-    guests: Query<&Guest>,
+    goal: Res<Goal>,
     ui: Ui,
     mut texts: ParamSet<(Label<Clock>, Label<Coins>, Label<Prompt>, Label<Advice>)>,
     mut icon: Single<&mut ImageNode, With<ClockIcon>>,
@@ -97,14 +149,7 @@ fn show(
     }
     set_text(&mut texts.p1(), format!("{}", rolling.round()));
     set_text(&mut texts.p2(), format!("E   {}", offer.label));
-    let advice = if guests.iter().any(|g| g.phase == Phase::Ordering) {
-        "Someone is waiting at the counter. Take their order."
-    } else if play.cup.is_none() && guests.iter().any(Guest::has_ordered) {
-        "Make the coffee on the ticket at the espresso machine."
-    } else {
-        play.advice()
-    };
-    set_text(&mut texts.p3(), advice);
+    set_text(&mut texts.p3(), goal.text);
     prompt.set_if_neq(if offer.action.is_some() { Visibility::Inherited } else { Visibility::Hidden });
     let wanted = ui.sheets.atlas("icons", if (6.0..19.0).contains(&play.hour) { "sun" } else { "moon" }).index;
     if let Some(atlas) = &mut icon.texture_atlas
@@ -117,7 +162,9 @@ fn show(
 fn bags(mut commands: Commands, play: Res<Play>, ui: Ui, bags: Single<Entity, With<Bags>>, mut last: Local<Option<Vec<(String, String)>>>) {
     let mut rows = vec![("milk".to_string(), play.milk.to_string())];
     rows.extend(Variety::ALL.into_iter().filter(|&v| play.seeds(v) > 0).map(|v| (seed_icon(v), play.seeds(v).to_string())));
+    rows.push(("charm".into(), format!("{:.0}", play.charm())));
     rows.extend(play.pantry.iter().map(|b| (bean_icon(b), format!("{}", b.amount))));
+    rows.extend(Material::ALL.into_iter().filter(|&m| play.materials(m) > 0).map(|m| (m.id().to_string(), play.materials(m).to_string())));
     if last.as_ref() == Some(&rows) {
         return;
     }

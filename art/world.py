@@ -154,8 +154,10 @@ rnd = random.Random(12)
 props, spots, blocks, critters = [], [], [], []
 
 
-def prop(sheet, x, y, tag=None, frame=None, solid=True, sort=None, flat=False):
+def prop(sheet, x, y, tag=None, frame=None, solid=True, sort=None, flat=False, upgrade=None):
     entry = {"sheet": sheet, "x": x, "y": y}
+    if upgrade:
+        entry["upgrade"] = upgrade
     if tag:
         entry["tag"] = tag
     if frame is not None:
@@ -202,6 +204,7 @@ def layout():
     critters.extend([("hen", 170, 660), ("hen", 226, 672), ("hen", 262, 640), ("hen", 206, 650)])
     # roasting yard: brick, firewood, sacks
     prop("roast_shed", 832, 640, "shed"); prop("roaster", 824, 650, "roast"); spot("Roast", 824, 650, to=(856, 666))
+    prop("balloon", 841, 591, "hover", sort=651, upgrade="AutoRoaster")
     for x, y in ((872, 654), (888, 660), (782, 656), (904, 652)):
         prop("sack", x, y)
     prop("woodpile", 736, 656, frame=0); prop("woodpile", 742, 676, frame=0); prop("barrel", 930, 664); prop("crate", 934, 690, frame=0); prop("stump", 720, 726)
@@ -217,6 +220,9 @@ def layout():
     prop("chalkboard", 1230, 888, frame=0); spot("Sign", 1230, 888, to=(1230, 896))
     for i, (x, y) in enumerate(((1350, 818), (1382, 822), (1414, 818))):
         spot("Queue", x, y, i)
+    prop("scale", cx - 84, cy - 8, "tip", sort=cy + 15.5, upgrade="PreciseGrinder")
+    for i in range(12):
+        prop("wares", cx + (13 if i < 6 else 27) + 12 * i, cy - 32, frame=(i * 7) % 24, sort=cy + 1)
     prop("notice_board", 1086, 896, frame=0); spot("Board", 1086, 896, to=(1086, 908))
     prop("cafe_corner", 1550, 1034, "idle"); spot("Cat", 1568, 1026, to=(1562, 1042))
     prop("sign", 1610, 916, "market"); prop("sign", 1146, 950, "field"); prop("sign", 1420, 1076, "river"); prop("sign", 1546, 476, "forest"); prop("sign", 654, 470, "forest")
@@ -226,15 +232,20 @@ def layout():
         prop("plot", x, y + 8, frame=0, flat=True); spot("Plot", x, y, i, to=(x, y + 10))
     row("fence", 216, 660, 1118, gaps=(420, 454)); row("fence", 216, 660, 1476, gaps=(420,))
     prop("scarecrow", 400, 1166, "sway"); prop("well", 706, 1236, "still"); spot("Well", 706, 1236, to=(706, 1246))
+    prop("windpump", 756, 1240, "turn", upgrade="Sprinkler")
+    for i in range(15):
+        prop("sprinkler", 331 + (i % 5) * 70, 1206 + (i // 5) * 84, "spray", upgrade="Sprinkler")
     prop("hay", 184, 1200, frame=0); prop("hay", 176, 1226, frame=0); prop("hay", 196, 1390, frame=0); prop("crate", 676, 1164, frame=1); prop("barrel", 700, 1168); prop("crate", 672, 1420, frame=1)
     prop("sign", 690, 1330, "field"); prop("lantern", 664, 1276, "glow")
     # drying patio
     for i, x in enumerate((1236, 1330, 1424)):
         prop("drying_bed", x, 1336, frame=0); spot("Bed", x, 1336, i, to=(x, 1346))
+    prop("rake_beetle", 1236, 1337, "walk", upgrade="AutoRake")
     prop("lantern", 1164, 1262, "glow"); prop("lantern", 1498, 1262, "glow"); prop("sack", 1192, 1276); prop("sack", 1208, 1282); prop("crate", 1466, 1274, frame=0)
     # river mill
     mx = round(river_x(1180)) - 84
     prop("water_mill", mx, 1180, "turn"); spot("Wash", mx - 26, 1180, to=(mx - 34, 1192))
+    prop("bucket_ladder", mx - 62, 1170, "climb", sort=1181, upgrade="AutoMill")
     prop("lantern", mx - 136, 1184, "glow"); prop("crate", mx - 100, 1150, frame=1); prop("crate", mx - 122, 1156, frame=1); prop("barrel", mx - 112, 1172); prop("sign", 1690, 1262, "river")
     prop("boat", round(river_x(1060)) - 14, 1062, "bob", solid=False)
     # potter's bank
@@ -573,6 +584,18 @@ def collision(solid):
     return grid
 
 
+def rows(grid, path, field):
+    """One letter per cell: # wall, : dirt, = stone, _ wood, . grass."""
+    out = np.full(grid.shape, ".")
+    middle = (slice(CELL // 2, None, CELL), slice(CELL // 2, None, CELL))
+    out[(path < 0)[middle] | (field < 0)[middle]] = ":"
+    for letter, areas in (("=", (TERRACE, PATIO, PLAZA, YARD, POTTERY, *STAIRS)), ("_", (DECK, *BRIDGES))):
+        for x0, y0, x1, y1 in areas:
+            out[y0 // CELL:y1 // CELL, x0 // CELL:x1 // CELL] = letter
+    out[grid] = "#"
+    return ["".join(row) for row in out]
+
+
 def preview(img, grid, out, show_grid=False):
     im = Image.fromarray(img).convert("RGBA")
     if show_grid:
@@ -590,12 +613,15 @@ def preview(img, grid, out, show_grid=False):
     finds = [{"sheet": "forage", "tag": s["item"], "x": s["x"], "y": s["y"]} for s in spots if s["kind"] == "Forage"]
     animals = [{"sheet": k, "frame": 0, "x": x, "y": y} for k, x, y in critters]
     for p in sorted(props + finds + animals, key=lambda p: (not p.get("flat", False), p.get("sort", p["y"]))):
+        if out is None and "upgrade" in p:
+            continue
         s = sprite(p["sheet"], sheets[p["sheet"]]["tags"][p["tag"]][0] if "tag" in p else p.get("frame", 0))
         im.paste(s, (p["x"] - s.width // 2, p["y"] - s.height), s)
     im = im.convert("RGB")
-    im.resize((W // 4, H // 4), Image.BOX).save(ROOT / "assets" / "map.png")
     if out:
         im.save(out)
+    else:
+        im.resize((W // 4, H // 4), Image.BOX).save(ROOT / "assets" / "map.png")
 
 
 if __name__ == "__main__":
@@ -609,8 +635,10 @@ if __name__ == "__main__":
     lights += [[cx - 121, cy - 103, 54], [cx + 121, cy - 103, 54], [cx, cy + 50, 130], [303, 614, 40], [369, 614, 40], [824, 626, 48], [2200, 732, 60], [2270, 1320, 70]]
     lights += [[p["x"] + (19 if p["sheet"] != "house_green" else -19), p["y"] - 30, 36] for p in props if p["sheet"].startswith("house")]
     (ROOT / "assets" / "world.json").write_text(json.dumps({
-        "width": W, "height": H, "cell": CELL, "walls": ["".join("#" if c else "." for c in row) for row in grid],
+        "width": W, "height": H, "cell": CELL, "walls": rows(grid, path, field),
         "props": props, "spots": spots, "lights": lights, "critters": critters,
         "areas": [{"name": n, "ambience": a, "rect": r} for n, a, *r in AREAS]}, separators=(",", ":")))
     print(len(props), "props", len(spots), "spots", len(lights), "lights")
-    preview(img, grid, sys.argv[1] if len(sys.argv) > 1 else None, "grid" in sys.argv)
+    preview(img, grid, None)
+    if len(sys.argv) > 1:
+        preview(img, grid, sys.argv[1], "grid" in sys.argv)

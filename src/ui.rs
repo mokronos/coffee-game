@@ -3,12 +3,14 @@
 use bevy::{ecs::system::SystemParam, prelude::*, ui::VisualBox};
 use coffee_sim::beans::{Beans, Form, RoastLevel, Variety};
 
-use crate::anim::Sheets;
+use crate::{anim::Sheets, list::ListRow};
 
 pub const CREAM: Color = Color::srgb(1.0, 0.98, 0.918);
 pub const SOFT: Color = Color::srgb(0.89, 0.725, 0.55);
 pub const GOLD: Color = Color::srgb(1.0, 0.898, 0.541);
 pub const INK: Color = Color::srgb(0.169, 0.102, 0.141);
+pub const RUST: Color = Color::srgb(0.588, 0.341, 0.227);
+pub const SHADE: Color = Color::srgba(0.169, 0.102, 0.141, 0.62);
 
 #[derive(Resource)]
 pub struct PixelFont(pub Handle<Font>);
@@ -41,18 +43,84 @@ impl Ui<'_> {
         ImageNode::from_atlas_image(self.sheets.image("panel"), atlas).with_mode(NodeImageMode::Sliced(slicer)).with_visual_box(VisualBox::BorderBox)
     }
 
-    /// A 16 pixel icon at a whole multiple of its size.
-    pub fn icon(&self, tag: &str, scale: f32) -> impl Bundle + use<> {
-        let image = ImageNode::from_atlas_image(self.sheets.image("icons"), self.sheets.atlas("icons", tag));
-        (image, Node { width: px(16.0 * scale), height: px(16.0 * scale), flex_shrink: 0.0, ..default() })
+    /// One frame of any sheet, enlarged.
+    pub fn picture(&self, sheet: &str, frame: usize, scale: f32) -> (ImageNode, Node) {
+        let size = self.sheets.size(sheet) * scale;
+        let mut atlas = self.sheets.atlas_of(sheet);
+        atlas.index = frame;
+        (ImageNode::from_atlas_image(self.sheets.image(sheet), atlas), Node { width: px(size.x), height: px(size.y), flex_shrink: 0.0, ..default() })
     }
 
-    pub fn face(&self, index: usize, scale: f32) -> impl Bundle + use<> {
-        let mut atlas = self.sheets.atlas("portraits", "faces");
-        atlas.index = index;
-        let image = ImageNode::from_atlas_image(self.sheets.image("portraits"), atlas);
-        (image, Node { width: px(24.0 * scale), height: px(24.0 * scale), flex_shrink: 0.0, ..default() })
+    /// The first frame of a tag, enlarged.
+    pub fn tagged(&self, sheet: &str, tag: &str, scale: f32) -> (ImageNode, Node) {
+        self.picture(sheet, self.sheets.atlas(sheet, tag).index, scale)
     }
+
+    pub fn icon(&self, tag: &str, scale: f32) -> (ImageNode, Node) {
+        self.tagged("icons", tag, scale)
+    }
+
+    pub fn face(&self, index: usize, scale: f32) -> (ImageNode, Node) {
+        self.picture("portraits", index, scale)
+    }
+
+    /// A row of the menu on screen.
+    pub fn row<'a>(&self, parent: &'a mut ChildSpawnerCommands, index: usize) -> EntityCommands<'a> {
+        let node = Node { align_items: AlignItems::Center, column_gap: px(14), padding: UiRect::axes(px(12), px(5)), ..default() };
+        parent.spawn((ListRow(index), node, BackgroundColor(Color::NONE)))
+    }
+
+    /// A panel in the middle of the screen, with a title and room for a menu.
+    pub fn window(&self, width: f32, height: f32) -> (ImageNode, Node) {
+        let node = Node {
+            position_type: PositionType::Absolute,
+            left: px((1440.0 - width) / 2.0),
+            top: px((810.0 - height) / 2.0),
+            width: px(width),
+            height: px(height),
+            padding: UiRect::axes(px(44), px(36)),
+            flex_direction: FlexDirection::Column,
+            row_gap: px(4),
+            ..default()
+        };
+        (self.frame(false), node)
+    }
+}
+
+pub fn spacer() -> Node {
+    Node { flex_grow: 1.0, ..default() }
+}
+
+/// Stars that follow the quality while a mini game is running.
+#[derive(Component)]
+struct LiveStar(usize);
+
+#[derive(SystemParam)]
+pub struct LiveStars<'w, 's> {
+    sheets: Res<'w, Sheets>,
+    stars: Query<'w, 's, (&'static LiveStar, &'static mut ImageNode)>,
+}
+
+impl LiveStars<'_, '_> {
+    pub fn show(&mut self, quality: f32) {
+        let [empty, full] = ["star0", "star3"].map(|tag| self.sheets.atlas("icons", tag).index);
+        for (star, mut image) in &mut self.stars {
+            let wanted = if star.0 < star_count(quality) { full } else { empty };
+            if image.texture_atlas.as_ref().is_some_and(|atlas| atlas.index != wanted)
+                && let Some(atlas) = &mut image.texture_atlas
+            {
+                atlas.index = wanted;
+            }
+        }
+    }
+}
+
+pub fn live_stars(parent: &mut ChildSpawnerCommands, ui: &Ui) {
+    parent.spawn(Node::default()).with_children(|row| {
+        for i in 0..5 {
+            row.spawn((LiveStar(i), ui.icon("star3", 2.0)));
+        }
+    });
 }
 
 /// Quality from 0 to 1 as one of five stars.
@@ -61,14 +129,14 @@ pub fn star_count(quality: f32) -> usize {
 }
 
 pub fn stars(parent: &mut ChildSpawnerCommands, ui: &Ui, quality: f32, scale: f32) {
-    parent.spawn(Node { ..default() }).with_children(|row| {
+    parent.spawn(Node::default()).with_children(|row| {
         for i in 0..5 {
             row.spawn(ui.icon(if i < star_count(quality) { "star3" } else { "star0" }, scale));
         }
     });
 }
 
-fn variety_tag(variety: Variety) -> &'static str {
+pub fn variety_tag(variety: Variety) -> &'static str {
     match variety {
         Variety::Valley => "valley",
         Variety::Cloud => "cloud",

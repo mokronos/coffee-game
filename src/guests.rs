@@ -1,5 +1,5 @@
-use bevy::{platform::collections::HashSet, prelude::*};
-use coffee_sim::guests::{Drink, Mood, Taste, VILLAGERS, Villager, Visitor, judge};
+use bevy::prelude::*;
+use coffee_sim::guests::{Drink, Mood, Taste, VILLAGERS, Villager, Visitor};
 
 use crate::{
     Mode, Play,
@@ -7,16 +7,18 @@ use crate::{
     fx::{Dice, Fx, Puff},
     interact::Asked,
     player::{Facing, Player},
-    talk::Talk,
+    talk::{Face, Talk},
     ui::{GOLD, roast_icon},
     world::{BUBBLE_LAYER, Map, SpotKind, place},
 };
 
-const PACE: f32 = 48.0;
+const PACE: f32 = 60.0;
 const DRINK_SECONDS: f32 = 13.0;
 /// After this long nobody is cross, but they do have other plans.
 const PATIENCE_SECONDS: f32 = 170.0;
-const MOST_GUESTS: usize = 5;
+/// Guests at the same time. A lovely cafe draws more.
+const FEWEST_GUESTS: usize = 4;
+const CHARM_PER_GUEST: f32 = 25.0;
 const LAST_ORDER: f32 = 18.5;
 const VISITOR_SHEETS: [&str; 8] = ["visitor0", "visitor1", "visitor2", "visitor3", "visitor4", "visitor5", "visitor6", "visitor7"];
 /// Villagers in the order of the portrait sheet. The vendor and the visitors follow.
@@ -55,7 +57,7 @@ pub struct Guest {
     pub waited: f32,
     pub path: Vec<Vec2>,
     queue: usize,
-    seat: usize,
+    pub seat: Vec2,
     chatted: bool,
     delight: f32,
 }
@@ -63,12 +65,9 @@ pub struct Guest {
 #[derive(Component)]
 struct Bubble;
 
-/// Who still comes today.
+/// The hour at which the next guest sets out.
 #[derive(Resource, Default)]
-struct Door {
-    came: HashSet<&'static str>,
-    next: f32,
-}
+struct NextGuest(f32);
 
 impl Guest {
     pub fn name(&self) -> &'static str {
@@ -99,6 +98,10 @@ impl Guest {
         }
     }
 
+    pub fn needs_seat(&self) -> bool {
+        self.phase != Phase::Leaving
+    }
+
     pub fn has_ordered(&self) -> bool {
         matches!(self.phase, Phase::Settling | Phase::Waiting)
     }
@@ -115,37 +118,51 @@ impl Guest {
 
     fn line(&self, play: &Play, text: String) -> Talk {
         let (role, hearts) = match self.villager() {
-            Some(v) => (v.role, Some(Villager::friendship_level(play.friendship.get(v.id).copied().unwrap_or(0)))),
+            Some(v) => (v.role, Some(play.hearts(v.id))),
             None => ("passing through", None),
         };
-        Talk { face: self.face(), name: self.name(), role, hearts, text }
+        Talk { face: Face::Person(self.face()), name: self.name().into(), role: role.into(), hearts, text }
     }
 }
 
 pub fn plugin(app: &mut App) {
-    app.init_resource::<Door>()
-        .add_message::<Asked>()
-        .add_systems(Update, (welcome, stroll, answer).chain().run_if(in_state(Mode::World)))
-        .add_systems(OnExit(Mode::Night), |mut commands: Commands, guests: Query<Entity, With<Guest>>, mut door: ResMut<Door>| {
+    app.init_resource::<NextGuest>().add_message::<Asked>().add_systems(Update, (welcome, stroll, answer).chain().run_if(in_state(Mode::World)));
+    for leaving in [Mode::Night, Mode::Title] {
+        app.add_systems(OnExit(leaving), |mut commands: Commands, guests: Query<Entity, With<Guest>>, mut next: ResMut<NextGuest>| {
             guests.iter().for_each(|guest| commands.entity(guest).despawn());
-            *door = Door::default();
+            next.0 = 0.0;
         });
+    }
 }
 
-fn welcome(mut commands: Commands, play: Res<Play>, map: Res<Map>, sheets: Res<Sheets>, mut dice: ResMut<Dice>, mut door: ResMut<Door>, guests: Query<&Guest>) {
-    if !play.open || play.hour > LAST_ORDER || play.hour < door.next || guests.iter().count() >= MOST_GUESTS {
+pub fn face_of(villager: &str) -> usize {
+    FACES.iter().position(|id| *id == villager).unwrap_or(0)
+}
+
+fn welcome(
+    mut commands: Commands,
+    mut play: ResMut<Play>,
+    map: Res<Map>,
+    sheets: Res<Sheets>,
+    mut dice: ResMut<Dice>,
+    mut next: ResMut<NextGuest>,
+    guests: Query<&Guest>,
+) {
+    let charm = play.charm();
+    let most = FEWEST_GUESTS + (charm / CHARM_PER_GUEST) as usize;
+    if !play.open || play.hour > LAST_ORDER || play.hour < next.0 || guests.iter().count() >= most {
         return;
     }
     let staying = || guests.iter().filter(|g| g.phase != Phase::Leaving);
     let Some(queue) = (0..3).find(|i| !staying().any(|g| g.queue == *i && matches!(g.phase, Phase::Arriving | Phase::Ordering))) else { return };
-    let seats: Vec<usize> = (0..8).filter(|i| !staying().any(|g| g.seat == *i)).collect();
+    let seats: Vec<Vec2> = map.seats.iter().copied().filter(|seat| !staying().any(|g| g.seat == *seat)).collect();
     if seats.is_empty() {
         return;
     }
-    let due = VILLAGERS.iter().find(|v| (v.hour..v.hour + 3.5).contains(&play.hour) && !door.came.contains(v.id));
+    let due = VILLAGERS.iter().find(|v| (v.hour..v.hour + 3.5).contains(&play.hour) && !play.visited.contains(v.id));
     let (who, sheet) = match due {
         Some(villager) => {
-            door.came.insert(villager.id);
+            play.visited.insert(villager.id.into());
             (Who::Villager(villager), villager.id)
         }
         None => {
@@ -154,7 +171,7 @@ fn welcome(mut commands: Commands, play: Res<Play>, map: Res<Map>, sheets: Res<S
             (Who::Visitor(visitor), sheet)
         }
     };
-    door.next = play.hour + dice.0.range(0.3, 0.75);
+    next.0 = play.hour + dice.0.range(0.35, 0.8) * (1.0 - charm.min(120.0) / 300.0);
     let at = map.spot(SpotKind::Entrance, 0).at();
     let guest = Guest {
         who,
@@ -173,7 +190,8 @@ fn welcome(mut commands: Commands, play: Res<Play>, map: Res<Map>, sheets: Res<S
 fn stroll(
     time: Res<Time>,
     map: Res<Map>,
-    mut guests: Query<(Entity, &mut Guest, &mut Transform, &mut Animation, Option<&Children>)>,
+    mut guests: Query<(Entity, &mut Guest, &mut Transform, &mut Animation, Option<&Children>), Without<Player>>,
+    mut player: Single<&mut Player>,
     bubbles: Query<(), With<Bubble>>,
     mut fx: Fx,
 ) {
@@ -198,7 +216,12 @@ fn stroll(
         }
         if arrived {
             guest.phase = match guest.phase {
-                Phase::Arriving => Phase::Ordering,
+                Phase::Arriving => {
+                    fx.sounds.play("doorbell");
+                    // Nobody should sleep through a guest.
+                    player.stand_up();
+                    Phase::Ordering
+                }
                 Phase::Settling => Phase::Waiting,
                 Phase::Leaving => {
                     fx.commands.entity(entity).despawn();
@@ -279,7 +302,12 @@ fn answer(
                 fx.commands.insert_resource(guest.line(&play, text));
                 next.set(Mode::Talk);
                 guest.phase = Phase::Settling;
-                guest.path = map.path(guest.at, map.spot(SpotKind::Seat, guest.seat).at());
+                guest.path = map.path(guest.at, guest.seat);
+            }
+            Request::Chat if let Some(gift) = guest.villager().and_then(|v| play.gift_from(v.id)) => {
+                fx.commands.insert_resource(guest.line(&play, gift.text.into()));
+                fx.sounds.play("quest");
+                next.set(Mode::Talk);
             }
             Request::Chat => {
                 let points = guest.villager().map(|v| play.friendship.get(v.id).copied().unwrap_or(0));
@@ -291,14 +319,18 @@ fn answer(
                 next.set(Mode::Talk);
                 guest.chatted = true;
                 if let Some(v) = guest.villager() {
-                    *play.friendship.entry(v.id.into()).or_default() += 3;
+                    play.befriend(v.id, 3);
                     fx.icon(guest.at, "heart");
                 }
             }
             Request::Serve => {
-                let Some(cup) = play.cup.take() else { continue };
-                let verdict = judge(&cup, guest.taste(), guest.waited);
-                play.paid(&verdict, guest.villager().map(|v| v.id));
+                let Some((verdict, vessel)) = play.serve(guest.taste(), guest.waited, guest.villager().map(|v| v.id)) else { continue };
+                fx.sounds.play("coin");
+                fx.sounds.play("sip");
+                if let Some(vessel) = vessel {
+                    let sprite = fx.sheets.still("wares", vessel.frame());
+                    fx.lift(guest.at + Vec2::X * 12.0, sprite);
+                }
                 let reaction = match &guest.who {
                     Who::Villager(v) => v.reactions[verdict.mood as usize],
                     Who::Visitor(v) => v.reaction(verdict.mood),
@@ -314,6 +346,7 @@ fn answer(
                 }
                 if verdict.mood == Mood::Delighted {
                     guest.delight = 1.6;
+                    fx.sounds.play("success");
                     (0..4).for_each(|_| fx.icon(guest.at, "heart"));
                 }
                 guest.phase = Phase::Drinking(DRINK_SECONDS);

@@ -3,7 +3,9 @@ use bevy::{prelude::*, sprite::Anchor};
 use crate::{
     Mode, Play, VIEW,
     anim::{Animation, Sheets},
+    controls::{Control, Controls},
     fx::{Fading, Fx, Puff, Shake},
+    settings::Settings,
     world::{Map, SpotKind, place},
 };
 
@@ -13,6 +15,8 @@ const DASH: f32 = 350.0;
 const DASH_SECONDS: f32 = 0.17;
 const DASH_REST: f32 = 0.45;
 const GHOST_SECONDS: f32 = 0.028;
+/// How fast time flies on a bench.
+const REST: f32 = 4.5;
 const BODY: (f32, f32) = (5.0, 4.0);
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
@@ -57,17 +61,45 @@ pub struct Player {
     /// Seconds left of a work animation.
     pub busy: f32,
     pub cheer: f32,
+    /// Sitting on a bench while time flies.
+    pub resting: bool,
+}
+
+impl Player {
+    pub fn sit(&mut self, at: Vec2) {
+        self.resting = true;
+        self.facing = Facing::Down;
+        self.at = at + Vec2::Y;
+    }
+
+    pub fn stand_up(&mut self) {
+        if self.resting {
+            self.resting = false;
+            self.at.y += 8.0;
+        }
+    }
 }
 
 /// Where the camera looks when it does not follow the player.
 #[derive(Resource, Default)]
 pub struct Focus {
-    pub closeup: Option<Vec2>,
+    /// A point on the map and how much of the usual view is shown around it.
+    pub on: Option<(Vec2, f32)>,
     zoom: f32,
-    at: Vec2,
+    pub at: Vec2,
 }
 
 impl Focus {
+    /// Moves close to something that is worked on.
+    pub fn close_up(&mut self, at: Vec2) {
+        self.on = Some((at, CLOSEUP_ZOOM));
+    }
+
+    /// Cuts to a view instead of gliding there.
+    pub fn jump(&mut self, (at, zoom): (Vec2, f32)) {
+        *self = Self { on: Some((at, zoom)), zoom, at };
+    }
+
     /// Skips the zoom, for scenes that cover the whole screen.
     pub fn reset_zoom(&mut self) {
         self.zoom = 1.0;
@@ -80,12 +112,16 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<Focus>()
         .add_systems(PostStartup, spawn)
         .add_systems(Update, (walk.run_if(in_state(Mode::World)), look, follow).chain())
-        .add_systems(OnExit(Mode::World), |mut player: Single<&mut Player>| player.velocity = Vec2::ZERO);
+        .add_systems(Update, rest)
+        .add_systems(OnExit(Mode::World), |mut player: Single<&mut Player>| {
+            player.velocity = Vec2::ZERO;
+            player.stand_up();
+        });
 }
 
 fn spawn(mut commands: Commands, sheets: Res<Sheets>, map: Res<Map>, mut focus: ResMut<Focus>) {
     let at = map.spot(SpotKind::Home, 0).stand() + Vec2::Y * 10.0;
-    *focus = Focus { closeup: None, zoom: 1.0, at };
+    *focus = Focus { on: None, zoom: 1.0, at };
     commands.spawn((
         Player {
             at,
@@ -98,6 +134,7 @@ fn spawn(mut commands: Commands, sheets: Res<Sheets>, map: Res<Map>, mut focus: 
             stride: 0.0,
             busy: 0.0,
             cheer: 0.0,
+            resting: false,
         },
         sheets.looping("player", "idle"),
         Transform::from_translation(place(at)),
@@ -105,7 +142,7 @@ fn spawn(mut commands: Commands, sheets: Res<Sheets>, map: Res<Map>, mut focus: 
 }
 
 fn walk(
-    keys: Res<ButtonInput<KeyCode>>,
+    controls: Res<Controls>,
     time: Res<Time>,
     map: Res<Map>,
     play: Res<Play>,
@@ -117,13 +154,16 @@ fn walk(
     player.busy -= dt;
     player.cheer -= dt;
     player.dash_rest -= dt;
-    let axis = |neg: [KeyCode; 2], pos: [KeyCode; 2]| keys.any_pressed(pos) as i8 as f32 - keys.any_pressed(neg) as i8 as f32;
-    let input = Vec2::new(
-        axis([KeyCode::KeyA, KeyCode::ArrowLeft], [KeyCode::KeyD, KeyCode::ArrowRight]),
-        axis([KeyCode::KeyW, KeyCode::ArrowUp], [KeyCode::KeyS, KeyCode::ArrowDown]),
-    )
-    .normalize_or_zero();
-    let sprinting = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
+    let axis = |neg, pos| controls.pressed(pos) as i8 as f32 - controls.pressed(neg) as i8 as f32;
+    let input = Vec2::new(axis(Control::Left, Control::Right), axis(Control::Up, Control::Down)).normalize_or_zero();
+    let sprinting = controls.pressed(Control::Sprint);
+    if player.resting {
+        player.velocity = Vec2::ZERO;
+        if input != Vec2::ZERO {
+            player.stand_up();
+        }
+        return;
+    }
     let working = player.busy > 0.0;
 
     if input != Vec2::ZERO && !working {
@@ -134,13 +174,14 @@ fn walk(
             player.facing = Facing::towards(input);
         }
     }
-    if keys.just_pressed(KeyCode::Space) && player.dash_rest <= 0.0 && !working && play.cup.is_none() {
+    if controls.just_pressed(Control::Space) && player.dash_rest <= 0.0 && !working && play.cup.is_none() {
         player.dash = if input == Vec2::ZERO { player.facing.vector() } else { input };
         player.dash_left = DASH_SECONDS;
         player.dash_rest = DASH_SECONDS + DASH_REST;
         player.ghost = 0.0;
         fx.puff(Puff::Dust, player.at, 2.0, 12);
         fx.squash(entity);
+        fx.sounds.play("dash");
     }
 
     if player.dash_left > 0.0 {
@@ -176,10 +217,11 @@ fn walk(
         }
     }
 
-    if player.velocity.length() > 105.0 && player.dash_left <= 0.0 {
-        player.stride += player.velocity.length() * dt;
-        if player.stride > 24.0 {
-            player.stride = 0.0;
+    player.stride += player.velocity.length() * dt;
+    if player.stride > 25.0 {
+        player.stride = 0.0;
+        fx.sounds.play_at(map.footstep(player.at), 0.5, 0.92 + 0.16 * fx.dice.0.unit());
+        if player.velocity.length() > 105.0 && player.dash_left <= 0.0 {
             let heel = player.at - player.velocity.normalize() * 5.0;
             fx.puff(Puff::Dust, heel, 1.0, 2);
         }
@@ -202,11 +244,20 @@ fn slide_around_corner(map: &Map, player: &mut Player, input: Vec2, axis: Vec2, 
     }
 }
 
+fn rest(mode: Res<State<Mode>>, player: Single<&Player>, mut time: ResMut<Time<Virtual>>, mut was: Local<bool>) {
+    let resting = player.resting && **mode == Mode::World;
+    if *was != resting {
+        *was = resting;
+        time.set_relative_speed(if resting { REST } else { 1.0 });
+    }
+}
+
 fn look(play: Res<Play>, mode: Res<State<Mode>>, window: Single<&Window>, player: Single<(&Player, &mut Animation, &mut Transform)>) {
     let (player, mut animation, mut transform) = player.into_inner();
     let speed = player.velocity.length();
     let facing = player.facing;
     let tag = match () {
+        _ if player.resting => "sit",
         _ if player.cheer > 0.0 => "cheer",
         _ if player.busy > 0.0 => facing.of(["work_down", "work_up", "work_left", "work_right"]),
         _ if player.dash_left > 0.0 => facing.of(["dash_down", "dash_up", "dash_left", "dash_right"]),
@@ -234,12 +285,13 @@ fn follow(
     player: Single<&Player>,
     mut focus: ResMut<Focus>,
     mut shake: ResMut<Shake>,
+    settings: Res<Settings>,
     camera: Single<(&mut Transform, &mut Projection), (With<Camera2d>, Without<Player>)>,
 ) {
     let dt = time.delta_secs();
     let (mut transform, mut projection) = camera.into_inner();
     let Projection::Orthographic(projection) = &mut *projection else { return };
-    let zoom = if focus.closeup.is_some() { CLOSEUP_ZOOM } else { 1.0 };
+    let zoom = focus.on.map_or(1.0, |(_, zoom)| zoom);
     let old = focus.zoom;
     focus.zoom += (zoom - old) * (1.0 - (-7.0 * dt).exp());
     if (focus.zoom - zoom).abs() < 0.002 {
@@ -247,7 +299,7 @@ fn follow(
     }
     projection.scale = focus.zoom;
 
-    let target = focus.closeup.unwrap_or(player.at + player.velocity * 0.22 - Vec2::Y * 14.0);
+    let target = focus.on.map(|(at, _)| at).unwrap_or(player.at + player.velocity * 0.22 - Vec2::Y * 14.0);
     let at = focus.at;
     focus.at += (target - at) * (1.0 - (-6.0 * dt).exp());
     let aspect = window.width() / window.height();
@@ -257,6 +309,6 @@ fn follow(
 
     shake.0 = (shake.0 - dt * 2.5).max(0.0);
     let t = time.elapsed_secs() * 60.0;
-    let jolt = Vec2::new((t * 1.3).sin(), (t * 1.7).cos()) * shake.0 * shake.0 * 5.0;
+    let jolt = Vec2::new((t * 1.3).sin(), (t * 1.7).cos()) * shake.0 * shake.0 * 5.0 * settings.shake as u8 as f32;
     transform.translation = snapped(Vec3::new(at.x + jolt.x, -at.y + jolt.y, 0.0), &window);
 }

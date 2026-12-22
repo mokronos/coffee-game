@@ -11,15 +11,27 @@ use bevy::{
     sprite_render::{AlphaMode2d, Material2d, Material2dKey, Material2dPipeline, Material2dPlugin},
 };
 
+use coffee_sim::rng::Rng;
+
 use crate::{
     Play,
     anim::{Animation, Sheets},
     fx::Dice,
     player::Player,
+    sound::Sounds,
     world::{GLOW_LAYER, Map, place},
 };
 
+/// Lamps that shine at the same time: the ones closest to the camera.
 const LAMPS: usize = 32;
+
+/// Something that shines at night, with its radius.
+#[derive(Component)]
+pub struct Lamp(pub f32);
+
+/// Another hour than that of the game, for the title and the story.
+#[derive(Resource, Default)]
+pub struct Moment(pub Option<f32>);
 
 #[derive(ShaderType, Clone, Debug)]
 struct Light {
@@ -59,8 +71,9 @@ impl Material2d for Daylight {
 
 #[derive(Component)]
 struct Dusk;
+/// The halo of one of the lamps in sight.
 #[derive(Component)]
-struct Glow(f32);
+struct Glow(usize);
 /// Drifts across the map and starts over.
 #[derive(Component)]
 struct Drift {
@@ -94,53 +107,45 @@ enum Kind {
 }
 
 pub fn plugin(app: &mut App) {
-    app.add_plugins(Material2dPlugin::<Daylight>::default()).add_systems(PostStartup, spawn).add_systems(Update, (daylight, drift, flutter, blink, wander));
+    app.init_resource::<Moment>().add_plugins(Material2dPlugin::<Daylight>::default()).add_systems(PostStartup, spawn).add_systems(Update, (daylight, drift, flutter, blink, wander));
 }
 
 fn spawn(mut commands: Commands, sheets: Res<Sheets>, map: Res<Map>, mut dice: ResMut<Dice>, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<Daylight>>) {
     let dice = &mut dice.0;
-    let mut lamps = [Vec4::ZERO; LAMPS];
-    for (slot, &(x, y, radius)) in lamps.iter_mut().zip(&map.lights) {
-        *slot = Vec4::new(x, -y, radius * 1.7, 0.0);
-    }
-    let light = Light { ambient: LinearRgba::WHITE, lamps, state: Vec4::ZERO };
+    let light = Light { ambient: LinearRgba::WHITE, lamps: [Vec4::ZERO; LAMPS], state: Vec4::ZERO };
     let whole_map = Transform::from_xyz(map.size.x / 2.0, -map.size.y / 2.0, GLOW_LAYER - 20.0);
     commands.spawn((Dusk, Mesh2d(meshes.add(Rectangle::from_size(map.size + 2000.0))), MeshMaterial2d(materials.add(Daylight { light })), whole_map));
-    for &(x, y, size) in &map.lights {
-        let mut sprite = sheets.still("glow", 0);
-        sprite.custom_size = Some(Vec2::splat(size * 2.0));
-        sprite.color = Color::NONE;
-        commands.spawn((Glow(dice.range(0.0, 6.0)), sprite, Transform::from_xyz(x, -y, GLOW_LAYER)));
-    }
-    for i in 0..4 {
-        let mut sprite = sheets.still("cloud_shadow", 0);
-        sprite.color = Color::srgba(1.0, 1.0, 1.0, 0.8);
-        let at = Transform::from_xyz(dice.range(0.0, map.size.x), -(230.0 + 260.0 * i as f32), 300.0);
-        commands.spawn((sprite, at, Drift { speed: dice.range(6.0, 11.0), width: 260.0 }));
+    for slot in 0..LAMPS {
+        commands.spawn((Glow(slot), sheets.still("glow", 0), Transform::default()));
     }
     for i in 0..7 {
+        let mut sprite = sheets.still("cloud_shadow", 0);
+        sprite.color = Color::srgba(1.0, 1.0, 1.0, 0.8);
+        let at = Transform::from_xyz(dice.range(0.0, map.size.x), -(230.0 + 250.0 * i as f32), 300.0);
+        commands.spawn((sprite, at, Drift { speed: dice.range(6.0, 11.0), width: 260.0 }));
+    }
+    for i in 0..12 {
         let at = Transform::from_xyz(dice.range(0.0, map.size.x), -(30.0 + 28.0 * i as f32), 310.0);
         commands.spawn((sheets.still("fog", 0), at, Drift { speed: dice.range(3.0, 9.0), width: 220.0 }));
     }
-    for i in 0..16 {
-        let home = Vec2::new(dice.range(90.0, 1380.0), dice.range(420.0, 960.0));
+    let anywhere = |dice: &mut Rng, top: f32| Vec2::new(dice.range(60.0, map.size.x - 60.0), dice.range(top, map.size.y - 60.0));
+    let meadow = map.areas.iter().find(|a| a.name == "Flower Meadow").map_or(Rect::from_center_size(map.size / 2.0, Vec2::splat(300.0)), |a| a.rect());
+    for i in 0..44 {
+        // The meadow gets more than its share.
+        let home = if i < 14 { Vec2::new(dice.range(meadow.min.x, meadow.max.x), dice.range(meadow.min.y, meadow.max.y)) } else { anywhere(dice, 440.0) };
         let tag = ["blue", "gold", "pink"][i % 3];
         commands.spawn((Flutter { home, phase: dice.range(0.0, 60.0) }, sheets.looping_from("butterfly", tag, dice.unit()), Transform::default()));
     }
-    for _ in 0..46 {
-        let home = Vec2::new(dice.range(40.0, 1400.0), dice.range(60.0, 1040.0));
+    for _ in 0..130 {
+        let home = anywhere(dice, 60.0);
         commands.spawn((Firefly { home, phase: dice.range(0.0, 60.0) }, Sprite::from_color(Color::NONE, Vec2::splat(2.0)), Transform::default()));
     }
-    let places = [
-        (Kind::Hen, 130.0, 470.0), (Kind::Hen, 172.0, 486.0), (Kind::Hen, 208.0, 496.0), (Kind::Duck, 200.0, 968.0), (Kind::Duck, 240.0, 980.0), (Kind::Duck, 1186.0, 330.0),
-        (Kind::Bird, 390.0, 520.0), (Kind::Bird, 600.0, 712.0), (Kind::Bird, 960.0, 660.0), (Kind::Bird, 1300.0, 620.0), (Kind::Bird, 480.0, 780.0), (Kind::Bird, 620.0, 210.0),
-    ];
-    for (kind, x, y) in places {
+    for &(name, x, y) in &map.critters {
         let at = Vec2::new(x, y);
-        let (sheet, tag) = match kind {
-            Kind::Hen => ("hen", "idle"),
-            Kind::Duck => ("duck", "swim"),
-            Kind::Bird => ("bird", "idle"),
+        let (kind, sheet, tag) = match name {
+            "hen" => (Kind::Hen, "hen", "idle"),
+            "duck" => (Kind::Duck, "duck", "swim"),
+            _ => (Kind::Bird, "bird", "idle"),
         };
         let critter = Critter { home: at, at, to: at, rest: dice.range(0.0, 5.0), kind };
         commands.spawn((critter, sheets.looping_from(sheet, tag, dice.unit()), Transform::from_translation(place(at))));
@@ -163,25 +168,45 @@ const HOURS: [[f32; 4]; 9] = [
 fn daylight(
     time: Res<Time>,
     play: Res<Play>,
+    moment: Res<Moment>,
+    camera: Single<&Transform, With<Camera2d>>,
+    lamps: Query<(&Lamp, &Transform), Without<Glow>>,
     dusk: Single<&MeshMaterial2d<Daylight>, With<Dusk>>,
     mut materials: ResMut<Assets<Daylight>>,
-    mut glows: Query<(&Glow, &mut Sprite)>,
+    mut glows: Query<(&Glow, &mut Sprite, &mut Transform), Without<Camera2d>>,
 ) {
-    let i = HOURS.iter().rposition(|h| h[0] <= play.hour).unwrap_or(0).min(HOURS.len() - 2);
+    let hour = moment.0.unwrap_or(play.hour);
+    let i = HOURS.iter().rposition(|h| h[0] <= hour).unwrap_or(0).min(HOURS.len() - 2);
     let (a, b) = (HOURS[i], HOURS[i + 1]);
-    let t = ((play.hour - a[0]) / (b[0] - a[0])).clamp(0.0, 1.0);
+    let t = ((hour - a[0]) / (b[0] - a[0])).clamp(0.0, 1.0);
     let mix = |k: usize| a[k] + (b[k] - a[k]) * t;
-    let lamps = match play.hour {
+    let shine = match hour {
         h if h < 7.0 => (7.0 - h).clamp(0.0, 1.0),
         h => ((h - 17.6) / 1.6).clamp(0.0, 1.0),
     };
+    let eye = camera.translation.truncate();
+    let mut near: Vec<(f32, Vec3)> = if shine > 0.0 {
+        lamps.iter().map(|(lamp, at)| (at.translation.truncate().distance(eye) - lamp.0, at.translation.truncate().extend(lamp.0))).collect()
+    } else {
+        Vec::new()
+    };
+    near.sort_by(|a, b| a.0.total_cmp(&b.0));
     if let Some(mut material) = materials.get_mut(&dusk.0) {
         material.light.ambient = Color::srgb(mix(1), mix(2), mix(3)).into();
-        material.light.state = Vec4::new(lamps, time.elapsed_secs(), 0.0, 0.0);
+        material.light.state = Vec4::new(shine, time.elapsed_secs(), 0.0, 0.0);
+        for (i, slot) in material.light.lamps.iter_mut().enumerate() {
+            *slot = near.get(i).map_or(Vec4::ZERO, |(_, lamp)| Vec4::new(lamp.x, lamp.y, lamp.z * 1.7, 0.0));
+        }
     }
-    for (glow, mut sprite) in &mut glows {
-        let flicker = 0.93 + 0.07 * (time.elapsed_secs() * 2.3 + glow.0).sin();
-        sprite.color = Color::srgba(1.0, 1.0, 1.0, 0.4 * lamps * flicker);
+    for (glow, mut sprite, mut transform) in &mut glows {
+        let Some((_, lamp)) = near.get(glow.0) else {
+            sprite.color = Color::NONE;
+            continue;
+        };
+        let flicker = 0.93 + 0.07 * (time.elapsed_secs() * 2.3 + lamp.x).sin();
+        sprite.color = Color::srgba(1.0, 1.0, 1.0, 0.4 * shine * flicker);
+        sprite.custom_size = Some(Vec2::splat(lamp.z * 2.0));
+        transform.translation = lamp.truncate().extend(GLOW_LAYER);
     }
 }
 
@@ -203,8 +228,8 @@ fn flutter(time: Res<Time>, play: Res<Play>, mut butterflies: Query<(&Flutter, &
     }
 }
 
-fn blink(time: Res<Time>, play: Res<Play>, mut fireflies: Query<(&Firefly, &mut Transform, &mut Sprite)>) {
-    let night = ((play.hour - 19.0) / 1.0).clamp(0.0, 1.0);
+fn blink(time: Res<Time>, play: Res<Play>, moment: Res<Moment>, mut fireflies: Query<(&Firefly, &mut Transform, &mut Sprite)>) {
+    let night = (moment.0.unwrap_or(play.hour) - 19.0).clamp(0.0, 1.0);
     for (fly, mut transform, mut sprite) in &mut fireflies {
         let t = time.elapsed_secs() * 0.4 + fly.phase;
         let at = fly.home + Vec2::new((t * 0.8).sin() * 30.0, (t * 1.1).cos() * 18.0);
@@ -217,6 +242,7 @@ fn wander(
     time: Res<Time>,
     mut dice: ResMut<Dice>,
     player: Single<&Player>,
+    mut sounds: Sounds,
     mut critters: Query<(&mut Critter, &mut Transform, &mut Animation, &mut Sprite)>,
 ) {
     let dt = time.delta_secs();
@@ -230,6 +256,11 @@ fn wander(
             let hop = Vec2::new(dice.0.range(-1.0, 1.0), dice.0.range(-1.0, 1.0)) * range;
             critter.to = if scared { critter.at + away } else { critter.home + hop };
             critter.rest = dice.0.range(2.0, 8.0);
+            match kind {
+                Kind::Hen if scared => sounds.play("chicken"),
+                Kind::Bird if scared => sounds.play("bird_flap"),
+                _ => {}
+            }
         }
         let delta = critter.to - critter.at;
         let moving = delta.length() > 1.0;

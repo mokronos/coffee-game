@@ -110,7 +110,7 @@ def amb_river(r):
 
 def amb_village(r):
     seconds = 24
-    fountain = 0.32 * bubbles(r, seconds, 80, 480, 1900) + 0.045 * noise(r, seconds, 500, 2800, 1) * drift(r, seconds, 0.8, 0.7, 1)
+    fountain = 0.32 * bubbles(r, seconds, 80, 480, 1900) + 0.045 * noise(r, seconds, 500, 2400) * drift(r, seconds, 0.8, 0.7, 1)
     song = birds(r, seconds, [(tit, 3100, 0.4), (finch, 2900, 0.25)], 9)
     people = far(r, murmur(r, seconds, 4), 1.0, 0.8, 1500)
     return 0.8 * far(r, fountain, 0.8, 0.3) + 0.026 * people + 0.3 * far(r, song, 1.6, 0.6, 4000) + 0.02 * wind(r, seconds, 160, 700)
@@ -123,7 +123,7 @@ def cricket(r, seconds, f, rate, loud):
     for i in range(count):
         if r.random() < 0.08:
             continue
-        at = (i + r.normal(0, 0.03)) / rate
+        at = (i + 0.4 + r.normal(0, 0.03)) / rate
         for k in range(4):
             n = samples(0.021)
             pulse = tone(f * (1 + 0.004 * k), 0.021)[:n] * bump(n, 0.45)

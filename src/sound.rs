@@ -5,13 +5,22 @@ use bevy::{
     ecs::system::SystemParam,
     platform::collections::HashMap,
     prelude::*,
-    time::Real,
 };
 use coffee_sim::rng::Rng;
 
 /// Every file in `assets/sounds`, and how loud it sits among the others. The files themselves are all about equally loud.
 const SOUNDS: &[(&str, f32)] = &[
-    //GAINS
+    ("step_grass", 0.34), ("step_stone", 0.62), ("step_wood", 0.43), ("step_dirt", 0.59), ("dash", 0.4), ("water_pour", 0.58),
+    ("plant", 0.67), ("dig", 0.62), ("pickup", 0.47), ("pop", 1.12), ("pick_bad", 0.89), ("wash_bean", 0.38), ("crack", 1.44),
+    ("tamp", 0.77), ("rake", 0.5), ("spread", 0.58), ("success", 0.49), ("dull", 0.4), ("coin", 0.51), ("doorbell", 0.4),
+    ("sip", 0.54), ("purr", 0.59), ("chicken", 0.3), ("bird_flap", 0.41), ("ui_move", 0.66), ("ui_yes", 0.27), ("ui_no", 0.32),
+    ("page", 0.36), ("kiln_light", 0.41), ("kiln_open", 0.44), ("saw", 0.54), ("hammer_good", 0.96), ("hammer_bad", 0.73),
+    ("place", 0.82), ("lift", 0.58), ("sign_flip", 0.7), ("sleep", 0.43), ("wake", 0.42), ("quest", 0.59), ("wish", 0.59),
+    ("sit", 0.64), ("splash", 0.62), ("machine", 0.5), ("star1", 0.58), ("star2", 0.38), ("star3", 0.35), ("star4", 0.66),
+    ("star5", 0.39), ("talk_low", 0.28), ("talk_mid", 0.25), ("talk_high", 0.22), ("grind", 0.35), ("brew", 0.38), ("milk", 0.3),
+    ("roast_fire", 0.32), ("mill_wheel", 0.29), ("wheel_spin", 0.26), ("amb_meadow", 1.0), ("amb_forest", 1.0),
+    ("amb_river", 1.0), ("amb_village", 1.0), ("amb_night", 1.0), ("amb_cafe", 1.0), ("music_title", 1.0), ("music_morning", 1.0),
+    ("music_day", 1.0), ("music_evening", 1.0), ("music_night", 1.0), ("music_festival", 1.0),
 ];
 
 const LOOP_FADE: f32 = 0.2;

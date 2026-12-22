@@ -1,11 +1,29 @@
 #!/usr/bin/env bash
-# Plays the scripted parts and prints what happened. Usage: ./demo.sh <screenshot folder> [tour farm cafe]
+# Plays scripted parts on an invisible display and prints what happened.
+# Usage: ./demo.sh <empty folder> [tour farm cafe craft gadgets story paper festival soak]
 set -euo pipefail
 folder=$(realpath "$1"); shift
-parts=("${@:-tour farm cafe}")
+parts=("$@"); [ ${#parts[@]} -gt 0 ] || parts=(tour farm cafe craft gadgets story paper festival)
 cargo build --quiet --features dev
-for part in ${parts[@]}; do
-  COFFEE_DEMO="$folder" COFFEE_PART="$part" cargo run --quiet --features dev > "$folder/$part.log" 2>&1 &
+play() {
+  local part=$1
+  mkdir -p "$folder/$part"
+  cat > "$folder/$part/sway.conf" <<CONF
+xwayland disable
+output * resolution 1440x810
+default_border none
+exec sh -c 'cd "$(pwd)" && COFFEE_DEMO="$folder/$part" COFFEE_PART="$part" nice -n 10 cargo run --quiet --features dev > "$folder/$part/log" 2>&1; swaymsg exit'
+CONF
+  env -u DISPLAY -u WAYLAND_DISPLAY -u SWAYSOCK WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 \
+    timeout 100 sway --unsupported-gpu -c "$folder/$part/sway.conf" > "$folder/$part/sway.log" 2>&1 || true
+}
+# Three at a time.
+for part in "${parts[@]}"; do
+  while [ "$(jobs -rp | wc -l)" -ge 3 ]; do wait -n; done
+  play "$part" &
 done
-for job in $(jobs -p); do wait "$job" || echo "a part failed"; done
-grep -hE "demo|ERROR|panicked" "$folder"/{tour,farm,cafe}.log 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g; s/^[^ ]* *//'
+wait
+for part in "${parts[@]}"; do
+  echo "== $part"
+  grep -hE "demo|ERROR|panicked" "$folder/$part/log" | sed 's/\x1b\[[0-9;]*m//g; s/^[^ ]* *//' || true
+done

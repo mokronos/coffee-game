@@ -477,6 +477,8 @@ def scatter(img, water, path, field, solid):
     for p in props:
         if not p.get("flat"):
             take(p["x"], p["y"], 26)
+    for s in spots:
+        take(s["standX"], s["standY"], 26)
 
     def clear(x, y, r):
         return all(math.hypot(x - tx, (y - ty) * 1.4) > r + tr for i in (-1, 0, 1) for j in (-1, 0, 1) for tx, ty, tr in cells.get((x // 64 + i, y // 64 + j), ()))

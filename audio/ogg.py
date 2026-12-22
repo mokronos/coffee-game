@@ -1,12 +1,16 @@
 """Cuts an exact loop out of an encoded Ogg Vorbis stream.
 
 An encoder hears silence before the first sample and after the last, which leaves a tick where a loop joins. So the loop is
-encoded with some of its own surroundings, and the packets of the lead-in are dropped here."""
+encoded with some of its own surroundings, and the packets around it are dropped here."""
 import struct
 import zlib
 
+import numpy as np
+
 MIRROR = bytes(int(f"{i:08b}"[::-1], 2) for i in range(256))
 PER_PAGE = 6
+# How far before the lead a cut may lie, in samples.
+NEAR = 12000
 
 
 def checksum(page):
@@ -42,8 +46,9 @@ def page(packets, granule, number, serial, last):
     return head(checksum(head(0) + body)) + body
 
 
-def cut(data, lead, length):
-    """Keeps `length` samples, starting at most one packet before sample `lead`."""
+def cut(data, wave, lead, length):
+    """Keeps `length` samples, starting a little before sample `lead`. `wave` is the decoded stream (channels, samples). A cut
+    is only possible between packets; of those near the lead it takes the one where the loop meets itself best."""
     packets, headers = read(data)
     short, long = (1 << (packets[0][28] & 15)), (1 << (packets[0][28] >> 4))
     sound = packets[3:]
@@ -52,7 +57,12 @@ def cut(data, lead, length):
     ends = [0]
     for before, after in zip(blocks, blocks[1:]):
         ends.append(ends[-1] + before // 4 + after // 4)
-    first = max(i for i, end in enumerate(ends) if end <= lead)
+
+    def gap(i):
+        here = slice(ends[i] - 4, ends[i] + 4)
+        return np.abs(wave[:, here] - wave[:, here.start + length:here.stop + length]).max()
+
+    first = min((i for i, end in enumerate(ends) if lead - NEAR < end <= lead), key=gap)
     final = min(i for i, end in enumerate(ends) if end - ends[first] >= length)
     serial, = struct.unpack("<I", headers[14:18])
     out, number = headers, headers.count(b"OggS")

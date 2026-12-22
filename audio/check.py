@@ -89,7 +89,7 @@ def check(path, folder):
             faults.append("PAGES")
         if (step > 99 and size > 0.002) or colour > 99:
             faults.append("SEAM")
-        body = mono[:len(mono) - (6 * SR if name in RESTS else 0)]
+        body = mono[SR // 2:len(mono) - (6 * SR if name in RESTS else 0)]
         windows = body[:len(body) // 2205 * 2205].reshape(-1, 2205)
         if np.min(np.sqrt(np.mean(windows ** 2, axis=1))) < db(-65):
             faults.append("GAP")

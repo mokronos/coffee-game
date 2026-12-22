@@ -1,5 +1,5 @@
 //! A scripted player for checking the game without a person:
-//! `COFFEE_DEMO=<folder> COFFEE_PART=<tour|farm|cafe|craft|story|festival|soak> cargo dev` plays one part with real key presses,
+//! `COFFEE_DEMO=<folder> COFFEE_PART=<tour|farm|cafe|craft|gadgets|story|paper|festival|soak> cargo dev` plays one part with real key presses,
 //! saves screenshots, logs frame rate and memory, and quits. Its save lives in the same folder, so use an empty one for each run.
 
 use std::collections::VecDeque;
@@ -23,6 +23,7 @@ use crate::{
     guests::{Guest, Phase},
     list,
     player::Player,
+    settings::Settings,
     world::{Map as Valley, SpotKind},
 };
 
@@ -36,7 +37,8 @@ struct Script {
     total: f32,
 }
 
-const LIMIT_SECONDS: f32 = 110.0;
+/// No step takes longer than this unless something is broken.
+const LIMIT_SECONDS: f32 = 22.0;
 
 /// What a script must see to play well: how far the hands are off the line, whether the hammer is above the nail, and how many nails are in.
 #[derive(Resource, Default)]
@@ -50,7 +52,9 @@ pub fn plugin(app: &mut App) {
         Ok("farm") => farm(),
         Ok("cafe") => cafe(),
         Ok("craft") => craft(),
+        Ok("gadgets") => gadgets(),
         Ok("story") => story(),
+        Ok("paper") => paper(),
         Ok("festival") => festival(),
         Ok("soak") => soak(),
         _ => tour(),
@@ -58,6 +62,7 @@ pub fn plugin(app: &mut App) {
     app.insert_resource(Script { steps: steps.into(), time: 0.0, total: 0.0 })
         .insert_resource(Autopilot)
         .init_resource::<Eyes>()
+        .insert_resource(Settings { text_speed: 3, ..default() })
         .add_plugins(FrameTimeDiagnosticsPlugin::default())
         .add_systems(PreUpdate, run.after(controls::read).before(list::steer));
 }
@@ -69,14 +74,17 @@ fn run(world: &mut World) {
         script.total += dt;
         let time = script.time;
         let Some(step) = script.steps.front_mut() else {
-            info!("demo finished after {:.0} s", script.total);
-            world.write_message(AppExit::Success);
+            // The last screenshot still has to reach the disk.
+            if time > 0.6 {
+                info!("demo finished after {:.0} s", script.total);
+                world.write_message(AppExit::Success);
+            }
             return;
         };
         if step(world, time) {
             script.steps.pop_front();
             script.time = 0.0;
-        } else if script.total > LIMIT_SECONDS {
+        } else if script.time > LIMIT_SECONDS {
             error!("demo stuck with {} steps left in {:?}", script.steps.len(), world.resource::<State<Mode>>().get());
             world.write_message(AppExit::error());
         }
@@ -182,17 +190,13 @@ fn check(what: &'static str, holds: impl Fn(&Play) -> bool + Send + Sync + 'stat
 /// From the title through the skipped intro, as somebody who knows everything already.
 fn start() -> Vec<Step> {
     vec![
-        until(Mode::Title), wait(0.4), tap(Control::Use), until(Mode::Story), wait(0.3), tap(Control::Back), until(Mode::World),
+        until(Mode::Title),
         act(|w| {
             let mut play = w.resource_mut::<Play>();
             let finds = Material::ALL.map(Material::id);
             ["cherry", "washed", "green", "roasted", "cup", "furniture", "seed"].into_iter().chain(finds).for_each(|thing| play.learn(thing));
         }),
-        // The note about the first roasted beans may already be open.
-        Box::new(|world, t| {
-            key(world, Control::Use, t % 0.3 < 0.06);
-            t > 0.6 && t % 0.3 > 0.15 && *world.resource::<State<Mode>>().get() == Mode::World
-        }),
+        wait(0.4), tap(Control::Use), until(Mode::Story), wait(0.3), tap(Control::Back), until(Mode::World), wait(0.2),
     ]
 }
 
@@ -204,24 +208,27 @@ fn story() -> Vec<Step> {
     use Control::*;
     let mut steps = vec![until(Mode::Title), wait(1.5), shot("story_title"), tap(Down), tap(Use), wait(0.4), shot("story_settings"), tap(Back), wait(0.3), tap(Use), until(Mode::Story)];
     for name in ["story_1", "story_2", "story_3", "story_4", "story_5", "story_6"] {
-        steps.extend([wait(1.2), tap(Use), wait(0.2), shot(name), tap(Use)]);
+        steps.extend([wait(1.0), shot(name), tap(Use)]);
     }
-    steps.extend([
-        until(Mode::World), until(Mode::Talk), wait(0.3), tap(Use), wait(0.4), shot("story_note"), tap(Use), until(Mode::World), wait(3.0), shot("story_world"),
+    steps.extend([until(Mode::Talk), wait(0.6), shot("story_note"), tap(Use), until(Mode::World), wait(3.0), shot("story_world")]);
+    steps
+}
+
+fn paper() -> Vec<Step> {
+    use Control::*;
+    after_start(vec![
         act(|w| {
             let mut play = w.resource_mut::<Play>();
             Material::ALL.into_iter().for_each(|m| play.add_materials(m, 4));
             VILLAGERS.iter().for_each(|v| play.befriend(v.id, 90));
-            Material::ALL.into_iter().for_each(|m| play.learn(m.id()));
         }),
         tap(Journal), until(Mode::Notebook), wait(0.4), shot("notebook_1"), tap(Right), wait(0.3), shot("notebook_2"), tap(Right), wait(0.3), shot("notebook_3"), tap(Right), wait(0.3), shot("notebook_4"),
         tap(Right), wait(0.3), shot("notebook_5"), tap(Back), until(Mode::World), wait(0.3), tap(Map), until(Mode::Chart), wait(0.4), shot("story_map"), tap(Map), until(Mode::World), wait(0.3),
         jump(SpotKind::Board, 0), wait(0.8), tap(Use), until(Mode::Board), wait(0.4), shot("story_board"), tap(Use), wait(0.4), check("a favour was done", |p| p.coins > 20), tap(Back), until(Mode::World),
         wait(0.2), tap(Back), until(Mode::Paused), wait(0.4), shot("story_pause"), tap(Use), until(Mode::World),
-        jump(SpotKind::Home, 0), wait(0.4), tap(Use), until(Mode::Talk), check("nobody sleeps in the morning", |p| p.day == 1), wait(0.3), tap(Use), wait(0.2), tap(Use), until(Mode::World),
+        jump(SpotKind::Home, 0), wait(0.4), tap(Use), until(Mode::Talk), check("nobody sleeps in the morning", |p| p.day == 1), wait(0.5), tap(Use), until(Mode::World),
         jump(SpotKind::Bench, 0), wait(0.4), tap(Use), wait(3.0), shot("story_rest"), check("time flies on a bench", |p| p.hour > 6.35), hold(Down, 0.5), wait(0.3), shot("story_up"),
-    ]);
-    steps
+    ])
 }
 
 /// Turns with the hands along the outline of the cup.
@@ -273,7 +280,12 @@ fn craft() -> Vec<Step> {
             key(world, Down, t % 0.24 > 0.12 && t % 0.24 < 0.18);
             world.resource::<Play>().storage.is_empty() && world.resource::<Play>().decor.len() > coffee_sim::decor::starting().len() || t > 6.0
         }),
-        act(|w| { key(w, Use, false); key(w, Down, false); }), wait(0.3), shot("craft_placed"), check("the table stands in the cafe", |p| p.decor.len() == coffee_sim::decor::starting().len() + 1), tap(Back), wait(0.2), tap(Back), until(Mode::World), wait(0.3),
+        act(|w| { key(w, Use, false); key(w, Down, false); }), wait(0.3), shot("craft_placed"), check("the table stands in the cafe", |p| p.decor.len() == coffee_sim::decor::starting().len() + 1), tap(Back), until(Mode::World),
+    ])
+}
+
+fn gadgets() -> Vec<Step> {
+    after_start(vec![
         act(|w| {
             let mut play = w.resource_mut::<Play>();
             play.upgrades.extend(coffee_sim::game::Upgrade::ALL);
@@ -303,7 +315,7 @@ fn festival() -> Vec<Step> {
         jump(SpotKind::Stones, 0), wait(1.5), shot("festival_stones"), tap(Use), until(Mode::Story),
     ]);
     for name in ["festival_1", "festival_2", "festival_3", "festival_4", "festival_5", "festival_6"] {
-        steps.extend([wait(2.4), tap(Use), wait(0.2), shot(name), tap(Use)]);
+        steps.extend([wait(2.4), shot(name), tap(Use)]);
     }
     steps.extend([until(Mode::World), wait(0.6), shot("festival_after"), check("the festival has been seen", |p| p.festival_seen)]);
     steps
@@ -418,7 +430,7 @@ fn cafe() -> Vec<Step> {
             world.resource_mut::<Time<Virtual>>().set_relative_speed(speed);
             t >= 1.6
         }),
-        meet(|p| p == Phase::Ordering, Vec2::new(0.0, -62.0)), wait(1.0), shot("cafe_queue"), tap(Use), until(Mode::Talk), wait(1.6), shot("cafe_talk"), tap(Use), until(Mode::World),
+        meet(|p| p == Phase::Ordering, Vec2::new(0.0, -62.0)), wait(1.0), shot("cafe_queue"), tap(Use), until(Mode::Talk), wait(0.5), shot("cafe_talk"), tap(Use), until(Mode::World),
         wait(0.3), walk(SpotKind::Brew, 0), wait(0.2), tap(Use), until(Mode::Brew), wait(0.8), shot("cafe_menu"), tap(Use), wait(0.3),
         hold(Space, 2.62), wait(0.2), shot("cafe_tamp"), wait(0.35), tap(Space), wait(5.0), shot("cafe_shot"), tap(Space), until(Mode::Pour), pour(), shot("cafe_pour"), tap(Use), wait(0.8),
         shot("cafe_latte"), tap(Use), until(Mode::World), check("a latte is in your hands", |p| p.cup.is_some()), wait(0.5), hold(Right, 0.4), shot("cafe_carry"),

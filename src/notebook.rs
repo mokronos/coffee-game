@@ -31,7 +31,7 @@ pub fn plugin(app: &mut App) {
 
 fn open(mut commands: Commands, ui: Ui, mut sounds: Sounds) {
     sounds.play("page");
-    let (_, node) = ui.window(1060.0, 720.0);
+    let (_, node) = ui.window(1200.0, 770.0);
     commands.spawn((DespawnOnExit(Mode::Notebook), Paper, ui.frame(true), node));
 }
 

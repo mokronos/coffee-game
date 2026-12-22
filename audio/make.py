@@ -51,7 +51,7 @@ def level(x, target, ceiling):
 
 
 def encode(name, x, quality, ring):
-    n, lead = ring_length(x.shape[-1]), 65536
+    n, lead = ring_length(x.shape[-1]), 32768
     if ring:
         if n != x.shape[-1]:
             x = np.fft.irfft(np.fft.rfft(x), n) * n / x.shape[-1]
@@ -59,7 +59,10 @@ def encode(name, x, quality, ring):
     command = ["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", str(x.ndim), "-i", "-", "-c:a", "libvorbis",
                "-q:a", str(quality), "-fflags", "+bitexact", "-flags", "+bitexact", "-f", "ogg", "-"]
     data = subprocess.run(command, input=np.ascontiguousarray(x.T).astype("<f4").tobytes(), capture_output=True, check=True).stdout
-    (OUT / f"{name}.ogg").write_bytes(cut(data, lead, n) if ring else data)
+    if ring:
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", "-", "-f", "f32le", "-"], input=data, capture_output=True, check=True).stdout
+        data = cut(data, np.frombuffer(raw, "<f4").reshape(-1, x.ndim).T, lead, n)
+    (OUT / f"{name}.ogg").write_bytes(data)
 
 
 KINDS = [(EFFECTS, one_shot, 4, False), (LOOPS, loop, 4, True), (AMBIENCE, ambience, 3, True), (MUSIC, music, 4, True)]

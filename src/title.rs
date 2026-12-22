@@ -6,13 +6,18 @@ use crate::{
     Mode, Play,
     controls::{Control, Controls},
     list::List,
+    player::Focus,
     save,
     settings::{STEPS, Settings, TEXT_SPEEDS},
+    sky::Moment,
     sound::Sounds,
     ui::{CREAM, GOLD, INK, SHADE, SOFT, Ui, spacer},
 };
 
 pub const NAME: &str = "The Last Stop";
+/// The cafe with its lights on, a little to the right of the menu.
+const VIEW: Vec2 = Vec2::new(1296.0, 744.0);
+const EVENING: f32 = 18.9;
 
 #[derive(Resource, Default, Clone, Copy, PartialEq)]
 enum Page {
@@ -61,7 +66,16 @@ const KEYS: [(&str, &str); 12] = [
 ];
 
 pub fn plugin(app: &mut App) {
-    app.init_resource::<Page>();
+    app.init_resource::<Page>()
+        .add_systems(OnEnter(Mode::Title), |mut moment: ResMut<Moment>, mut focus: ResMut<Focus>| {
+            moment.0 = Some(EVENING);
+            focus.jump((VIEW, 1.0));
+        })
+        .add_systems(OnExit(Mode::Title), |mut moment: ResMut<Moment>, mut focus: ResMut<Focus>| {
+            moment.0 = None;
+            focus.on = None;
+        })
+        .add_systems(Update, (|time: Res<Time>, mut focus: ResMut<Focus>| focus.on = Some((VIEW + Vec2::X * 26.0 * (time.elapsed_secs() * 0.1).sin(), 1.0))).run_if(in_state(Mode::Title)));
     for mode in [Mode::Title, Mode::Paused] {
         app.add_systems(OnEnter(mode), open).add_systems(Update, (choose, draw).chain().run_if(in_state(mode)));
     }
@@ -186,16 +200,22 @@ fn draw(mut commands: Commands, ui: Ui, mode: Res<State<Mode>>, page: Res<Page>,
     }
     let title = **mode == Mode::Title;
     commands.entity(sheet.0).despawn_children().with_children(|cover| {
-        if title {
-            cover.spawn(Node { position_type: PositionType::Absolute, top: px(70), width: percent(100), flex_direction: FlexDirection::Column, align_items: AlignItems::Center, ..default() }).with_children(|head| {
+        let main = *page == Page::Main;
+        if title && main {
+            cover.spawn(Node { position_type: PositionType::Absolute, top: px(60), left: px(90), flex_direction: FlexDirection::Column, ..default() }).with_children(|head| {
                 head.spawn((ui.text(NAME, 128.0, CREAM), TextShadow { offset: Vec2::splat(6.0), color: INK }));
-                head.spawn((ui.text("A coffee shop at the end of the line", 32.0, GOLD), TextShadow { offset: Vec2::splat(3.0), color: INK }));
+                head.spawn((ui.text("A coffee shop at the end of the line", 34.0, GOLD), TextShadow { offset: Vec2::splat(3.0), color: INK }));
             });
         }
-        let main = *page == Page::Main;
-        let (width, height) = if main { (480.0, 380.0) } else { (760.0, 560.0) };
+        let (width, height) = match *page {
+            Page::Main => (430.0, 130.0 + 50.0 * choices(**mode, *page).len() as f32),
+            Page::Settings => (700.0, 640.0),
+            Page::Keys => (720.0, 560.0),
+            Page::StartOver => (620.0, 330.0),
+        };
+        let height = if title && main { height - 55.0 } else { height };
         let (frame, node) = ui.window(width, height);
-        let node = Node { top: px(if title && main { 350.0 } else if title { 240.0 } else { (810.0 - height) / 2.0 }), ..node };
+        let node = if title { Node { left: px(80), top: px(if main { 270.0 } else { 85.0 }), ..node } } else { node };
         cover.spawn((frame, node)).with_children(|panel| {
             let heading = match *page {
                 Page::Main if title => "",

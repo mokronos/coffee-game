@@ -1,0 +1,100 @@
+{
+ "frames": [
+  {
+   "filename": "rake_beetle 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 26
+   },
+   "duration": 100
+  },
+  {
+   "filename": "rake_beetle 1.aseprite",
+   "frame": {
+    "x": 32,
+    "y": 0,
+    "w": 32,
+    "h": 26
+   },
+   "duration": 100
+  },
+  {
+   "filename": "rake_beetle 2.aseprite",
+   "frame": {
+    "x": 64,
+    "y": 0,
+    "w": 32,
+    "h": 26
+   },
+   "duration": 100
+  },
+  {
+   "filename": "rake_beetle 3.aseprite",
+   "frame": {
+    "x": 96,
+    "y": 0,
+    "w": 32,
+    "h": 26
+   },
+   "duration": 100
+  },
+  {
+   "filename": "rake_beetle 4.aseprite",
+   "frame": {
+    "x": 128,
+    "y": 0,
+    "w": 32,
+    "h": 26
+   },
+   "duration": 100
+  },
+  {
+   "filename": "rake_beetle 5.aseprite",
+   "frame": {
+    "x": 160,
+    "y": 0,
+    "w": 32,
+    "h": 26
+   },
+   "duration": 100
+  },
+  {
+   "filename": "rake_beetle 6.aseprite",
+   "frame": {
+    "x": 192,
+    "y": 0,
+    "w": 32,
+    "h": 26
+   },
+   "duration": 100
+  },
+  {
+   "filename": "rake_beetle 7.aseprite",
+   "frame": {
+    "x": 224,
+    "y": 0,
+    "w": 32,
+    "h": 26
+   },
+   "duration": 100
+  }
+ ],
+ "meta": {
+  "image": "rake_beetle.png",
+  "size": {
+   "w": 256,
+   "h": 26
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "walk",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ]
+ }
+}

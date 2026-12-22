@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "notice_board 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 56,
+    "h": 60
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "notice_board.png",
+  "size": {
+   "w": 56,
+   "h": 60
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "board",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

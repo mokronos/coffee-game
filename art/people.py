@@ -10,7 +10,7 @@ HAIR = {
     "auburn": None, "black": ("1c1a2b", "2c2a40", "45425f", "6a6788"), "brown": ("32201f", "4f3129", "704738", "94654a"),
     "blond": ("8a5a2c", "c08a3a", "e6b95a", "f8e08c"), "grey": ("5b5a70", "85849a", "b2b1c0", "dddce4"), "white": ("8d8ba2", "bab9c8", "dedde6", "fafafa"),
     "red": ("6b2418", "a63c20", "d5622c", "f29550"), "blue": ("24386b", "35589a", "5686c4", "8cb8e4"), "pink": ("7c2f5e", "b34d84", "de7aa9", "f7b2cc"),
-    "green": ("1f4a42", "2f7059", "4f9c70", "86c98f"),
+    "green": ("1f4a42", "2f7059", "4f9c70", "86c98f"), "silver": ("7884a0", "a9b6ca", "d3dce6", "ffffff"),
 }
 SKIN = {
     "fair": None, "tan": ("7a4334", "b97348", "dfa06c", "f2c191"), "brown": ("4d2a25", "7f4a34", "a86a48", "c98d64"), "deep": ("3b1e20", "68392f", "93593f", "b0785a"),
@@ -45,6 +45,17 @@ def _key(look):
 
 def _extras(c, look, view, hx, hy, key):
     """Hats, buns, beards and glasses, on top of the 14x15 head at hx, hy."""
+    if look.get("waves"):  # loose wavy hair, under the hat
+        p = Canvas(W, H)
+        rows = {"down": ((-1, 2), (-1, 2), (-2, 3), (-2, 3), (-1, 2), (-1, 3), (-2, 4), (-2, 3), (-1, 2)), "side": ((0, 6), (0, 6), (-1, 6), (-1, 6), (0, 6), (0, 5), (-1, 5), (-1, 5), (0, 4), (1, 2)),
+                "up": ((0, 14), (0, 14), (0, 14), (1, 12), (1, 12), (0, 13), (1, 12), (2, 10), (3, 8), (5, 3))}[view]
+        for j, (x, w) in enumerate(rows):
+            for i in range(w):
+                shade = "J" if i == (j // 2) % 2 or (view == "up" and i in (3 + (j // 3) % 2, 8 + (j // 3) % 2)) else "h" if i == w - 1 or (view == "up" and i in (6 + (j // 3) % 2, 10)) else "H"
+                p.px(hx + x + i, hy + 7 + j, key[shade])
+                if view == "down":
+                    p.px(hx + 13 - x - i, hy + 7 + j, key["h" if i == 0 else "J" if i == w - 1 else "H"])
+        c.blit(p.outline())
     p = Canvas(W, H)
     kind = look.get("top")
     if kind == "straw":
@@ -67,6 +78,11 @@ def _extras(c, look, view, hx, hy, key):
         p.rect(hx - 1, hy + 1, 14, 4, col); p.rect(hx + 1, hy, 9, 1, _dark(col, 1.25)); p.rect(hx, hy + 1, 5, 1, _dark(col, 1.25)); p.rect(hx, hy + 5, 13, 1, _dark(col, 0.65)); p.px(hx + 6, hy - 1, col)
     elif kind == "bun":
         p.rect(hx + (4 if view != "side" else 0), hy - 3, 6, 4, key["H"]); p.rect(hx + (5 if view != "side" else 1), hy - 3, 3, 1, key["J"])
+    elif kind == "travel":  # floppy felt hat with a sea-blue band
+        p.rect(hx - 3, hy + 5, 20, 2, "a8784e"); p.rect(hx - 4, hy + 6, 22, 2, "8f6242"); p.rect(hx - 3, hy + 5, 9, 1, "cf9d68"); p.rect(hx - 4, hy + 7, 22, 1, "6b4632")
+        p.rect(hx + 1, hy + 1, 12, 4, "b98253"); p.rect(hx + 2, hy, 4, 1, "cf9d68"); p.rect(hx + 8, hy, 4, 1, "cf9d68"); p.rect(hx + 1, hy + 1, 4, 2, "cf9d68"); p.rect(hx + 11, hy + 1, 2, 3, "8f6242")
+        p.rect(hx + 1, hy + 3, 12, 2, look.get("trim", "3d5a94")); p.rect(hx + 1, hy + 3, 4, 1, _dark(look.get("trim", "3d5a94"), 1.35))
+        p.rect(hx + (11 if view != "side" else 3), hy, 1, 4, "fffaea"); p.px(hx + (12 if view != "side" else 2), hy - 1, "fffaea")  # gull feather
     p.outline() if kind else None
     c.blit(p)
     f = Canvas(W, H)
@@ -93,6 +109,32 @@ def _extras(c, look, view, hx, hy, key):
             c.rect(hx + 9, hy + 9, 4, 1, "ink"); c.rect(hx + 9, hy + 12, 4, 1, "ink"); c.rect(hx + 9, hy + 9, 1, 4, "ink"); c.rect(hx + 12, hy + 9, 1, 4, "ink")
 
 
+def _coat(c, look, view, x, y, stride):
+    """Open knee-length coat and a scarf, over torso and thighs. x, y: top left of the torso."""
+    col, scarf = look["coat"], look["scarf"]
+    p = Canvas(W, H)
+    s = round(stride)
+    if view == "down":
+        apron = look["apron"]
+        p.rect(x + 3, y + 2, 6, 7, apron); p.rect(x + 8, y + 2, 1, 7, _dark(apron, 0.82)); p.rect(x + 3, y + 8, 6, 1, _dark(apron, 0.82)); p.rect(x + 4, y + 5, 3, 1, _dark(apron, 0.7))
+        for i, side in enumerate((1, 9)):
+            p.rect(x + side - (1 if i == 0 and s < 0 else 0), y + 3, 2, 8, col if i == 0 else _dark(col, 0.72))
+        p.rect(x + 1, y + 3, 1, 8, _dark(col, 1.2))
+    elif view == "up":
+        p.rect(x + 1, y + 1, 10, 10, col); p.rect(x + 1, y + 1, 2, 10, _dark(col, 1.2)); p.rect(x + 9, y + 1, 2, 10, _dark(col, 0.72)); p.rect(x + 6, y + 6, 1, 5, _dark(col, 0.6)); p.rect(x + 3, y + 5, 6, 1, _dark(col, 0.72))
+    else:
+        p.rect(x + 2 - max(0, s), y + 3, 5, 8, col); p.rect(x + 2 - max(0, s), y + 3, 1, 8, _dark(col, 1.2)); p.rect(x + 6, y + 3, 1, 8, _dark(col, 0.72))
+    c.blit(p.outline())
+    p = Canvas(W, H)
+    if view == "side":
+        p.rect(x + 3, y, 6, 2, scarf); p.rect(x + 7, y + 2, 2, 3, _dark(scarf, 0.82))
+    else:
+        p.rect(x + 2, y, 8, 2, scarf); p.rect(x + 2, y, 3, 1, _dark(scarf, 1.15))
+        if view == "down":
+            p.rect(x + 7, y + 2, 2, 2, _dark(scarf, 0.82))
+    c.blit(p.outline())
+
+
 def person(look, view, stride=0.0, lift=(0, 0), bob=0, lean=0, blink=False, arms=None, sit=False):
     """stride -1..1 swings the limbs; lift raises the left and right foot; arms overrides (left dy, right dy, forward)."""
     key = _key(look)
@@ -108,8 +150,10 @@ def person(look, view, stride=0.0, lift=(0, 0), bob=0, lean=0, blink=False, arms
         else:
             c.ascii(11, 31, LEG, key); c.ascii(16, 31, LEG, key, flip=True)
         left, right = (-round(2 * stride), round(2 * stride)) if arms is None else arms[:2]
+        c.ascii(10, 18 + y, TORSO_DOWN if view == "down" else TORSO_UP, key) if look.get("coat") else None
+        _coat(c, look, view, 10, 18 + y, stride) if look.get("coat") else None
         c.ascii(8, 18 + y + left, ARM, key); c.ascii(20, 18 + y + right, ARM, key, flip=True)
-        c.ascii(10, 18 + y, TORSO_DOWN if view == "down" else TORSO_UP, key)
+        c.ascii(10, 18 + y, TORSO_DOWN if view == "down" else TORSO_UP, key) if not look.get("coat") else None
         c.ascii(9, 4 + y + (1 if lean else 0), {"down": HEAD_BLINK if blink else HEAD_DOWN, "up": HEAD_UP}[view], key)
         _extras(c, look, view, 9, 4 + y + (1 if lean else 0), key)
     else:
@@ -123,6 +167,7 @@ def person(look, view, stride=0.0, lift=(0, 0), bob=0, lean=0, blink=False, arms
         if arms is None:
             c.ascii(back + fx, 19 + y, ARM, key)
         c.ascii(10 + fx, 18 + y, TORSO_SIDE, key)
+        _coat(c, look, view, 10 + fx, 18 + y, stride) if look.get("coat") else None
         c.ascii(front + fx, 19 + y + dy, ARM, key)
         c.ascii(8 + round(fx * 1.6), 4 + y, HEAD_SIDE, key)
         _extras(c, look, view, 8 + round(fx * 1.6), 4 + y, key)
@@ -183,6 +228,8 @@ def player():
     out |= {"work_right": (9, side), "work_left": (9, [f.flip() for f in side]),
             "work_down": (9, [person(look, "down", bob=b, arms=(a, a, 0)) for a, b in ((-4, -1), (-1, 0), (2, 1), (1, 0))]),
             "work_up": (9, [person(look, "up", bob=b, arms=(a, a, 0)) for a, b in ((-4, -1), (-2, 0), (1, 1), (0, 0))])}
+    # on a bench: breathe, look up with closed eyes, swing the arms a little
+    out["sit"] = (4, [person(look, "down", bob=b, sit=True, arms=(a, a, 0), blink=e) for a, b, e in ((0, 0, False), (0, 0, False), (0, 1, False), (0, 1, True), (0, 1, True), (0, 0, False), (0, 0, False), (-1, 0, False))])
     out["cheer"] = (8, [person(look, "down", bob=b, arms=(a, a, 0), blink=b < 0) for a, b in ((-2, 1), (-7, -3), (-8, -4), (-7, -3))])
     for tag in ("walk_down", "walk_up", "walk_right", "walk_left"):
         view = {"walk_down": "down", "walk_up": "up"}.get(tag, "side")
@@ -220,6 +267,7 @@ VILLAGERS = {
     "juno": {"hair": "blue", "skin": "deep", "top": "cap", "trim": "e5735a", "shirt": "e5735a", "apron": "f2a65a", "trousers": "2f4a5a"},
     "basil": {"hair": "brown", "skin": "tan", "beard": True, "top": "straw", "trim": "4f8f5a", "shirt": "4f8f5a", "apron": "d8c08a", "trousers": "6b4a35"},
 }
+ALMA = {"hair": "silver", "skin": "tan", "waves": True, "top": "travel", "trim": "2f6f9f", "shirt": "3f7fae", "coat": "3f7fae", "scarf": "e5735a", "apron": "f3e2bd", "trousers": "4a4660"}
 VISITORS = [
     {"hair": "blond", "long": True, "shirt": "7fb7a3", "apron": "7fb7a3", "trousers": "4a5a7a"},
     {"hair": "black", "skin": "tan", "shirt": "4a5a8f", "apron": "3d4a78", "trousers": "3a3548", "glasses": True},
@@ -241,7 +289,7 @@ def portrait(look):
 
 
 def portraits():
-    return {"faces": (1, [portrait(v) for v in VILLAGERS.values()] + [portrait(v) for v in VISITORS])}
+    return {"faces": (1, [portrait(v) for v in VILLAGERS.values()] + [portrait(v) for v in VISITORS] + [portrait(ALMA)])}
 
 
-PEOPLE = {"player": player, "portraits": portraits, **{k: _npc(v) for k, v in VILLAGERS.items()}, **{f"visitor{i}": _npc(v) for i, v in enumerate(VISITORS)}}
+PEOPLE = {"player": player, "portraits": portraits, "alma": _npc(ALMA), **{k: _npc(v) for k, v in VILLAGERS.items()}, **{f"visitor{i}": _npc(v) for i, v in enumerate(VISITORS)}}

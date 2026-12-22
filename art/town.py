@@ -530,7 +530,24 @@ def chalkboard():
     return {"boards": (1, out)}
 
 
+def notice_board():
+    c = Canvas(56, 60)
+    _shadow(c, 28, 56, 22, 3)
+    b = Canvas(56, 60)
+    for x in (6, 46):
+        b.rect(x, 14, 4, 43, "wood2"); b.rect(x, 14, 1, 43, "wood4")
+    _shingles(b, 1, 2, 54, 12, "red", lambda k: round(5 * (1 - k)), 2)
+    b.rect(5, 16, 46, 26, "wood3"); b.rect(5, 16, 46, 1, "wood5"); b.rect(5, 41, 46, 1, "wood1"); b.rect(7, 18, 42, 22, "dirt3")
+    c.blit(b.outline())
+    for x, y, w, h, pin in ((9, 20, 12, 15, "red3"), (23, 22, 10, 12, "gold2"), (35, 19, 12, 17, "blue2")):
+        c.rect(x + 1, y + 1, w, h, "wood1"); c.rect(x, y, w, h, "cream4"); c.rect(x, y + h - 1, w, 1, "cream2"); c.rect(x + w // 2, y, 2, 2, pin)
+        for j in range(4, h - 3, 3):
+            c.rect(x + 2, y + j, w - 4 - j % 2 * 2, 1, "cream1")
+    return {"board": (1, [c])}
+
+
 TOWN = {
+    "notice_board": notice_board,
     "back_bar": back_bar, "grinder": grinder, "well": well, "chalkboard": chalkboard,
     "cafe_wall": cafe_wall, "cafe_front": cafe_front, "counter": counter, "cottage": cottage, "roast_shed": roast_shed, "sack": sack,
     "crate": crate, "barrel": barrel, "fence": fence, "lantern": lantern, "sign": sign, "stall": stall, "water_mill": water_mill, "drying_bed": drying_bed, "plot": plot,

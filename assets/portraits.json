@@ -149,12 +149,22 @@
     "h": 24
    },
    "duration": 1000
+  },
+  {
+   "filename": "portraits 15.aseprite",
+   "frame": {
+    "x": 360,
+    "y": 0,
+    "w": 24,
+    "h": 24
+   },
+   "duration": 1000
   }
  ],
  "meta": {
   "image": "portraits.png",
   "size": {
-   "w": 360,
+   "w": 384,
    "h": 24
   },
   "scale": "1",
@@ -162,7 +172,7 @@
    {
     "name": "faces",
     "from": 0,
-    "to": 14,
+    "to": 15,
     "direction": "forward"
    }
   ]

@@ -1,0 +1,278 @@
+{
+ "frames": [
+  {
+   "filename": "potted_plant 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 44,
+    "h": 56
+   },
+   "duration": 200
+  },
+  {
+   "filename": "potted_plant 1.aseprite",
+   "frame": {
+    "x": 44,
+    "y": 0,
+    "w": 44,
+    "h": 56
+   },
+   "duration": 200
+  },
+  {
+   "filename": "potted_plant 2.aseprite",
+   "frame": {
+    "x": 88,
+    "y": 0,
+    "w": 44,
+    "h": 56
+   },
+   "duration": 200
+  },
+  {
+   "filename": "potted_plant 3.aseprite",
+   "frame": {
+    "x": 132,
+    "y": 0,
+    "w": 44,
+    "h": 56
+   },
+   "duration": 200
+  },
+  {
+   "filename": "potted_plant 4.aseprite",
+   "frame": {
+    "x": 176,
+    "y": 0,
+    "w": 44,
+    "h": 56
+   },
+   "duration": 200
+  },
+  {
+   "filename": "potted_plant 5.aseprite",
+   "frame": {
+    "x": 220,
+    "y": 0,
+    "w": 44,
+    "h": 56
+   },
+   "duration": 200
+  },
+  {
+   "filename": "potted_plant 6.aseprite",
+   "frame": {
+    "x": 264,
+    "y": 0,
+    "w": 44,
+    "h": 56
+   },
+   "duration": 200
+  },
+  {
+   "filename": "potted_plant 7.aseprite",
+   "frame": {
+    "x": 308,
+    "y": 0,
+    "w": 44,
+    "h": 56
+   },
+   "duration": 200
+  },
+  {
+   "filename": "potted_plant 8.aseprite",
+   "frame": {
+    "x": 352,
+    "y": 0,
+    "w": 44,
+    "h": 56
+   },
+   "duration": 200
+  },
+  {
+   "filename": "potted_plant 9.aseprite",
+   "frame": {
+    "x": 396,
+    "y": 0,
+    "w": 44,
+    "h": 56
+   },
+   "duration": 200
+  },
+  {
+   "filename": "potted_plant 10.aseprite",
+   "frame": {
+    "x": 440,
+    "y": 0,
+    "w": 44,
+    "h": 56
+   },
+   "duration": 200
+  },
+  {
+   "filename": "potted_plant 11.aseprite",
+   "frame": {
+    "x": 484,
+    "y": 0,
+    "w": 44,
+    "h": 56
+   },
+   "duration": 200
+  },
+  {
+   "filename": "potted_plant 12.aseprite",
+   "frame": {
+    "x": 528,
+    "y": 0,
+    "w": 44,
+    "h": 56
+   },
+   "duration": 200
+  },
+  {
+   "filename": "potted_plant 13.aseprite",
+   "frame": {
+    "x": 572,
+    "y": 0,
+    "w": 44,
+    "h": 56
+   },
+   "duration": 200
+  },
+  {
+   "filename": "potted_plant 14.aseprite",
+   "frame": {
+    "x": 616,
+    "y": 0,
+    "w": 44,
+    "h": 56
+   },
+   "duration": 200
+  },
+  {
+   "filename": "potted_plant 15.aseprite",
+   "frame": {
+    "x": 660,
+    "y": 0,
+    "w": 44,
+    "h": 56
+   },
+   "duration": 200
+  },
+  {
+   "filename": "potted_plant 16.aseprite",
+   "frame": {
+    "x": 704,
+    "y": 0,
+    "w": 44,
+    "h": 56
+   },
+   "duration": 200
+  },
+  {
+   "filename": "potted_plant 17.aseprite",
+   "frame": {
+    "x": 748,
+    "y": 0,
+    "w": 44,
+    "h": 56
+   },
+   "duration": 200
+  },
+  {
+   "filename": "potted_plant 18.aseprite",
+   "frame": {
+    "x": 792,
+    "y": 0,
+    "w": 44,
+    "h": 56
+   },
+   "duration": 200
+  },
+  {
+   "filename": "potted_plant 19.aseprite",
+   "frame": {
+    "x": 836,
+    "y": 0,
+    "w": 44,
+    "h": 56
+   },
+   "duration": 200
+  },
+  {
+   "filename": "potted_plant 20.aseprite",
+   "frame": {
+    "x": 880,
+    "y": 0,
+    "w": 44,
+    "h": 56
+   },
+   "duration": 200
+  },
+  {
+   "filename": "potted_plant 21.aseprite",
+   "frame": {
+    "x": 924,
+    "y": 0,
+    "w": 44,
+    "h": 56
+   },
+   "duration": 200
+  },
+  {
+   "filename": "potted_plant 22.aseprite",
+   "frame": {
+    "x": 968,
+    "y": 0,
+    "w": 44,
+    "h": 56
+   },
+   "duration": 200
+  },
+  {
+   "filename": "potted_plant 23.aseprite",
+   "frame": {
+    "x": 1012,
+    "y": 0,
+    "w": 44,
+    "h": 56
+   },
+   "duration": 200
+  }
+ ],
+ "meta": {
+  "image": "potted_plant.png",
+  "size": {
+   "w": 1056,
+   "h": 56
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "red",
+    "from": 0,
+    "to": 5,
+    "direction": "forward"
+   },
+   {
+    "name": "teal",
+    "from": 6,
+    "to": 11,
+    "direction": "forward"
+   },
+   {
+    "name": "blue",
+    "from": 12,
+    "to": 17,
+    "direction": "forward"
+   },
+   {
+    "name": "gold",
+    "from": 18,
+    "to": 23,
+    "direction": "forward"
+   }
+  ]
+ }
+}

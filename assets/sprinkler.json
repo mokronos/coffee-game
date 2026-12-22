@@ -1,0 +1,96 @@
+{
+ "frames": [
+  {
+   "filename": "sprinkler 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 28,
+    "h": 40
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "sprinkler 1.aseprite",
+   "frame": {
+    "x": 28,
+    "y": 0,
+    "w": 28,
+    "h": 40
+   },
+   "duration": 83
+  },
+  {
+   "filename": "sprinkler 2.aseprite",
+   "frame": {
+    "x": 56,
+    "y": 0,
+    "w": 28,
+    "h": 40
+   },
+   "duration": 83
+  },
+  {
+   "filename": "sprinkler 3.aseprite",
+   "frame": {
+    "x": 84,
+    "y": 0,
+    "w": 28,
+    "h": 40
+   },
+   "duration": 83
+  },
+  {
+   "filename": "sprinkler 4.aseprite",
+   "frame": {
+    "x": 112,
+    "y": 0,
+    "w": 28,
+    "h": 40
+   },
+   "duration": 83
+  },
+  {
+   "filename": "sprinkler 5.aseprite",
+   "frame": {
+    "x": 140,
+    "y": 0,
+    "w": 28,
+    "h": 40
+   },
+   "duration": 83
+  },
+  {
+   "filename": "sprinkler 6.aseprite",
+   "frame": {
+    "x": 168,
+    "y": 0,
+    "w": 28,
+    "h": 40
+   },
+   "duration": 83
+  }
+ ],
+ "meta": {
+  "image": "sprinkler.png",
+  "size": {
+   "w": 196,
+   "h": 40
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "idle",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   },
+   {
+    "name": "spray",
+    "from": 1,
+    "to": 6,
+    "direction": "forward"
+   }
+  ]
+ }
+}

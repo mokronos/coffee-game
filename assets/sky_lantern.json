@@ -1,0 +1,80 @@
+{
+ "frames": [
+  {
+   "filename": "sky_lantern 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 18,
+    "h": 26
+   },
+   "duration": 167
+  },
+  {
+   "filename": "sky_lantern 1.aseprite",
+   "frame": {
+    "x": 18,
+    "y": 0,
+    "w": 18,
+    "h": 26
+   },
+   "duration": 167
+  },
+  {
+   "filename": "sky_lantern 2.aseprite",
+   "frame": {
+    "x": 36,
+    "y": 0,
+    "w": 18,
+    "h": 26
+   },
+   "duration": 167
+  },
+  {
+   "filename": "sky_lantern 3.aseprite",
+   "frame": {
+    "x": 54,
+    "y": 0,
+    "w": 18,
+    "h": 26
+   },
+   "duration": 167
+  },
+  {
+   "filename": "sky_lantern 4.aseprite",
+   "frame": {
+    "x": 72,
+    "y": 0,
+    "w": 18,
+    "h": 26
+   },
+   "duration": 167
+  },
+  {
+   "filename": "sky_lantern 5.aseprite",
+   "frame": {
+    "x": 90,
+    "y": 0,
+    "w": 18,
+    "h": 26
+   },
+   "duration": 167
+  }
+ ],
+ "meta": {
+  "image": "sky_lantern.png",
+  "size": {
+   "w": 108,
+   "h": 26
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "glow",
+    "from": 0,
+    "to": 5,
+    "direction": "forward"
+   }
+  ]
+ }
+}

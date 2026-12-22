@@ -1,0 +1,60 @@
+{
+ "frames": [
+  {
+   "filename": "nail 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 14,
+    "h": 34
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "nail 1.aseprite",
+   "frame": {
+    "x": 14,
+    "y": 0,
+    "w": 14,
+    "h": 34
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "nail 2.aseprite",
+   "frame": {
+    "x": 28,
+    "y": 0,
+    "w": 14,
+    "h": 34
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "nail 3.aseprite",
+   "frame": {
+    "x": 42,
+    "y": 0,
+    "w": 14,
+    "h": 34
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "nail.png",
+  "size": {
+   "w": 56,
+   "h": 34
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "nail",
+    "from": 0,
+    "to": 3,
+    "direction": "forward"
+   }
+  ]
+ }
+}

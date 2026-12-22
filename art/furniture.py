@@ -306,7 +306,67 @@ def barrel_table():
     return {"table": (1, out)}
 
 
+def _monstera(c, x, y, ang, size, tone):
+    """Broad heart-shaped leaf with deep splits; blue-green, unlike the coffee bushes."""
+    l = Canvas(c.w, c.h)
+    ca, sa = math.cos(ang), math.sin(ang)
+    for j in range(c.h):
+        for i in range(c.w):
+            u = ((i - x) * ca + (j - y) * sa) / size
+            v = (-(i - x) * sa + (j - y) * ca) / size
+            if not -0.18 <= u <= 1:
+                continue
+            half = 0.60 * math.sqrt(max(0, 1 - ((u - 0.30) / 0.72) ** 2)) * (1 if u < 0.4 else 1 - 0.35 * (u - 0.4))
+            if abs(v) > half or (u < 0 and abs(v) < 0.10):
+                continue
+            rib = (u - abs(v) * 0.55) % 0.29
+            if abs(v) > half * 0.42 and rib < 0.1 and 0 < u < 0.9:
+                continue  # split between the lobes
+            top = v * (1 if ca >= 0 else -1) < 0
+            s = tone + (1 if top else 0) + (1 if abs(v) < 0.05 and u > 0 else 0) + (1 if top and rib > 0.2 else 0)
+            l.px(i, j, f"pine{max(1, min(5, s))}")
+    c.blit(l.outline("pine0"))
+
+
+def potted_plant():
+    """Monstera in a glazed pot. Purely for looks: nothing on it to pick."""
+    leaves = [  # tip of the stalk, direction, size, tone; back to front
+        (15, 18, -140, 13, 2), (29, 17, -40, 13, 2), (22, 17, -92, 15, 3), (14, 28, 165, 12, 2), (30, 27, 17, 12, 2), (23, 32, -80, 11, 3),
+    ]
+    tags = {}
+    for color in COLORS:
+        dark, base, light, shine = SHADES[color]
+        frames = []
+        for f in range(6):
+            c = Canvas(44, 56)
+            _shadow(c, 22, 52, 12, 3)
+            for i, (x, y, ang, size, tone) in enumerate(leaves):
+                s = math.sin(TAU * f / 6 + i * 0.7) * (1 - y / 60)
+                x, y = x + s * 1.3, y + abs(s) * 0.5
+                stalk = Canvas(44, 56)
+                for d in range(2):
+                    stalk.line(22 + d, 39, (22 + x) / 2 + d, (y + 30) / 2, "pine3" if d == 0 else "pine2"); stalk.line((22 + x) / 2 + d, (y + 30) / 2, x + d, y, "pine3" if d == 0 else "pine2")
+                c.blit(stalk.outline("pine0"))
+                _monstera(c, x, y, math.radians(ang + s * 5), size, tone)
+            b = Canvas(44, 56)
+            for y in range(38, 53):
+                half = 9.5 - (y - 38) * 0.17 if y > 41 else 10.6
+                for x in range(math.ceil(21.5 - half), math.floor(21.5 + half) + 1):
+                    nx = (x - 21.5) / half
+                    b.px(x, y, shine if nx < -0.72 and y < 42 else light if nx < -0.45 else base if nx < 0.45 else dark)
+            b.rect(12, 42, 20, 1, dark)
+            for x in range(13, 31):  # raw clay foot below a wavy glaze line
+                for y in range(49 + (x * 5 % 7 > 3), 53):
+                    if b.a[y, x, 3]:
+                        b.px(x, y, "dirt3" if x < 17 else "dirt2" if x < 26 else "dirt1")
+            c.blit(b.outline())
+            c.rect(15, 44, 2, 4, shine); c.px(18, 44, shine)
+            frames.append(c)
+        tags[color] = (5, frames)
+    return tags
+
+
 FURNITURE = {
     "chair": chair, "stool": stool, "bench": bench, "table": round_table, "square_table": square_table, "barrel_table": barrel_table, "parasol": parasol, "rug": rug, "planter": planter,
-    "hedge": hedge, "lamp": lamp, "bookshelf": bookshelf, "bird_bath": bird_bath, "phonograph": phonograph,
+    "hedge": hedge, "lamp": lamp, "bookshelf": bookshelf, "bird_bath": bird_bath, "phonograph": phonograph, "potted_plant": potted_plant,
 }

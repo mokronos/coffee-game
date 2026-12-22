@@ -84,7 +84,305 @@ def icons():
                     if hit:
                         c.px(x, y, col)
         icon(f"star{i}", star)
+    for name, rows in PICTURES.items():
+        c = Canvas(16, 16)
+        c.ascii((16 - len(rows[0])) // 2, (16 - len(rows)) // 2, rows, INKS)
+        out[name] = (1, [c.outline()])
     return out
+
+
+INKS = {
+    "k": "ink", "w": "ffffff", "c": "cream3", "C": "cream2", "x": "cream1", "1": "wood1", "2": "wood2", "3": "wood3", "4": "wood4", "5": "wood5",
+    "r": "red2", "R": "red3", "q": "red1", "P": "red4", "g": "gold2", "G": "gold3", "o": "gold1", "O": "gold0", "b": "blue1", "B": "blue2", "n": "blue0", "s": "9fc0e0",
+    "l": "leaf3", "L": "leaf4", "d": "leaf2", "D": "leaf1", "m": "metal3", "M": "metal4", "i": "metal2", "I": "metal1", "t": "teal2", "T": "teal3", "u": "teal1", "U": "teal4",
+    "a": "stone2", "A": "stone3", "e": "stone4", "E": "stone5", "f": "bloom2", "F": "bloom3", "p": "bloom4", "v": "bloom0", "V": "bloom1", "y": "dirt1", "Y": "dirt3", "z": "dirt0", "Z": "dirt4", "j": "water3", "J": "water4", "W": "water5",
+}
+PICTURES = {
+    "wood": [
+        "....2333......",
+        "...2455533....",
+        "...2543452333.",
+        "...25435244441",
+        "....2555233331",
+        ".2333.22211111",
+        "24555331233332",
+        "25434523245554",
+        "25445244254345",
+        ".2555233254455",
+        "..222111.2555.",
+        "..........22..",
+    ],
+    "stone": [
+        "....eEEe......",
+        "...eEEEeA.....",
+        "..eEEeeeAa....",
+        "..eeeeAAAa....",
+        ".eAeeAAAaaee..",
+        "eEEeAAaaeEEeA.",
+        "EEeeeAaeEEeeAa",
+        "eeeeAAaeeeeAAa",
+        "eeeAAaaeeAAAaa",
+        ".AAAaaa.AAaaa.",
+    ],
+    "flower": [
+        "....pp..pp...",
+        "...pFFppFFp..",
+        "...pFFFFFFf..",
+        "..ppFFGGFFff.",
+        ".pFFFGGggFFFf",
+        ".pFFFGgggFFFf",
+        "..ffFFggFFff.",
+        "...fFFFFFFf..",
+        "...fFFffFFf..",
+        "....ff.dff...",
+        ".LL....d.....",
+        "..LLl.dd.....",
+        "...lldd......",
+    ],
+    "berry": [
+        "......d.LL..",
+        "..LLl.dLLl..",
+        "...lldddl...",
+        "..FVd..dFV..",
+        ".FfVVv.FfVVv",
+        ".fVVVvvfVVVv",
+        ".VVVvFVVVVvv",
+        "..vvFfVVvvv.",
+        "....fVVVv...",
+        "....VVVvv...",
+        ".....vvv....",
+    ],
+    "glowcap": [
+        "....WWWJ....",
+        "..WWWwWJJJ..",
+        ".WWwwWJJJJj.",
+        "WWWWWJJwJJjj",
+        "WJJJJJJJJjjj",
+        ".jjjjjjjjjj.",
+        "....cCCx....",
+        "....cCCx....",
+        ".WJ.cCCx....",
+        "WJJjcCCx....",
+        ".cC.cCCx....",
+        ".cC.CCxx....",
+    ],
+    "clay": [
+        ".....ZZZY....",
+        "...ZZZYYYYy..",
+        "..ZZYYYYYyyy.",
+        "..ZYYYyYYyyy.",
+        ".ZYYYYYyyyyz.",
+        "ZZYYYYYYyyyzz",
+        "ZYYyYYYYYyyyz",
+        "YYYYYyyYyyyzz",
+        "yyYYYyyyyyzzz",
+        ".zyyyyyyzzzz.",
+    ],
+    "kaolin": [
+        ".....wwwc....",
+        "...wwwwccEE..",
+        "..wwwwwcEEEe.",
+        "..wwwEwwEEee.",
+        ".wwwwwwEEEeA.",
+        "wwwwwwwwEEeeA",
+        "wwwEwwwwwEEeA",
+        "wwwwwEEwEEeeA",
+        "EEwwwEEEEeeAA",
+        ".AeeeeeeeAAA.",
+    ],
+    "notebook": [
+        ".rrrrrrrrr..",
+        "RRrrrrrrrrq.",
+        "Rq5555555rqc",
+        "Rq5222225rqc",
+        "Rq5555555rqc",
+        "Rq5222255rqc",
+        "Rq5555555rqc",
+        "Rqrrrrrrrrqc",
+        "RqrrrgGrrrqc",
+        "Rqrrrgorrrqc",
+        "Rqrrrrrrrrqc",
+        ".qcccccccccx",
+        "..CCCCCCCCx.",
+    ],
+    "letter": [
+        "cccccccccccccc",
+        "cxccccccccccxC",
+        "ccxccccccccxcC",
+        "cccxccccccxccC",
+        "ccccxcrrcxcccC",
+        "cccccrRRrccccC",
+        "ccccxrRrrxcccC",
+        "cccxccrrccxccC",
+        "ccxccccccccxcC",
+        "CCCCCCCCCCCCCC",
+    ],
+    "map": [
+        "55.......55...",
+        "Z555...555Z555",
+        "ZZ55555ZZZ5555",
+        "ZllZ555ZjZ5555",
+        "ZlLlZ55ZjjZ5r5",
+        "ZZll5r5ZZjZr5r",
+        "ZZZ5r55rZjjZr5",
+        "ZZZr555ZrjjZ55",
+        "ZLZ5555ZZrjrZ5",
+        "ZZZ5555ZZZjjZ5",
+        "..Z5555ZZZ.jZ5",
+        "....55ZZ.....5",
+    ],
+    "hammer": [
+        "..IMMMMm....",
+        ".MMMMMMmmi..",
+        "MMmmmmmmmii.",
+        "Im.mmmmmmiiI",
+        "....ii45iiiI",
+        ".....45.....",
+        "....542.....",
+        "....452.....",
+        "...542......",
+        "...rRq......",
+        "..rRq.......",
+        "..rRq.......",
+        "..rq........",
+    ],
+    "vase": [
+        "...TTTTT....",
+        "...ukkku....",
+        "....UTt.....",
+        "...UTTtu....",
+        "..UTTTttu...",
+        ".UwTTTTttu..",
+        ".UwTTTtttu..",
+        ".gGgGgGgGg..",
+        ".TTTTttttu..",
+        "..TTttttu...",
+        "...ttttu....",
+        "...5444.....",
+    ],
+    "pin": [
+        "...PRRR...",
+        "..PRRRrr..",
+        ".PRRwwrrq.",
+        ".RRwwwwrq.",
+        ".RRwwwwrq.",
+        ".RRrwwrrq.",
+        "..RRrrrq..",
+        "..Rrrrrq..",
+        "...rrrq...",
+        "...rrqq...",
+        "....rq....",
+        "....qq....",
+    ],
+    "check": [
+        "...........LL",
+        "..........LLl",
+        ".........LLll",
+        "LL......LLll.",
+        "LLl....LLll..",
+        "LLll..LLll...",
+        ".LLllLLll....",
+        "..LLLLll.....",
+        "...LLll......",
+        "....ll.......",
+    ],
+    "lock": [
+        "...MMMM....",
+        "..Mm..mi...",
+        "..Mk..ki...",
+        "..Mk..ki...",
+        ".GGGGGGGg..",
+        ".GggggggoO.",
+        ".GggkkggoO.",
+        ".GggkkggoO.",
+        ".GgggkggoO.",
+        ".GggggggoO.",
+        ".oooooooOO.",
+    ],
+    "clock": [
+        "...gGGGg....",
+        "..GcwwwCo...",
+        ".GcwwkwwCo..",
+        ".gwwwkwwCo..",
+        ".GwwwkwwwCo.",
+        ".gwwwkkkwCo.",
+        ".gwwwwwwwCo.",
+        ".gcwwwwwCCo.",
+        "..gCwwwCCo..",
+        "...oCCCoo...",
+        "..OO...OO...",
+    ],
+    "speaker": [
+        "....45.......",
+        "...455.....B.",
+        "..4455......B",
+        "444553......B",
+        "544553..B...B",
+        "544553...B..B",
+        "544553...B..B",
+        "544553..B...B",
+        "333442......B",
+        "..3344......B",
+        "...334.....B.",
+        "....33.......",
+    ],
+    "charm": [
+        "......G....w.",
+        ".....rRr..wGw",
+        "..w.rRRrr..w.",
+        "...rRRrrrq...",
+        "..rRRrrrrrq..",
+        ".rRRrrrrrrrq.",
+        "..cccccccCC..",
+        "..cgGccuuCC..",
+        "..cggccutCC..",
+        "..cccccutCC..",
+        "..CCCCCuuCx..",
+        ".llLlllZZlLl.",
+    ],
+    "wish": [
+        ".....W......",
+        "..w..W....w.",
+        ".....wW.....",
+        "....WwwJ....",
+        ".WWWwwwJJJj.",
+        "..WwwwwWJj..",
+        "...WwwWJj...",
+        "...WwWWJj...",
+        "..WWWJJJJj..",
+        "..WJj..jJj..",
+        ".Wj......jj.",
+        "...w........",
+    ],
+}
+
+
+def arrow():
+    """Chunky golden arrow for a goal off the screen, clockwise from east."""
+    frames = []
+    shape = [(-8, -3), (0, -3), (0, -8), (8.4, 0), (0, 8), (0, 3), (-8, 3)]
+    for i in range(8):
+        a = TAU * i / 8
+        ca, sa = math.cos(a), math.sin(a)
+        pts = [(9.5 + x * ca - y * sa, 9.5 + x * sa + y * ca) for x, y in shape]
+        b = Canvas(20, 20)
+        for y in range(20):
+            for x in range(20):
+                hit = False
+                for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]):
+                    if (y0 > y + 0.01) != (y1 > y + 0.01) and x < (x1 - x0) * (y + 0.01 - y0) / (y1 - y0) + x0:
+                        hit = not hit
+                if hit:
+                    b.px(x, y, "gold2")
+        m = b.a[:, :, 3] > 0
+        for y in range(1, 19):
+            for x in range(1, 19):
+                if m[y, x] and not (m[y - 1, x] and m[y, x - 1]):
+                    b.px(x, y, "fff6c2" if not m[y - 1, x] and not m[y, x - 1] else "gold3")
+                elif m[y, x] and not (m[y + 1, x] and m[y, x + 1]):
+                    b.px(x, y, "gold1")
+        frames.append(b.outline())
+    return {"arrow": (1, frames)}
 
 
 def bubble():
@@ -196,4 +494,4 @@ def big_cherry():
     return {"ripening": (1, out)}
 
 
-UI = {"panel": panel, "icons": icons, "bubble": bubble, "marker": marker, "glow": glow, "branch": branch, "big_cherry": big_cherry}
+UI = {"panel": panel, "icons": icons, "bubble": bubble, "marker": marker, "glow": glow, "branch": branch, "big_cherry": big_cherry, "arrow": arrow}

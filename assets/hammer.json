@@ -1,0 +1,46 @@
+{
+ "frames": [
+  {
+   "filename": "hammer 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 72,
+    "h": 64
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "hammer 1.aseprite",
+   "frame": {
+    "x": 72,
+    "y": 0,
+    "w": 72,
+    "h": 64
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "hammer.png",
+  "size": {
+   "w": 144,
+   "h": 64
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "up",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   },
+   {
+    "name": "hit",
+    "from": 1,
+    "to": 1,
+    "direction": "forward"
+   }
+  ]
+ }
+}

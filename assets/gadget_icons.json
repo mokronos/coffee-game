@@ -1,0 +1,142 @@
+{
+ "frames": [
+  {
+   "filename": "gadget_icons 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 32
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "gadget_icons 1.aseprite",
+   "frame": {
+    "x": 32,
+    "y": 0,
+    "w": 32,
+    "h": 32
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "gadget_icons 2.aseprite",
+   "frame": {
+    "x": 64,
+    "y": 0,
+    "w": 32,
+    "h": 32
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "gadget_icons 3.aseprite",
+   "frame": {
+    "x": 96,
+    "y": 0,
+    "w": 32,
+    "h": 32
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "gadget_icons 4.aseprite",
+   "frame": {
+    "x": 128,
+    "y": 0,
+    "w": 32,
+    "h": 32
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "gadget_icons 5.aseprite",
+   "frame": {
+    "x": 160,
+    "y": 0,
+    "w": 32,
+    "h": 32
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "gadget_icons 6.aseprite",
+   "frame": {
+    "x": 192,
+    "y": 0,
+    "w": 32,
+    "h": 32
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "gadget_icons 7.aseprite",
+   "frame": {
+    "x": 224,
+    "y": 0,
+    "w": 32,
+    "h": 32
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "gadget_icons.png",
+  "size": {
+   "w": 256,
+   "h": 32
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "wide_can",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   },
+   {
+    "name": "precise_grinder",
+    "from": 1,
+    "to": 1,
+    "direction": "forward"
+   },
+   {
+    "name": "second_bed",
+    "from": 2,
+    "to": 2,
+    "direction": "forward"
+   },
+   {
+    "name": "field_row",
+    "from": 3,
+    "to": 3,
+    "direction": "forward"
+   },
+   {
+    "name": "sprinkler",
+    "from": 4,
+    "to": 4,
+    "direction": "forward"
+   },
+   {
+    "name": "auto_rake",
+    "from": 5,
+    "to": 5,
+    "direction": "forward"
+   },
+   {
+    "name": "auto_mill",
+    "from": 6,
+    "to": 6,
+    "direction": "forward"
+   },
+   {
+    "name": "auto_roaster",
+    "from": 7,
+    "to": 7,
+    "direction": "forward"
+   }
+  ]
+ }
+}

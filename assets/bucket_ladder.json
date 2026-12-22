@@ -1,0 +1,100 @@
+{
+ "frames": [
+  {
+   "filename": "bucket_ladder 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 76
+   },
+   "duration": 100
+  },
+  {
+   "filename": "bucket_ladder 1.aseprite",
+   "frame": {
+    "x": 48,
+    "y": 0,
+    "w": 48,
+    "h": 76
+   },
+   "duration": 100
+  },
+  {
+   "filename": "bucket_ladder 2.aseprite",
+   "frame": {
+    "x": 96,
+    "y": 0,
+    "w": 48,
+    "h": 76
+   },
+   "duration": 100
+  },
+  {
+   "filename": "bucket_ladder 3.aseprite",
+   "frame": {
+    "x": 144,
+    "y": 0,
+    "w": 48,
+    "h": 76
+   },
+   "duration": 100
+  },
+  {
+   "filename": "bucket_ladder 4.aseprite",
+   "frame": {
+    "x": 192,
+    "y": 0,
+    "w": 48,
+    "h": 76
+   },
+   "duration": 100
+  },
+  {
+   "filename": "bucket_ladder 5.aseprite",
+   "frame": {
+    "x": 240,
+    "y": 0,
+    "w": 48,
+    "h": 76
+   },
+   "duration": 100
+  },
+  {
+   "filename": "bucket_ladder 6.aseprite",
+   "frame": {
+    "x": 288,
+    "y": 0,
+    "w": 48,
+    "h": 76
+   },
+   "duration": 100
+  },
+  {
+   "filename": "bucket_ladder 7.aseprite",
+   "frame": {
+    "x": 336,
+    "y": 0,
+    "w": 48,
+    "h": 76
+   },
+   "duration": 100
+  }
+ ],
+ "meta": {
+  "image": "bucket_ladder.png",
+  "size": {
+   "w": 384,
+   "h": 76
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "climb",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ]
+ }
+}

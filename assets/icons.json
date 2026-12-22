@@ -369,12 +369,202 @@
     "h": 16
    },
    "duration": 1000
+  },
+  {
+   "filename": "icons 37.aseprite",
+   "frame": {
+    "x": 592,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 38.aseprite",
+   "frame": {
+    "x": 608,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 39.aseprite",
+   "frame": {
+    "x": 624,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 40.aseprite",
+   "frame": {
+    "x": 640,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 41.aseprite",
+   "frame": {
+    "x": 656,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 42.aseprite",
+   "frame": {
+    "x": 672,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 43.aseprite",
+   "frame": {
+    "x": 688,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 44.aseprite",
+   "frame": {
+    "x": 704,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 45.aseprite",
+   "frame": {
+    "x": 720,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 46.aseprite",
+   "frame": {
+    "x": 736,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 47.aseprite",
+   "frame": {
+    "x": 752,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 48.aseprite",
+   "frame": {
+    "x": 768,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 49.aseprite",
+   "frame": {
+    "x": 784,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 50.aseprite",
+   "frame": {
+    "x": 800,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 51.aseprite",
+   "frame": {
+    "x": 816,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 52.aseprite",
+   "frame": {
+    "x": 832,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 53.aseprite",
+   "frame": {
+    "x": 848,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 54.aseprite",
+   "frame": {
+    "x": 864,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "icons 55.aseprite",
+   "frame": {
+    "x": 880,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
   }
  ],
  "meta": {
   "image": "icons.png",
   "size": {
-   "w": 592,
+   "w": 896,
    "h": 16
   },
   "scale": "1",
@@ -599,6 +789,120 @@
     "name": "star4",
     "from": 36,
     "to": 36,
+    "direction": "forward"
+   },
+   {
+    "name": "wood",
+    "from": 37,
+    "to": 37,
+    "direction": "forward"
+   },
+   {
+    "name": "stone",
+    "from": 38,
+    "to": 38,
+    "direction": "forward"
+   },
+   {
+    "name": "flower",
+    "from": 39,
+    "to": 39,
+    "direction": "forward"
+   },
+   {
+    "name": "berry",
+    "from": 40,
+    "to": 40,
+    "direction": "forward"
+   },
+   {
+    "name": "glowcap",
+    "from": 41,
+    "to": 41,
+    "direction": "forward"
+   },
+   {
+    "name": "clay",
+    "from": 42,
+    "to": 42,
+    "direction": "forward"
+   },
+   {
+    "name": "kaolin",
+    "from": 43,
+    "to": 43,
+    "direction": "forward"
+   },
+   {
+    "name": "notebook",
+    "from": 44,
+    "to": 44,
+    "direction": "forward"
+   },
+   {
+    "name": "letter",
+    "from": 45,
+    "to": 45,
+    "direction": "forward"
+   },
+   {
+    "name": "map",
+    "from": 46,
+    "to": 46,
+    "direction": "forward"
+   },
+   {
+    "name": "hammer",
+    "from": 47,
+    "to": 47,
+    "direction": "forward"
+   },
+   {
+    "name": "vase",
+    "from": 48,
+    "to": 48,
+    "direction": "forward"
+   },
+   {
+    "name": "pin",
+    "from": 49,
+    "to": 49,
+    "direction": "forward"
+   },
+   {
+    "name": "check",
+    "from": 50,
+    "to": 50,
+    "direction": "forward"
+   },
+   {
+    "name": "lock",
+    "from": 51,
+    "to": 51,
+    "direction": "forward"
+   },
+   {
+    "name": "clock",
+    "from": 52,
+    "to": 52,
+    "direction": "forward"
+   },
+   {
+    "name": "speaker",
+    "from": 53,
+    "to": 53,
+    "direction": "forward"
+   },
+   {
+    "name": "charm",
+    "from": 54,
+    "to": 54,
+    "direction": "forward"
+   },
+   {
+    "name": "wish",
+    "from": 55,
+    "to": 55,
     "direction": "forward"
    }
   ]

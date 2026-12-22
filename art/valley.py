@@ -490,26 +490,48 @@ def ruin():
     return {"ruins": (1, out)}
 
 
+RUNES = (  # carved one above the other
+    ("..#..", ".#.#.", "#...#", ".#.#.", "..#.."),
+    ("#...#", ".#.#.", "..#..", "..#..", "..#.."),
+    (".###.", "#...#", "#.#.#", "#..##", ".#..."),
+)
+
+
 def standing_stone():
+    """Waystone. Dark until its place is found, then the runes breathe light."""
+    h = 34
+    marks = {(14 + i, 15 + r * 8 + j) for r, rune in enumerate(RUNES) for j, row in enumerate(rune) for i, ch in enumerate(row) if ch == "#"}
     out = {}
-    for name, h, seed in (("tall", 34, 1), ("small", 22, 2)):
+    for name, n in (("dark", 1), ("lit", 8)):
         frames = []
-        for f in range(8):
+        for f in range(n):
+            glow = 0.5 + 0.5 * math.sin(TAU * f / 8)
             c = Canvas(32, 48)
             _shadow(c, 16, 44, 10, 3)
             b = Canvas(32, 48)
             for y in range(44 - h, 45):
                 k = (y - 44 + h) / h
-                half = 6 + 3 * k + math.sin(k * 5 + seed) * 0.8 - (3 if k < 0.08 else 0)
+                half = 6 + 3 * k + math.sin(k * 5 + 1) * 0.8 - (3 if k < 0.08 else 0)
                 for x in range(int(-half), int(half) + 1):
-                    b.px(16 + x, y, ramp("slate", 0.62 - 0.28 * x / half - 0.18 * k + (0.1 if (x * 5 + y * 3) % 11 == 0 else 0)))
+                    t = 0.62 - 0.28 * x / half - 0.18 * k + (0.1 if (x * 5 + y * 3) % 11 == 0 else 0)
+                    d = min(math.hypot(16 + x - mx, y - my) for mx, my in marks) if name == "lit" else 9
+                    if d < 1.6 + 1.1 * glow:  # light spilling onto the stone
+                        b.px(16 + x, y, "water2" if d < 1.5 else "water1" if t > 0.3 else "teal1")
+                    else:
+                        b.px(16 + x, y, ramp("slate", t))
             c.blit(b.outline())
-            glow = 0.5 + 0.5 * math.sin(TAU * f / 8)
-            col = "d6f3ea" if glow > 0.6 else "93d3d6" if glow > 0.25 else "5cb0c4"
-            y = 44 - h // 2
-            for dx, dy in ((0, -5), (-1, -4), (1, -4), (-2, -3), (2, -3), (0, -2), (0, -1), (0, 0), (-1, 2), (0, 2), (1, 2)):
-                c.px(16 + dx, y + dy, col)
+            for x, y in marks:
+                c.px(x, y, "slate1" if name == "dark" else "ffffff" if glow > 0.72 else "water5" if glow > 0.3 else "water4")
             c.rect(9, 41, 5, 2, "leaf3"); c.rect(19, 42, 4, 2, "leaf3")
+            if name == "lit":
+                c.px(10, 41, "leaf5"); c.px(20, 42, "leaf5")
+                for i in range(6):
+                    k = (f / 8 + i / 6) % 1
+                    x, y = 16 + ((i * 7) % 5 - 2) * 5.2 + 1.6 * math.sin(k * 7 + i), 38 - (i * 5) % 9 - 27 * k
+                    c.px(x, y, "ffffff" if k < 0.5 else "water5", int(255 * (1 - k * 0.8)))
+                    if k < 0.65:
+                        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                            c.px(x + dx, y + dy, "water4", int(150 * (1 - k)))
             frames.append(c)
         out[name] = (6, frames)
     return out

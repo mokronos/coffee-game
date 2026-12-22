@@ -6,9 +6,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     beans::{Beans, Form, Pantry, RoastLevel, Variety},
+    decor::{self, Kind, Piece},
+    errands::{BOARD, ERRANDS, FINE_CUP, Want},
     farm::{Bed, Bush, Plot, RIPE},
-    guests::{Coffee, Drink, Verdict},
+    guests::{Coffee, Drink, GIFT_LEVEL, GIFTS, Gift, Table, Taste, VILLAGERS, Verdict, Villager, judge},
+    latte::Star,
+    material::Material,
+    pottery::{Body, CLAY_PER_POT, Glaze, Kiln, Vessel, WOOD_PER_FIRING},
     rng::Rng,
+    story::Wish,
 };
 
 pub const MILK_PRICE: u32 = 2;
@@ -17,6 +23,11 @@ const WAKE_UP: f32 = 6.0;
 const MIDNIGHT: f32 = 24.0;
 const WILD_DAYS: u8 = 3;
 const HELPER_QUALITY: f32 = 0.65;
+/// Nobody can fall asleep before this hour.
+pub const BEDTIME: f32 = 19.0;
+const ERRAND_FRIENDSHIP: u32 = 15;
+/// From this quality on a cup counts as really good.
+const GOOD_CUP: f32 = 0.75;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Upgrade {
@@ -40,29 +51,29 @@ impl Upgrade {
 
     pub fn name(self) -> &'static str {
         match self {
-            Self::WideCan => "Wide watering can",
-            Self::PreciseGrinder => "Precise grinder",
+            Self::WideCan => "Three-nosed can",
+            Self::PreciseGrinder => "Counterweight scale",
             Self::SecondBed => "Second drying bed",
             Self::SecondRow => "Second field row",
             Self::ThirdBed => "Third drying bed",
             Self::ThirdRow => "Third field row",
-            Self::Sprinkler => "Sprinklers",
-            Self::AutoRake => "Clockwork rake",
-            Self::AutoMill => "Mill helper",
-            Self::AutoRoaster => "Self-stirring roaster",
+            Self::Sprinkler => "Wind pump",
+            Self::AutoRake => "Rake beetle",
+            Self::AutoMill => "Bucket ladder",
+            Self::AutoRoaster => "Damper balloon",
         }
     }
 
     pub fn about(self) -> &'static str {
         match self {
-            Self::WideCan => "Waters the neighbours too.",
-            Self::PreciseGrinder => "Slows down close to the right dose.",
+            Self::WideCan => "Three spouts, three plots at once.",
+            Self::PreciseGrinder => "The closer to 18 grams, the harder its arm brakes the grinder.",
             Self::SecondBed | Self::ThirdBed => "Dry another batch at the same time.",
             Self::SecondRow | Self::ThirdRow => "Five more plots.",
-            Self::Sprinkler => "Waters every plot each morning.",
-            Self::AutoRake => "Turns drying beans for you.",
-            Self::AutoMill => "Washes one handful an hour. Not as careful as you.",
-            Self::AutoRoaster => "Roasts one handful an hour. Not as careful as you.",
+            Self::Sprinkler => "The wind lifts water from the well and rains it on every plot at dawn.",
+            Self::AutoRake => "Wind it up once. It walks along the beds and turns the beans.",
+            Self::AutoMill => "The mill wheel hauls cherries up by itself, a handful an hour. A bit rough with them.",
+            Self::AutoRoaster => "Too hot, and the balloon rises and shuts the vent. Roasts a handful an hour, roughly right.",
         }
     }
 
@@ -94,17 +105,10 @@ impl Upgrade {
 pub enum Ware {
     Milk,
     Seed(Variety),
+    Material(Material),
     Upgrade(Upgrade),
-}
-
-impl Ware {
-    pub fn price(self) -> u32 {
-        match self {
-            Self::Milk => MILK_PRICE,
-            Self::Seed(variety) => variety.seed_price(),
-            Self::Upgrade(upgrade) => upgrade.price(),
-        }
-    }
+    /// The market buys this cup from the shelf.
+    Sell(usize),
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default)]
@@ -112,6 +116,15 @@ pub struct Today {
     pub cups: u32,
     pub earned: u32,
     pub tips: u32,
+}
+
+/// Counted over the whole game.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default)]
+pub struct Record {
+    pub cups: u32,
+    pub best_art: u8,
+    /// Best cup of each variety.
+    pub best: [f32; 3],
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -133,6 +146,39 @@ pub struct Game {
     pub today: Today,
     pub rng: Rng,
     helper_hours: f32,
+    #[serde(default)]
+    materials: BTreeMap<Material, u32>,
+    /// Places where something was picked up today.
+    #[serde(default)]
+    gathered: BTreeSet<usize>,
+    #[serde(default)]
+    pub kiln: Kiln,
+    #[serde(default)]
+    pub cupboard: Vec<Vessel>,
+    #[serde(default = "decor::starting")]
+    pub decor: Vec<Piece>,
+    /// Furniture that stands nowhere yet.
+    #[serde(default)]
+    pub storage: Vec<Piece>,
+    /// Notes on the board, as places in `ERRANDS`.
+    #[serde(default)]
+    pub board: Vec<usize>,
+    #[serde(default)]
+    pub record: Record,
+    #[serde(default)]
+    pub granted: BTreeSet<Wish>,
+    /// Neighbours who were here today.
+    #[serde(default)]
+    pub visited: BTreeSet<String>,
+    #[serde(default)]
+    gifts: BTreeSet<String>,
+    /// Things that have been explained once.
+    #[serde(default)]
+    known: BTreeSet<String>,
+    #[serde(default)]
+    pub intro_seen: bool,
+    #[serde(default)]
+    pub festival_seen: bool,
 }
 
 impl Game {
@@ -158,6 +204,20 @@ impl Game {
             today: Today::default(),
             rng: Rng::new(seed),
             helper_hours: 0.0,
+            materials: BTreeMap::new(),
+            gathered: BTreeSet::new(),
+            kiln: Kiln::default(),
+            cupboard: Vec::new(),
+            decor: decor::starting(),
+            storage: Vec::new(),
+            board: vec![0, 7],
+            record: Record::default(),
+            granted: BTreeSet::new(),
+            visited: BTreeSet::new(),
+            gifts: BTreeSet::new(),
+            known: BTreeSet::new(),
+            intro_seen: false,
+            festival_seen: false,
         }
     }
 
@@ -176,6 +236,7 @@ impl Game {
         if self.is_daylight() {
             self.dry(hours);
         }
+        self.kiln.pass(hours);
         self.helper_hours += hours;
         while self.helper_hours >= 1.0 {
             self.helper_hours -= 1.0;
@@ -207,7 +268,12 @@ impl Game {
         }
     }
 
+    pub fn can_sleep(&self) -> bool {
+        self.hour >= BEDTIME
+    }
+
     pub fn sleep(&mut self) {
+        self.kiln.pass(MIDNIGHT - self.hour + WAKE_UP);
         self.day += 1;
         self.hour = WAKE_UP;
         self.open = false;
@@ -218,6 +284,162 @@ impl Game {
             self.plots.iter_mut().for_each(|p| p.watered = true);
         }
         self.wild.iter_mut().for_each(|days| *days = days.saturating_sub(1));
+        self.gathered.clear();
+        self.visited.clear();
+        if self.board.len() < BOARD {
+            let new: Vec<usize> = (0..ERRANDS.len()).filter(|i| self.board.iter().all(|&j| ERRANDS[j].who != ERRANDS[*i].who)).collect();
+            self.board.push(self.rng.choose(&new));
+        }
+    }
+
+    pub fn materials(&self, material: Material) -> u32 {
+        self.materials.get(&material).copied().unwrap_or(0)
+    }
+
+    pub fn add_materials(&mut self, material: Material, amount: u32) {
+        *self.materials.entry(material).or_default() += amount;
+    }
+
+    fn take_materials(&mut self, cost: &[(Material, u32)]) -> bool {
+        if cost.iter().any(|&(m, n)| self.materials(m) < n) {
+            return false;
+        }
+        cost.iter().for_each(|(m, n)| *self.materials.get_mut(m).expect("there is enough") -= n);
+        true
+    }
+
+    pub fn is_lying_there(&self, place: usize, material: Material) -> bool {
+        material.turns_up(place, self.day) && !self.gathered.contains(&place)
+    }
+
+    pub fn gather(&mut self, place: usize, material: Material) -> u32 {
+        if !self.is_lying_there(place, material) {
+            return 0;
+        }
+        self.gathered.insert(place);
+        let amount = material.found(&mut self.rng);
+        self.add_materials(material, amount);
+        amount
+    }
+
+    /// True the first time it is asked about something.
+    pub fn is_news(&mut self, thing: &str) -> bool {
+        self.known.insert(thing.into())
+    }
+
+    fn pot_cost(body: Body, glaze: Glaze) -> Vec<(Material, u32)> {
+        [(body.material(), CLAY_PER_POT)].into_iter().chain(glaze.material().map(|m| (m, 1))).collect()
+    }
+
+    pub fn can_throw(&self, body: Body, glaze: Glaze) -> bool {
+        self.kiln.has_room() && Self::pot_cost(body, glaze).iter().all(|&(m, n)| self.materials(m) >= n)
+    }
+
+    pub fn take_clay(&mut self, body: Body, glaze: Glaze) -> bool {
+        self.kiln.has_room() && self.take_materials(&Self::pot_cost(body, glaze))
+    }
+
+    pub fn has_wood_for_kiln(&self) -> bool {
+        self.materials(Material::Wood) >= WOOD_PER_FIRING
+    }
+
+    pub fn light_kiln(&mut self) -> bool {
+        let ready = !self.kiln.pots.is_empty() && self.kiln.hours_left.is_none() && self.take_materials(&[(Material::Wood, WOOD_PER_FIRING)]);
+        if ready {
+            self.kiln.light();
+        }
+        ready
+    }
+
+    pub fn open_kiln(&mut self) -> Vec<Vessel> {
+        let done = if self.kiln.is_finished() { self.kiln.open() } else { Vec::new() };
+        self.cupboard.extend(&done);
+        done
+    }
+
+    pub fn can_build(&self, kind: Kind) -> bool {
+        kind.cost().iter().all(|&(m, n)| self.materials(m) >= n)
+    }
+
+    pub fn take_wood(&mut self, kind: Kind) -> bool {
+        self.take_materials(kind.cost())
+    }
+
+    pub fn charm(&self) -> f32 {
+        decor::charm(&self.decor)
+    }
+
+    pub fn can_fulfil(&self, note: usize) -> bool {
+        match ERRANDS[self.board[note]].want {
+            Want::Material(material, amount) => self.materials(material) >= amount,
+            Want::Roasted(variety, level, amount) => self.pantry.stacks(|f| f == Form::Roasted(level)).iter().any(|b| b.variety == variety && b.amount >= amount),
+            Want::Vessel(glaze) => self.spare_vessel(glaze).is_some(),
+        }
+    }
+
+    /// The plainest cup that is still good enough to give away.
+    fn spare_vessel(&self, glaze: Glaze) -> Option<usize> {
+        let fine = self.cupboard.iter().enumerate().filter(|(_, v)| v.glaze == glaze && v.quality >= FINE_CUP);
+        fine.min_by(|a, b| a.1.price().cmp(&b.1.price())).map(|(i, _)| i)
+    }
+
+    /// Hands over what a note asks for.
+    pub fn fulfil(&mut self, note: usize) -> bool {
+        if !self.can_fulfil(note) {
+            return false;
+        }
+        let errand = &ERRANDS[self.board.remove(note)];
+        match errand.want {
+            Want::Material(material, amount) => _ = self.take_materials(&[(material, amount)]),
+            Want::Roasted(variety, level, amount) => _ = self.pantry.take(variety, Form::Roasted(level), amount),
+            Want::Vessel(glaze) => _ = self.spare_vessel(glaze).map(|i| self.cupboard.remove(i)),
+        }
+        self.coins += errand.coins;
+        self.befriend(errand.who, ERRAND_FRIENDSHIP);
+        true
+    }
+
+    pub fn hearts(&self, villager: &str) -> usize {
+        Villager::friendship_level(self.friendship.get(villager).copied().unwrap_or(0))
+    }
+
+    pub fn befriend(&mut self, villager: &str, points: u32) {
+        *self.friendship.entry(villager.into()).or_default() += points;
+    }
+
+    /// A present that a friend has been waiting to hand over.
+    pub fn gift_from(&mut self, villager: &str) -> Option<&'static Gift> {
+        if self.hearts(villager) < GIFT_LEVEL || self.gifts.contains(villager) {
+            return None;
+        }
+        let gift = GIFTS.iter().find(|g| g.who == villager)?;
+        self.gifts.insert(villager.into());
+        self.storage.push(Piece { kind: gift.kind, color: gift.color, quality: 1.0, x: 0, y: 0 });
+        Some(gift)
+    }
+
+    /// How far a wish has come, up to its goal.
+    pub fn progress(&self, wish: Wish) -> u32 {
+        let done = match wish {
+            Wish::Cups => self.record.cups,
+            Wish::Coffees => self.record.best.iter().filter(|q| **q >= GOOD_CUP).count() as u32,
+            Wish::Star => (self.record.best_art == Star::Diamond as u8) as u32,
+            Wish::Shelf => self.cupboard.len() as u32,
+            Wish::Place => self.charm() as u32,
+            Wish::Friends => VILLAGERS.iter().filter(|v| self.hearts(v.id) >= 3).count() as u32,
+        };
+        done.min(wish.goal())
+    }
+
+    /// Ticks off the next wish that has come true. It stays true from then on.
+    pub fn grant(&mut self) -> Option<Wish> {
+        let wish = Wish::ALL.into_iter().find(|w| !self.granted.contains(w) && self.progress(*w) >= w.goal())?;
+        self.granted.insert(wish);
+        Some(wish)
+    }
+
+    pub fn can_light_lanterns(&self) -> bool {
+        self.granted.len() == Wish::ALL.len() && !self.festival_seen
     }
 
     pub fn seeds(&self, variety: Variety) -> u32 {
@@ -295,30 +517,63 @@ impl Game {
         Some(beans.quality)
     }
 
-    pub fn paid(&mut self, verdict: &Verdict, villager: Option<&str>) {
+    /// The cup from the shelf that this guest would enjoy most.
+    fn best_vessel(&self, drink: Drink, taste: &Taste) -> Option<Vessel> {
+        let joy = |v: &Vessel| v.delight(drink) + if Some(v.glaze) == taste.glaze { 0.8 } else { 0.0 };
+        self.cupboard.iter().max_by(|a, b| joy(a).total_cmp(&joy(b))).copied()
+    }
+
+    /// Hands the cup to a guest and takes the money.
+    pub fn serve(&mut self, taste: &Taste, waited: f32, villager: Option<&str>) -> Option<(Verdict, Option<Vessel>)> {
+        let cup = self.cup.take()?;
+        let vessel = self.best_vessel(cup.drink, taste);
+        let verdict = judge(&cup, taste, waited, Table { vessel, charm: self.charm() });
         self.coins += verdict.price + verdict.tip;
         self.today.cups += 1;
         self.today.earned += verdict.price;
         self.today.tips += verdict.tip;
+        self.record.cups += 1;
+        self.record.best_art = self.record.best_art.max(cup.art as u8);
+        let best = &mut self.record.best[cup.variety as usize];
+        *best = best.max((cup.beans + cup.shot) / 2.0);
         if let Some(id) = villager {
-            *self.friendship.entry(id.into()).or_default() += verdict.friendship;
+            self.befriend(id, verdict.friendship);
+        }
+        Some((verdict, vessel))
+    }
+
+    pub fn price(&self, ware: Ware) -> u32 {
+        match ware {
+            Ware::Milk => MILK_PRICE,
+            Ware::Seed(variety) => variety.seed_price(),
+            Ware::Material(material) => if material == Material::Wood { 4 } else { 5 },
+            Ware::Upgrade(upgrade) => upgrade.price(),
+            Ware::Sell(i) => self.cupboard[i].price(),
         }
     }
 
     pub fn wares(&self) -> Vec<Ware> {
         let seeds = Variety::ALL.map(Ware::Seed);
         let upgrades = Upgrade::ALL.into_iter().filter(|&u| !self.has(u) && u.requires().is_none_or(|r| self.has(r)));
-        [Ware::Milk].into_iter().chain(seeds).chain(upgrades.map(Ware::Upgrade)).collect()
+        let materials = [Material::Wood, Material::Stone].map(Ware::Material);
+        [Ware::Milk].into_iter().chain(seeds).chain(materials).chain(upgrades.map(Ware::Upgrade)).chain((0..self.cupboard.len()).map(Ware::Sell)).collect()
     }
 
-    pub fn buy(&mut self, ware: Ware) -> bool {
-        if self.coins < ware.price() || matches!(ware, Ware::Upgrade(u) if self.has(u)) {
+    pub fn trade(&mut self, ware: Ware) -> bool {
+        let price = self.price(ware);
+        if let Ware::Sell(i) = ware {
+            self.cupboard.remove(i);
+            self.coins += price;
+            return true;
+        }
+        if self.coins < price || matches!(ware, Ware::Upgrade(u) if self.has(u)) {
             return false;
         }
-        self.coins -= ware.price();
+        self.coins -= price;
         match ware {
             Ware::Milk => self.milk += 1,
             Ware::Seed(variety) => *self.seeds.entry(variety as u8).or_default() += 1,
+            Ware::Material(material) => self.add_materials(material, 1),
             Ware::Upgrade(upgrade) => {
                 self.upgrades.insert(upgrade);
                 match upgrade {
@@ -327,61 +582,20 @@ impl Game {
                     _ => {}
                 }
             }
+            Ware::Sell(_) => {}
         }
         true
-    }
-
-    /// The most useful thing to do now, for players who are not sure.
-    pub fn advice(&self) -> &'static str {
-        let count = |form: Form| self.pantry.count(|f| f == form);
-        let roasted = self.pantry.count(|f| matches!(f, Form::Roasted(_)));
-        if self.cup.is_some() {
-            return "Bring the cup to your guest.";
-        }
-        if self.hour >= 20.0 {
-            return "It's getting late. Sleep in your cottage to start a new day.";
-        }
-        if !self.open && roasted > 0 && self.hour < 18.0 {
-            return "You have roasted beans. Turn the sign by the terrace to open the cafe.";
-        }
-        if self.beds.iter().any(Bed::is_dry) {
-            return "The beans on the patio are dry. Collect them.";
-        }
-        if self.beds.iter().any(Bed::wants_turning) && !self.has(Upgrade::AutoRake) {
-            return "The drying beans want to be turned.";
-        }
-        if self.plots.iter().any(Plot::is_ripe) {
-            return "There are ripe cherries in the field. Pick them.";
-        }
-        if self.plots.iter().any(Plot::is_thirsty) {
-            return "Water the bushes so they grow overnight.";
-        }
-        if count(Form::Cherry) > 0 {
-            return "Wash your cherries at the water mill by the river.";
-        }
-        if count(Form::Washed) > 0 && self.beds.iter().any(|b| b.beans.is_none()) {
-            return "Spread the washed beans on a drying bed.";
-        }
-        if count(Form::Green) > 0 {
-            return "Roast your green beans in the yard next to the cafe.";
-        }
-        if self.open && roasted > 0 {
-            return "Take orders at the counter, then brew at the machine.";
-        }
-        if self.wild.contains(&0) {
-            return "Wild coffee grows in the cloud forest, up the stairs.";
-        }
-        if self.beds.iter().any(|b| b.beans.is_some()) {
-            return "The beans are drying. A good moment to visit the market.";
-        }
-        "Buy seeds at the market across the bridge."
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{guests::{Visitor, judge}, latte::Star};
+    use crate::{guests::Visitor, pottery::Shape};
+
+    fn cup() -> Coffee {
+        Coffee { drink: Drink::Latte, variety: Variety::Valley, roast: RoastLevel::Medium, beans: 0.9, shot: 0.9, art: Star::Gold }
+    }
 
     #[test]
     fn cherries_become_a_paid_cup() {
@@ -401,11 +615,11 @@ mod tests {
         game.roast(Variety::Valley, BATCH, RoastLevel::Medium, 1.0);
         let beans = game.use_ingredients(Variety::Valley, RoastLevel::Medium, Drink::Latte).unwrap();
         assert!(beans > 0.85);
-        let cup = Coffee { drink: Drink::Latte, variety: Variety::Valley, roast: RoastLevel::Medium, beans, shot: 0.9, art: Star::Gold };
+        game.cup = Some(Coffee { beans, ..cup() });
         let guest = Visitor::random(&mut game.rng);
         let coins = game.coins;
-        game.paid(&judge(&cup, &guest.taste, 0.0), None);
-        assert!(game.coins > coins + 10);
+        game.serve(&guest.taste, 0.0, None).unwrap();
+        assert!(game.coins > coins + 10 && game.cup.is_none());
         assert_eq!(game.pantry.count(|f| matches!(f, Form::Roasted(_))), 9);
         assert_eq!(game.milk, 3);
     }
@@ -416,9 +630,9 @@ mod tests {
         game.coins = 1000;
         let row = |g: &Game, u| g.wares().contains(&Ware::Upgrade(u));
         assert!(!row(&game, Upgrade::ThirdRow));
-        assert!(game.buy(Ware::Upgrade(Upgrade::SecondRow)));
+        assert!(game.trade(Ware::Upgrade(Upgrade::SecondRow)));
         assert!(row(&game, Upgrade::ThirdRow) && !row(&game, Upgrade::SecondRow));
-        assert!(!game.buy(Ware::Upgrade(Upgrade::SecondRow)));
+        assert!(!game.trade(Ware::Upgrade(Upgrade::SecondRow)));
         assert_eq!(game.plots.len(), 10);
     }
 
@@ -438,22 +652,88 @@ mod tests {
     fn the_wide_can_stays_in_its_row() {
         let mut game = Game::new(1);
         game.coins = 1000;
-        game.buy(Ware::Upgrade(Upgrade::SecondRow));
-        game.buy(Ware::Upgrade(Upgrade::WideCan));
+        game.trade(Ware::Upgrade(Upgrade::SecondRow));
+        game.trade(Ware::Upgrade(Upgrade::WideCan));
         assert_eq!(game.water(4), [3, 4]);
         assert_eq!(game.water(5), [5, 6]);
     }
 
     #[test]
+    fn clay_becomes_a_cup_on_the_shelf_overnight() {
+        let mut game = Game::new(1);
+        game.add_materials(Material::Clay, 2);
+        game.add_materials(Material::Berry, 1);
+        assert!(!game.take_clay(Body::Porcelain, Glaze::Rose) && game.take_clay(Body::Earthenware, Glaze::Rose));
+        assert_eq!(game.materials(Material::Berry), 0);
+        game.kiln.pots.push(Vessel { shape: Shape::Bowl, body: Body::Earthenware, glaze: Glaze::Rose, quality: 0.8 });
+        assert!(!game.light_kiln());
+        game.add_materials(Material::Wood, 2);
+        assert!(game.light_kiln() && game.open_kiln().is_empty());
+        game.hour = 22.0;
+        game.sleep();
+        assert_eq!(game.open_kiln().len(), 1);
+        assert_eq!(game.progress(Wish::Shelf), 1);
+    }
+
+    #[test]
+    fn finds_are_gone_until_tomorrow() {
+        let mut game = Game::new(1);
+        assert!(game.gather(9, Material::Clay) >= 2);
+        assert_eq!(game.gather(9, Material::Clay), 0);
+        game.sleep();
+        assert!(game.gather(9, Material::Clay) >= 2);
+        let days = (1..200).filter(|&day| Material::Flower.turns_up(3, day)).count();
+        assert!((80..140).contains(&days), "{days}");
+    }
+
+    #[test]
+    fn a_favour_pays_and_makes_friends() {
+        let mut game = Game::new(1);
+        assert!(!game.fulfil(0));
+        game.add_materials(Material::Berry, 6);
+        let coins = game.coins;
+        assert!(game.fulfil(0));
+        assert_eq!((game.materials(Material::Berry), game.board.len()), (2, 1));
+        assert!(game.coins > coins && game.friendship["tobi"] > 0);
+        assert!(game.gift_from("tobi").is_none());
+        game.befriend("tobi", 100);
+        assert_eq!(game.gift_from("tobi").unwrap().kind, Kind::SquareTable);
+        assert!(game.gift_from("tobi").is_none() && game.storage.len() == 1);
+    }
+
+    #[test]
+    fn six_wishes_bring_the_lanterns_back() {
+        let mut game = Game::new(1);
+        game.record = Record { cups: 60, best_art: Star::Diamond as u8, best: [0.8; 3] };
+        assert_eq!([game.grant(), game.grant(), game.grant(), game.grant()], [Some(Wish::Cups), Some(Wish::Coffees), Some(Wish::Star), None]);
+        assert!(!game.can_light_lanterns());
+        game.granted.extend(Wish::ALL);
+        assert!(game.can_light_lanterns());
+    }
+
+    /// The first version of the game knew nothing about materials, furniture and wishes.
+    #[test]
+    fn a_first_version_save_still_loads() {
+        let game = Game::new(3);
+        let mut old = serde_json::to_value(&game).unwrap();
+        for new in ["materials", "gathered", "kiln", "cupboard", "decor", "storage", "board", "record", "granted", "visited", "gifts", "known", "intro_seen", "festival_seen"] {
+            assert!(old.as_object_mut().unwrap().remove(new).is_some());
+        }
+        let mut loaded: Game = serde_json::from_value(old).unwrap();
+        assert_eq!(loaded.decor, decor::starting());
+        loaded.sleep();
+        assert_eq!((loaded.day, loaded.board.len()), (2, 1));
+    }
+
+    #[test]
     fn a_save_survives_the_round_trip() {
         let mut game = Game::new(3);
-        game.buy(Ware::Milk);
-        game.water(0);
-        game.paid(&judge(&Coffee { drink: Drink::Espresso, variety: Variety::Ember, roast: RoastLevel::Dark, beans: 1.0, shot: 1.0, art: Star::None }, &crate::guests::VILLAGERS[4].taste, 0.0), Some("marlo"));
+        game.gather(9, Material::Clay);
+        game.cup = Some(cup());
+        game.serve(&VILLAGERS[4].taste, 0.0, Some("marlo")).unwrap();
+        game.cupboard.push(Vessel { shape: Shape::Mug, body: Body::Porcelain, glaze: Glaze::Sky, quality: 0.7 });
         let saved = serde_json::to_string(&game).unwrap();
-        let mut loaded: Game = serde_json::from_str(&saved).unwrap();
+        let loaded: Game = serde_json::from_str(&saved).unwrap();
         assert_eq!(serde_json::to_string(&loaded).unwrap(), saved);
-        loaded.sleep();
-        assert_eq!(loaded.day, 2);
     }
 }

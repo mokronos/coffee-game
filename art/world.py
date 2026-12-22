@@ -141,7 +141,7 @@ SOLID = {  # half width, depth of the footprint behind the feet
     "sign": (3, 3), "fence": (17, 4), "drying_bed": (36, 14), "roaster": (26, 16), "wild_coffee": (12, 7), "well": (18, 14),
     "chalkboard": (8, 4), "house_blue": (48, 44), "house_green": (48, 44), "house_red": (48, 44), "fountain": (36, 22), "workshop": (68, 12), "workbench": (32, 14),
     "woodpile": (26, 10), "kiln": (32, 26), "potters_wheel": (20, 14), "pot_shelf": (32, 10), "scarecrow": (4, 4), "hay": (17, 12), "coop": (28, 22), "mailbox": (4, 4),
-    "veg_bed": (29, 18), "standing_stone": (8, 7), "stump": (9, 7), "log": (22, 7), "bench": (20, 7),
+    "veg_bed": (29, 18), "standing_stone": (8, 7), "stump": (9, 7), "log": (22, 7), "bench": (20, 7), "notice_board": (24, 8),
 }
 RUINS = [[(-12, 12)], [(-12, 12)], [(-29, -15), (14, 29)]]
 FORAGE = {  # what grows where: item, how many, area
@@ -217,6 +217,7 @@ def layout():
     prop("chalkboard", 1230, 888, frame=0); spot("Sign", 1230, 888, to=(1230, 896))
     for i, (x, y) in enumerate(((1350, 818), (1382, 822), (1414, 818))):
         spot("Queue", x, y, i)
+    prop("notice_board", 1086, 896, frame=0); spot("Board", 1086, 896, to=(1086, 908))
     prop("cafe_corner", 1550, 1034, "idle"); spot("Cat", 1568, 1026, to=(1562, 1042))
     prop("sign", 1610, 916, "market"); prop("sign", 1146, 950, "field"); prop("sign", 1420, 1076, "river"); prop("sign", 1546, 476, "forest"); prop("sign", 654, 470, "forest")
     # fields
@@ -234,7 +235,7 @@ def layout():
     # river mill
     mx = round(river_x(1180)) - 84
     prop("water_mill", mx, 1180, "turn"); spot("Wash", mx - 26, 1180, to=(mx - 34, 1192))
-    prop("lantern", mx - 78, 1180, "glow"); prop("crate", mx - 72, 1150, frame=1); prop("crate", mx - 46, 1144, frame=1); prop("barrel", mx - 92, 1156); prop("sign", 1690, 1262, "river")
+    prop("lantern", mx - 136, 1184, "glow"); prop("crate", mx - 100, 1150, frame=1); prop("crate", mx - 122, 1156, frame=1); prop("barrel", mx - 112, 1172); prop("sign", 1690, 1262, "river")
     prop("boat", round(river_x(1060)) - 14, 1062, "bob", solid=False)
     # potter's bank
     prop("kiln", 1360, 1684, "cold"); spot("Kiln", 1360, 1684, to=(1360, 1696))
@@ -269,9 +270,10 @@ def layout():
     # pond, lookout, stone circle, birch walk
     bench(600, 1650); prop("log", 270, 1650, frame=0); prop("lantern", 640, 1650, "glow"); critters.extend([("duck", 400, 1736), ("duck", 470, 1750), ("duck", 440, 1722), ("duck", round(river_x(960)), 960)])
     bench(1000, 340); bench(1190, 330); bench(520, 1010)
-    for i in range(7):
-        a = math.tau * i / 7 + 0.2
-        prop("standing_stone", round(1190 + 74 * math.cos(a)), round(180 + 46 * math.sin(a)), "tall" if i % 2 else "small")
+    for i in range(6):
+        a = math.tau * (i + 0.5) / 6
+        prop("standing_stone", round(1190 + 78 * math.cos(a)), round(180 + 48 * math.sin(a)), "dark")
+    spot("Stones", 1190, 180, to=(1190, 188))
     prop("log", 330, 960, frame=0); prop("stump", 560, 930, frame=0); prop("lantern", 440, 900, "glow"); prop("lantern", 590, 700, "glow"); prop("lantern", 1050, 780, "glow"); prop("lantern", 1700, 940, "glow")
     prop("lantern", 910, 1000, "glow"); prop("lantern", 1660, 1330, "glow"); prop("lantern", 1240, 1480, "glow"); prop("lantern", 2300, 1200, "glow"); prop("lantern", 2130, 1650, "glow")
     bench(1040, 1060)
@@ -478,6 +480,7 @@ def scatter(img, water, path, field, solid):
     counts = 0
     spread = random.Random(77)
     named = {a[0]: a[2:] for a in AREAS}
+    named["Cloud Forest"] = (0, 0, 1830, LIP)  # nobody gets across the river up there
     wanted = [(item, spread_in(spread, named[area])) for area, finds in FORAGE.items() for item, n in finds for _ in range(n)]
     for item, pick in wanted:
         for _ in range(400):
@@ -589,7 +592,10 @@ def preview(img, grid, out, show_grid=False):
     for p in sorted(props + finds + animals, key=lambda p: (not p.get("flat", False), p.get("sort", p["y"]))):
         s = sprite(p["sheet"], sheets[p["sheet"]]["tags"][p["tag"]][0] if "tag" in p else p.get("frame", 0))
         im.paste(s, (p["x"] - s.width // 2, p["y"] - s.height), s)
-    im.convert("RGB").save(out)
+    im = im.convert("RGB")
+    im.resize((W // 4, H // 4), Image.BOX).save(ROOT / "assets" / "map.png")
+    if out:
+        im.save(out)
 
 
 if __name__ == "__main__":
@@ -607,5 +613,4 @@ if __name__ == "__main__":
         "props": props, "spots": spots, "lights": lights, "critters": critters,
         "areas": [{"name": n, "ambience": a, "rect": r} for n, a, *r in AREAS]}, separators=(",", ":")))
     print(len(props), "props", len(spots), "spots", len(lights), "lights")
-    if len(sys.argv) > 1:
-        preview(img, grid, sys.argv[1], "grid" in sys.argv)
+    preview(img, grid, sys.argv[1] if len(sys.argv) > 1 else None, "grid" in sys.argv)

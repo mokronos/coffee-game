@@ -1068,7 +1068,7 @@
     "w": 32,
     "h": 40
    },
-   "duration": 125
+   "duration": 250
   },
   {
    "filename": "player 107.aseprite",
@@ -1078,7 +1078,7 @@
     "w": 32,
     "h": 40
    },
-   "duration": 125
+   "duration": 250
   },
   {
    "filename": "player 108.aseprite",
@@ -1088,7 +1088,7 @@
     "w": 32,
     "h": 40
    },
-   "duration": 125
+   "duration": 250
   },
   {
    "filename": "player 109.aseprite",
@@ -1098,7 +1098,7 @@
     "w": 32,
     "h": 40
    },
-   "duration": 125
+   "duration": 250
   },
   {
    "filename": "player 110.aseprite",
@@ -1108,7 +1108,7 @@
     "w": 32,
     "h": 40
    },
-   "duration": 91
+   "duration": 250
   },
   {
    "filename": "player 111.aseprite",
@@ -1118,7 +1118,7 @@
     "w": 32,
     "h": 40
    },
-   "duration": 91
+   "duration": 250
   },
   {
    "filename": "player 112.aseprite",
@@ -1128,7 +1128,7 @@
     "w": 32,
     "h": 40
    },
-   "duration": 91
+   "duration": 250
   },
   {
    "filename": "player 113.aseprite",
@@ -1138,7 +1138,7 @@
     "w": 32,
     "h": 40
    },
-   "duration": 91
+   "duration": 250
   },
   {
    "filename": "player 114.aseprite",
@@ -1148,7 +1148,7 @@
     "w": 32,
     "h": 40
    },
-   "duration": 91
+   "duration": 125
   },
   {
    "filename": "player 115.aseprite",
@@ -1158,7 +1158,7 @@
     "w": 32,
     "h": 40
    },
-   "duration": 91
+   "duration": 125
   },
   {
    "filename": "player 116.aseprite",
@@ -1168,7 +1168,7 @@
     "w": 32,
     "h": 40
    },
-   "duration": 91
+   "duration": 125
   },
   {
    "filename": "player 117.aseprite",
@@ -1178,7 +1178,7 @@
     "w": 32,
     "h": 40
    },
-   "duration": 91
+   "duration": 125
   },
   {
    "filename": "player 118.aseprite",
@@ -1428,7 +1428,7 @@
     "w": 32,
     "h": 40
    },
-   "duration": 333
+   "duration": 91
   },
   {
    "filename": "player 143.aseprite",
@@ -1438,7 +1438,7 @@
     "w": 32,
     "h": 40
    },
-   "duration": 333
+   "duration": 91
   },
   {
    "filename": "player 144.aseprite",
@@ -1448,12 +1448,92 @@
     "w": 32,
     "h": 40
    },
-   "duration": 333
+   "duration": 91
   },
   {
    "filename": "player 145.aseprite",
    "frame": {
     "x": 4640,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "player 146.aseprite",
+   "frame": {
+    "x": 4672,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "player 147.aseprite",
+   "frame": {
+    "x": 4704,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "player 148.aseprite",
+   "frame": {
+    "x": 4736,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "player 149.aseprite",
+   "frame": {
+    "x": 4768,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 91
+  },
+  {
+   "filename": "player 150.aseprite",
+   "frame": {
+    "x": 4800,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 333
+  },
+  {
+   "filename": "player 151.aseprite",
+   "frame": {
+    "x": 4832,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 333
+  },
+  {
+   "filename": "player 152.aseprite",
+   "frame": {
+    "x": 4864,
+    "y": 0,
+    "w": 32,
+    "h": 40
+   },
+   "duration": 333
+  },
+  {
+   "filename": "player 153.aseprite",
+   "frame": {
+    "x": 4896,
     "y": 0,
     "w": 32,
     "h": 40
@@ -1464,7 +1544,7 @@
  "meta": {
   "image": "player.png",
   "size": {
-   "w": 4672,
+   "w": 4928,
    "h": 40
   },
   "scale": "1",
@@ -1590,39 +1670,45 @@
     "direction": "forward"
    },
    {
-    "name": "cheer",
+    "name": "sit",
     "from": 106,
-    "to": 109,
+    "to": 113,
     "direction": "forward"
    },
    {
-    "name": "carry_down",
-    "from": 110,
+    "name": "cheer",
+    "from": 114,
     "to": 117,
     "direction": "forward"
    },
    {
-    "name": "carry_up",
+    "name": "carry_down",
     "from": 118,
     "to": 125,
     "direction": "forward"
    },
    {
-    "name": "carry_right",
+    "name": "carry_up",
     "from": 126,
     "to": 133,
     "direction": "forward"
    },
    {
-    "name": "carry_left",
+    "name": "carry_right",
     "from": 134,
     "to": 141,
     "direction": "forward"
    },
    {
-    "name": "carry_idle",
+    "name": "carry_left",
     "from": 142,
-    "to": 145,
+    "to": 149,
+    "direction": "forward"
+   },
+   {
+    "name": "carry_idle",
+    "from": 150,
+    "to": 153,
     "direction": "forward"
    }
   ]

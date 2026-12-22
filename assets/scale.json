@@ -1,0 +1,76 @@
+{
+ "frames": [
+  {
+   "filename": "scale 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 30,
+    "h": 34
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "scale 1.aseprite",
+   "frame": {
+    "x": 30,
+    "y": 0,
+    "w": 30,
+    "h": 34
+   },
+   "duration": 167
+  },
+  {
+   "filename": "scale 2.aseprite",
+   "frame": {
+    "x": 60,
+    "y": 0,
+    "w": 30,
+    "h": 34
+   },
+   "duration": 167
+  },
+  {
+   "filename": "scale 3.aseprite",
+   "frame": {
+    "x": 90,
+    "y": 0,
+    "w": 30,
+    "h": 34
+   },
+   "duration": 167
+  },
+  {
+   "filename": "scale 4.aseprite",
+   "frame": {
+    "x": 120,
+    "y": 0,
+    "w": 30,
+    "h": 34
+   },
+   "duration": 167
+  }
+ ],
+ "meta": {
+  "image": "scale.png",
+  "size": {
+   "w": 150,
+   "h": 34
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "idle",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   },
+   {
+    "name": "tip",
+    "from": 1,
+    "to": 4,
+    "direction": "forward"
+   }
+  ]
+ }
+}

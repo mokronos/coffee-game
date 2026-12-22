@@ -5,16 +5,65 @@ use std::{cmp::Reverse, collections::BinaryHeap};
 pub struct Grid {
     pub cell: f32,
     width: usize,
+    /// Walls and water, without anything the player has put up.
+    ground: Vec<bool>,
     walls: Vec<bool>,
 }
 
 type Point = (f32, f32);
+/// Left, top, right, bottom.
+pub type Rect = (i32, i32, i32, i32);
 
 impl Grid {
     /// Rows of `#` for walls and `.` for ground.
     pub fn new(rows: &[impl AsRef<str>], cell: f32) -> Self {
-        let walls = rows.iter().flat_map(|row| row.as_ref().bytes().map(|b| b == b'#')).collect();
-        Self { cell, width: rows[0].as_ref().len(), walls }
+        let ground: Vec<bool> = rows.iter().flat_map(|row| row.as_ref().bytes().map(|b| b == b'#')).collect();
+        Self { cell, width: rows[0].as_ref().len(), walls: ground.clone(), ground }
+    }
+
+    fn cells(&self, (x0, y0, x1, y1): Rect) -> impl Iterator<Item = usize> + use<> {
+        let (cell, width, height) = (self.cell, self.width, self.height());
+        let span = move |a: i32, b: i32, end: usize| ((a as f32 / cell).max(0.0) as usize)..((b as f32 / cell).ceil().max(0.0) as usize).min(end);
+        span(y0, y1, height).flat_map(move |y| span(x0, x1, width).map(move |x| y * width + x))
+    }
+
+    /// Replaces everything the player has put up.
+    pub fn furnish(&mut self, rects: impl Iterator<Item = Rect>) {
+        self.walls.clone_from(&self.ground);
+        for rect in rects {
+            self.cells(rect).for_each(|i| self.walls[i] = true);
+        }
+    }
+
+    pub fn is_ground(&self, rect: Rect) -> bool {
+        self.cells(rect).all(|i| !self.ground[i])
+    }
+
+    /// Marks every cell that can be walked to.
+    pub fn reach(&self, from: Point) -> Vec<bool> {
+        let mut seen = vec![false; self.walls.len()];
+        let mut next: Vec<usize> = self.nearest_open(from).into_iter().collect();
+        while let Some(i) = next.pop() {
+            if seen[i] || !self.is_open(i) {
+                continue;
+            }
+            seen[i] = true;
+            let (x, y) = (i % self.width, i / self.width);
+            next.extend([(x > 0).then(|| i - 1), (x + 1 < self.width).then(|| i + 1), (y > 0).then(|| i - self.width), (y + 1 < self.height()).then(|| i + self.width)].into_iter().flatten());
+        }
+        seen
+    }
+
+    /// Whether there is reachable room to stand right at the point.
+    pub fn is_reached(&self, reach: &[bool], at: Point) -> bool {
+        let i = self.index(at);
+        let (cx, cy) = ((i % self.width) as i32, (i / self.width) as i32);
+        let near = (-3..=3).flat_map(|dy| (-3..=3).map(move |dx| (cx + dx, cy + dy)));
+        near.filter(|&(x, y)| x >= 0 && y >= 0 && x < self.width as i32 && y < self.height() as i32).any(|(x, y)| {
+            let j = y as usize * self.width + x as usize;
+            let (px, py) = self.center(j);
+            reach[j] && (px - at.0).hypot(py - at.1) < 14.0
+        })
     }
 
     fn height(&self) -> usize {
@@ -120,6 +169,7 @@ impl Grid {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::decor;
 
     #[derive(serde::Deserialize)]
     #[serde(rename_all = "camelCase")]
@@ -138,18 +188,23 @@ mod tests {
     }
 
     #[test]
-    fn everything_in_the_valley_can_be_reached() {
+    fn everything_in_the_furnished_valley_can_be_reached() {
         let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/world.json");
         let world: World = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
-        let grid = Grid::new(&world.walls, world.cell);
-        let entrance = world.spots.iter().find(|s| s.kind == "Entrance").unwrap();
-        for spot in &world.spots {
-            let (x, y) = (spot.stand_x, spot.stand_y);
-            let path = grid.path((entrance.stand_x, entrance.stand_y), (x, y));
-            let path = path.unwrap_or_else(|| panic!("{} {} is cut off", spot.kind, spot.index));
-            let last = path[path.len().saturating_sub(2)];
-            let near = grid.nearest_open((x, y)).map(|i| grid.center(i)).unwrap();
-            assert!((near.0 - x).hypot(near.1 - y) < 14.0, "{} {} has no room to stand, path ends {last:?}", spot.kind, spot.index);
+        let mut grid = Grid::new(&world.walls, world.cell);
+        let stands: Vec<Point> = world.spots.iter().map(|s| (s.stand_x, s.stand_y)).collect();
+        let pieces = decor::starting();
+        for (i, piece) in pieces.iter().enumerate() {
+            let entrance = stands[world.spots.iter().position(|s| s.kind == "Entrance").unwrap()];
+            assert_eq!(decor::fits(&mut grid, &pieces[..i], piece, &[entrance]), Ok(()), "{piece:?}");
+        }
+        decor::furnish(&mut grid, &pieces);
+        let reach = grid.reach(stands[world.spots.iter().position(|s| s.kind == "Entrance").unwrap()]);
+        for (spot, stand) in world.spots.iter().zip(&stands) {
+            assert!(grid.is_reached(&reach, *stand), "{} {} at {stand:?} is cut off", spot.kind, spot.index);
+        }
+        for seat in decor::seats(&pieces) {
+            assert!(grid.is_reached(&reach, (seat.0 as f32, seat.1 as f32)), "seat {seat:?}");
         }
     }
 

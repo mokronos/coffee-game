@@ -6,6 +6,7 @@ Cozy coffee shop RPG. Bevy 0.20, pinned. Run with `cargo dev`.
 - Check Bevy APIs in the pinned source or docs.rs, not from memory.
 - `crates/sim` is plain Rust with no Bevy dependency: rules, mini games, tastes, dialogue, economy, paths. Test gameplay there with `cargo test -p coffee-sim`.
 - `src/` shows the sim. `Mode` in `src/main.rs` says what the player is doing; the valley stands still outside `Mode::World`. Map coordinates are pixels with y pointing down; `world::place` converts them.
+- Images, sounds, fonts and `sketches.bin` are in Git LFS (`.gitattributes`). If the build or the game chokes on them, they are still pointers: `git lfs install && git lfs pull`. Put new binary formats under LFS before the first commit.
 - `art/` generates every sprite sheet, the ground and the map in `assets/`. Edit the generator, not the PNG, then run `art/make.sh`. The map layout, collision and interaction spots live in `art/world.py`.
 - The generators need `python -m venv art/.venv && art/.venv/bin/pip install -r art/requirements.txt`, and audio also needs `ffmpeg`. The game itself runs without them.
 - `audio/` generates every sound in `assets/sounds/`, partly from the clips in `audio/recordings/`: `audio/make.py [name ...]`, then `audio/check.py`. Balance the mix in the table at the top of `src/sound.rs`, not in the files.

@@ -23,6 +23,8 @@ const SPOUT_PUSH = 1.6
 const DRAG = 14
 const DAMPING = 3
 const EDGE_TENSION = 4
+/** Anything smaller is nothing. Left alone, values decay into denormals, which CPUs handle very slowly. */
+const TRACE = 1e-6
 
 /** Cup coordinates run from -1 to 1, y pointing down the screen. */
 export interface Pour {
@@ -127,8 +129,8 @@ export class Cup {
     source.fill(0)
     const damping = Math.exp(-DAMPING * dt)
     for (let i = 0; i < u.length; i++) {
-      u[i]! *= damping
-      v[i]! *= damping
+      u[i] = Math.abs(u[i]!) < TRACE ? 0 : u[i]! * damping
+      v[i] = Math.abs(v[i]!) < TRACE ? 0 : v[i]! * damping
     }
     if (pour.flow <= 0) {
       this.spout = undefined
@@ -211,7 +213,7 @@ export class Cup {
         nextU[i] = sample(u, backX, backY)
         nextV[i] = sample(v, backX, backY)
         const m = sample(milk, backX, backY)
-        nextMilk[i] = clamp(m + sharpen * m * (1 - m) * (2 * m - 1), 0, 1)
+        nextMilk[i] = m < TRACE ? 0 : Math.min(1, m + sharpen * m * (1 - m) * (2 * m - 1))
       }
     }
     ;[this.u, this.nextU] = [nextU, u]

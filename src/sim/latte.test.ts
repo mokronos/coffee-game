@@ -59,4 +59,4 @@ test("stays finite under frantic input", () => {
   expect(cup.isFull).toBe(true)
   const milk = Array.from({ length: N * N }, (_, i) => cup.milkAt(i) ?? 0)
   expect(milk.every((m) => m >= 0 && m <= 1)).toBe(true)
-}, 20_000)
+})

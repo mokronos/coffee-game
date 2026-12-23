@@ -46,6 +46,8 @@ use crate::{
     world::{Map as Valley, SpotKind},
 };
 
+mod film;
+
 /// Runs every frame with the seconds since it started, until it returns true.
 type Step = Box<dyn FnMut(&mut World, f32) -> bool + Send + Sync>;
 
@@ -68,36 +70,39 @@ pub fn plugin(app: &mut App) {
     if std::env::var_os("COFFEE_DEMO").is_none() {
         return;
     }
-    let steps = match std::env::var("COFFEE_PART").as_deref() {
-        Ok("farm") => farm(),
-        Ok("wild") => wild(),
-        Ok("beans") => beans(),
-        Ok("cafe") => cafe(),
-        Ok("bench") => bench(),
-        Ok("pots") => pots(),
-        Ok("boiled") => boiled(),
-        Ok("iced") => iced(),
-        Ok("screens") => screens(),
-        Ok("world") => world_part(),
-        Ok("craft") => craft(),
-        Ok("gadgets") => gadgets(),
-        Ok("story") => story(),
-        Ok("paper") => paper(),
-        Ok("festival") => festival(),
-        Ok("areas") => areas(),
-        Ok("growth") => growth(),
-        Ok("belts") => belts(),
-        Ok("pack") => pack(),
-        Ok("forge") => forge(),
-        Ok("hard") => hard(),
-        Ok("touch") => touch(),
-        Ok("fire") => fire(),
-        Ok("water") => water(),
-        Ok("rain") => rain(),
-        Ok("melt") => melt(),
-        Ok("old") => old(),
-        Ok("soak") => soak(),
-        Ok("speed") => speed(),
+    let part = std::env::var("COFFEE_PART").unwrap_or_default();
+    let scene = part.strip_prefix("film_");
+    let steps = match part.as_str() {
+        _ if scene.is_some() => film::scene(scene.unwrap_or_default()),
+        "farm" => farm(),
+        "wild" => wild(),
+        "beans" => beans(),
+        "cafe" => cafe(),
+        "bench" => bench(),
+        "pots" => pots(),
+        "boiled" => boiled(),
+        "iced" => iced(),
+        "screens" => screens(),
+        "world" => world_part(),
+        "craft" => craft(),
+        "gadgets" => gadgets(),
+        "story" => story(),
+        "paper" => paper(),
+        "festival" => festival(),
+        "areas" => areas(),
+        "growth" => growth(),
+        "belts" => belts(),
+        "pack" => pack(),
+        "forge" => forge(),
+        "hard" => hard(),
+        "touch" => touch(),
+        "fire" => fire(),
+        "water" => water(),
+        "rain" => rain(),
+        "melt" => melt(),
+        "old" => old(),
+        "soak" => soak(),
+        "speed" => speed(),
         _ => tour(),
     };
     app.insert_resource(Script { steps: steps.into(), time: 0.0, total: 0.0 })
@@ -107,6 +112,9 @@ pub fn plugin(app: &mut App) {
         .add_plugins(FrameTimeDiagnosticsPlugin::default())
         .add_systems(PreUpdate, run.after(controls::read).before(list::steer))
         .add_systems(Last, measure.run_if(not(resource_exists::<Frames>)));
+    if scene.is_some() {
+        app.add_plugins(film::plugin);
+    }
 }
 
 fn run(world: &mut World) {

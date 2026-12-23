@@ -66,6 +66,11 @@ impl Levels {
 pub struct Loops(Vec<(&'static str, f32)>);
 
 impl Loops {
+    #[cfg(feature = "dev")]
+    pub fn wanted(&self) -> &[(&'static str, f32)] {
+        &self.0
+    }
+
     pub fn want(&mut self, name: &'static str, volume: f32) {
         match self.0.iter_mut().find(|(wanted, _)| *wanted == name) {
             Some(wanted) => wanted.1 = wanted.1.max(volume),
@@ -73,6 +78,11 @@ impl Loops {
         }
     }
 }
+
+/// Every effect that was struck, for whoever films the game.
+#[cfg(feature = "dev")]
+#[derive(Resource, Default)]
+pub struct Heard(pub Vec<(&'static str, f32, f32)>);
 
 /// What the place and the hour sound like. Changes fade over.
 #[derive(Resource, Default)]
@@ -184,6 +194,10 @@ fn load(assets: Res<AssetServer>, mut bank: ResMut<Bank>) {
 }
 
 fn strike(world: &mut World, name: &'static str, volume: f32, pitch: f32, spread: f32) {
+    #[cfg(feature = "dev")]
+    if let Some(mut heard) = world.get_resource_mut::<Heard>() {
+        heard.0.push((name, volume, pitch));
+    }
     let now = world.resource::<Time<Real>>().elapsed_secs();
     let Some(sample) = world.resource::<Bank>().0.get(name) else { return };
     let (file, volume) = (sample.file.clone(), volume * sample.gain);

@@ -26,7 +26,7 @@ const DISCREET: f32 = 2.5;
 const FIGURE: Vec2 = Vec2::new(26.0, 44.0);
 
 #[derive(Component, Default)]
-struct Prompt {
+pub struct Prompt {
     action: Option<Action>,
     /// Where it floats, with y pointing up.
     at: Vec2,

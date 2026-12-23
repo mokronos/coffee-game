@@ -285,7 +285,7 @@ mod tests {
 
     fn valley() -> (Grid, River) {
         let rows: Vec<String> = (0..60).map(|_| format!("{}{}{}", ".".repeat(30), "~".repeat(10), ".".repeat(20))).collect();
-        (Grid::new(&rows, 4.0), River::new(vec![(140.0, -10.0), (140.0, 250.0)], 20.0, 30.0))
+        (Grid::new(&rows, 4.0), River::new(&[(140.0, -10.0), (140.0, 250.0)], 20.0, 30.0))
     }
 
     fn wait(game: &mut Game, seconds: u32) -> Vec<Change> {

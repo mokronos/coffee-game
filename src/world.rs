@@ -364,7 +364,7 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) 
     commands.insert_resource(Map {
         size: Vec2::new(world.width, world.height),
         grid: Grid::new(&world.walls, world.cell),
-        river: River::new(world.river.points, world.river.half, CURRENT),
+        river: River::new(&world.river.points, world.river.half, CURRENT),
         roof: Rect::new(world.roof[0], world.roof[1], world.roof[2], world.roof[3]),
         spots: world.spots,
         areas: world.areas,

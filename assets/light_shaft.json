@@ -1,0 +1,140 @@
+{
+ "frames": [
+  {
+   "filename": "light_shaft 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 120,
+    "h": 150
+   },
+   "duration": 250
+  },
+  {
+   "filename": "light_shaft 1.aseprite",
+   "frame": {
+    "x": 120,
+    "y": 0,
+    "w": 120,
+    "h": 150
+   },
+   "duration": 250
+  },
+  {
+   "filename": "light_shaft 2.aseprite",
+   "frame": {
+    "x": 240,
+    "y": 0,
+    "w": 120,
+    "h": 150
+   },
+   "duration": 250
+  },
+  {
+   "filename": "light_shaft 3.aseprite",
+   "frame": {
+    "x": 360,
+    "y": 0,
+    "w": 120,
+    "h": 150
+   },
+   "duration": 250
+  },
+  {
+   "filename": "light_shaft 4.aseprite",
+   "frame": {
+    "x": 480,
+    "y": 0,
+    "w": 120,
+    "h": 150
+   },
+   "duration": 250
+  },
+  {
+   "filename": "light_shaft 5.aseprite",
+   "frame": {
+    "x": 600,
+    "y": 0,
+    "w": 120,
+    "h": 150
+   },
+   "duration": 250
+  },
+  {
+   "filename": "light_shaft 6.aseprite",
+   "frame": {
+    "x": 720,
+    "y": 0,
+    "w": 120,
+    "h": 150
+   },
+   "duration": 250
+  },
+  {
+   "filename": "light_shaft 7.aseprite",
+   "frame": {
+    "x": 840,
+    "y": 0,
+    "w": 120,
+    "h": 150
+   },
+   "duration": 250
+  },
+  {
+   "filename": "light_shaft 8.aseprite",
+   "frame": {
+    "x": 960,
+    "y": 0,
+    "w": 120,
+    "h": 150
+   },
+   "duration": 250
+  },
+  {
+   "filename": "light_shaft 9.aseprite",
+   "frame": {
+    "x": 1080,
+    "y": 0,
+    "w": 120,
+    "h": 150
+   },
+   "duration": 250
+  },
+  {
+   "filename": "light_shaft 10.aseprite",
+   "frame": {
+    "x": 1200,
+    "y": 0,
+    "w": 120,
+    "h": 150
+   },
+   "duration": 250
+  },
+  {
+   "filename": "light_shaft 11.aseprite",
+   "frame": {
+    "x": 1320,
+    "y": 0,
+    "w": 120,
+    "h": 150
+   },
+   "duration": 250
+  }
+ ],
+ "meta": {
+  "image": "light_shaft.png",
+  "size": {
+   "w": 1440,
+   "h": 150
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "shine",
+    "from": 0,
+    "to": 11,
+    "direction": "forward"
+   }
+  ]
+ }
+}

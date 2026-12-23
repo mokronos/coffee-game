@@ -1,7 +1,7 @@
 //! What is shown over the valley while walking around.
 
 use bevy::prelude::*;
-use coffee_sim::{beans::Variety, material::Material};
+use coffee_sim::{beans::Variety, material::Material, skills::Which};
 
 use crate::{
     Mode, Play,
@@ -46,9 +46,17 @@ struct Tickets;
 /// The name of the place you walk into.
 #[derive(Component, Default)]
 struct Banner(f32);
+#[derive(Component)]
+struct FirstVisit;
+/// Points that wait to be spent.
+#[derive(Component)]
+struct Unspent;
+
+const BANNER_SECONDS: f32 = 3.2;
+const FIRST_SECONDS: f32 = 5.0;
 
 pub fn plugin(app: &mut App) {
-    app.init_resource::<Goal>().add_systems(PostStartup, build).add_systems(Update, (aim, show, bags, tickets, announce, hide));
+    app.init_resource::<Goal>().add_systems(PostStartup, build).add_systems(Update, (aim, show, unspent, bags, tickets, announce.run_if(in_state(Mode::World)), hide));
 }
 
 fn build(mut commands: Commands, ui: Ui) {
@@ -56,6 +64,10 @@ fn build(mut commands: Commands, ui: Ui) {
     commands.spawn((Hud, ui.frame(false), corner(Node { top: px(14), left: px(14), ..default() }))).with_children(|panel| {
         panel.spawn((ClockIcon, ui.icon("sun", 2.0)));
         panel.spawn((Clock, ui.text("", 32.0, CREAM)));
+        panel.spawn((Unspent, Node { align_items: AlignItems::Center, column_gap: px(6), margin: px(10).left(), display: Display::None, ..default() })).with_children(|row| {
+            row.spawn(ui.tagged("emblem", "tree", 2.0));
+            row.spawn(ui.text("", 28.0, GOLD));
+        });
     });
     commands.spawn((Hud, ui.frame(false), corner(Node { top: px(14), right: px(14), ..default() }))).with_children(|panel| {
         panel.spawn(ui.icon("coin", 2.0));
@@ -80,13 +92,13 @@ fn build(mut commands: Commands, ui: Ui) {
         Hud,
         Node { position_type: PositionType::Absolute, bottom: px(14), left: px(18), padding: UiRect::axes(px(12), px(4)), ..default() },
         BackgroundColor(SHADE),
-        children![ui.text("E use    J notebook    M map    B furnish    Esc menu", 22.0, SOFT)],
+        children![ui.text("E use    J notebook    K skills    M map    B furnish    Esc menu", 22.0, SOFT)],
     ));
-    commands.spawn((Hud, Node { position_type: PositionType::Absolute, top: px(150), width: percent(100), justify_content: JustifyContent::Center, ..default() })).with_child((
-        Banner::default(),
-        ui.text("", 54.0, Color::NONE),
-        TextShadow { offset: Vec2::splat(4.0), color: Color::NONE },
-    ));
+    commands.spawn((Hud, Node { position_type: PositionType::Absolute, top: px(150), width: percent(100), flex_direction: FlexDirection::Column, align_items: AlignItems::Center, ..default() })).with_children(|column| {
+        column.spawn((Banner::default(), ui.text("", 54.0, Color::NONE), TextShadow { offset: Vec2::splat(4.0), color: Color::NONE }));
+        let back = (Node { padding: UiRect::axes(px(16), px(5)), ..default() }, BackgroundColor(Color::NONE));
+        column.spawn(back).with_child((FirstVisit, ui.text("", 27.0, Color::NONE)));
+    });
 }
 
 fn hide(mode: Res<State<Mode>>, goal: Res<Goal>, mut parts: Query<(&mut Visibility, Has<Tickets>, Has<AdvicePanel>), Or<(With<Hud>, With<Minimap>)>>) {
@@ -117,22 +129,50 @@ fn aim(play: Res<Play>, map: Res<Map>, settings: Res<Settings>, guests: Query<&G
     goal.at = at;
 }
 
-fn announce(time: Res<Time>, map: Res<Map>, player: Single<&Player>, banner: Single<(&mut Banner, &mut Text, &mut TextColor, &mut TextShadow)>, mut last: Local<Option<&'static str>>) {
-    let (mut banner, mut text, mut color, mut shadow) = banner.into_inner();
+fn announce(
+    time: Res<Time>,
+    map: Res<Map>,
+    mut play: ResMut<Play>,
+    player: Single<&Player>,
+    banner: Single<(&mut Banner, &mut Text, &mut TextColor, &mut TextShadow), Without<FirstVisit>>,
+    note: Single<(&mut Text, &mut TextColor, &ChildOf), With<FirstVisit>>,
+    mut backs: Query<&mut BackgroundColor>,
+    mut last: Local<Option<&'static str>>,
+) {
+    let (mut banner, mut name, mut color, mut shadow) = banner.into_inner();
+    let (mut note, mut note_color, back) = note.into_inner();
     if let Some(area) = map.area(player.at)
         && *last != Some(area.name)
     {
         *last = Some(area.name);
-        banner.0 = 3.2;
-        text.0 = area.name.into();
+        name.0 = area.name.into();
+        let first = play.visit(area.name);
+        note.0 = if first { "You have never been here before. The great tree grows a little." } else { "" }.into();
+        banner.0 = if first { FIRST_SECONDS } else { BANNER_SECONDS };
     }
     if banner.0 <= 0.0 {
         return;
     }
+    let whole = if note.0.is_empty() { BANNER_SECONDS } else { FIRST_SECONDS };
     banner.0 -= time.delta_secs();
-    let alpha = banner.0.min(3.2 - banner.0).mul_add(1.6, 0.0).clamp(0.0, 1.0);
-    color.0 = CREAM.with_alpha(alpha);
+    let alpha = (banner.0.min(whole - banner.0) * 1.6).clamp(0.0, 1.0);
+    (color.0, note_color.0) = (CREAM.with_alpha(alpha), GOLD.with_alpha(alpha));
     shadow.color = INK.with_alpha(alpha);
+    if let Ok(mut back) = backs.get_mut(back.parent()) {
+        back.0 = if note.0.is_empty() { Color::NONE } else { SHADE.with_alpha(0.62 * alpha) };
+    }
+}
+
+fn unspent(play: Res<Play>, row: Single<(&mut Node, &Children), With<Unspent>>, mut texts: Query<&mut Text>) {
+    let (mut node, children) = row.into_inner();
+    let points: u32 = Which::all().map(|w| play.skills.points(w)).sum();
+    let display = if points > 0 { Display::Flex } else { Display::None };
+    if node.display != display {
+        node.display = display;
+    }
+    if let Some(mut text) = children.last().and_then(|&child| texts.get_mut(child).ok()) {
+        set_text(&mut text, format!("K  {points}"));
+    }
 }
 
 type Label<'w, 's, T> = Single<'w, 's, &'static mut Text, (With<T>, Without<Hud>)>;

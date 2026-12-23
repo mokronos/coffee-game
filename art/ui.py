@@ -69,6 +69,8 @@ def icons():
         c.rect(x, 13 - h, w, h, "cream4"); c.rect(x + w - 2, 13 - h, 2, h, "cream2"); c.rect(x + 1, 13 - h, w - 2, 2, top); c.rect(x + w, 14 - h, 2, h - 3, "cream2"); c.rect(x - 1, 13, w + 2, 1, "cream2")
     icon("espresso", lambda c: cup(c, 6, 6, "coffee2"))
     icon("latte", lambda c: (cup(c, 10, 8, "coffee4"), c.rect(6, 5, 3, 1, "cream4")))
+    icon("copper", lambda c: (c.ellipse(7.5, 9, 6, 4.6, lambda nx, ny: "stone4" if nx + ny < -0.5 else "stone3" if nx + ny < 0.5 else "stone2"), c.rect(5, 7, 4, 2, "amber3"), c.rect(8, 9, 3, 2, "amber2"), c.rect(4, 10, 2, 2, "amber3"), c.px(6, 7, "amber5"), c.px(9, 9, "amber4")))
+    icon("crystal", lambda c: [c.line(x + d, 13, x + d + lean * 0.5, 13 - h + abs(d), col) for x, h, lean in ((4, 7, -2), (8, 11, 0), (12, 6, 2)) for d, col in ((-1, "9d8fe0"), (0, "d9d2ff"), (1, "6d5fb8"))])
     icon("bag", lambda c: (c.rect(4, 5, 8, 9, "wood3"), c.rect(4, 3, 8, 2, "wood4"), c.rect(6, 8, 4, 3, "cream3")))
     icon("gear", lambda c: (c.ellipse(7.5, 7.5, 4.5, 4.5, "metal3"), [c.rect(round(6.5 + 5 * math.cos(TAU * i / 8)), round(6.5 + 5 * math.sin(TAU * i / 8)), 2, 2, "metal3") for i in range(8)], c.ellipse(7.5, 7.5, 1.8, 1.8, "iron1")))
     for i, col in enumerate(("cream1", "coffee4", "metal3", "gold2", "water4")):
@@ -986,36 +988,6 @@ def glow():
     return {"glow": (1, [c])}
 
 
-def branch():
-    c = Canvas(480, 270)
-    for y in range(270):
-        for x in range(480):
-            v = math.sin(x * 0.021 + math.sin(y * 0.03) * 2) + math.sin(y * 0.045 + x * 0.008) + ((x * 7 + y * 13) % 11) / 22
-            c.px(x, y, "1f4a44" if v < -0.7 else "2a5c4b" if v < 0.25 else "326a50" if v < 1.1 else "3d7a56")
-    rnd = random.Random(9)
-    for _ in range(46):
-        x, y = rnd.randrange(480), rnd.randrange(270)
-        c.ellipse(x, y, 5 + rnd.randrange(9), 4 + rnd.randrange(6), rnd.choice(("38715a", "2f6551", "44825c")))
-    def path(x):
-        return 118 + 22 * math.sin(x * 0.011) - x * 0.02
-    leaves = Canvas(480, 270)
-    for i, x in enumerate(range(26, 470, 37)):
-        for side in (-1, 1):
-            a = side * (0.95 + 0.25 * rnd.random()) + (0.25 if side > 0 else -0.2)
-            one = Canvas(480, 270)
-            _big_leaf(one, x, path(x), a, 66 + rnd.randrange(18), 15 + rnd.randrange(4), i + side)
-            leaves.blit(one.outline())
-    c.blit(leaves)
-    b = Canvas(480, 270)
-    for x in range(480):
-        for j in range(-5, 6):
-            b.px(x, path(x) + j, "wood4" if j < -3 else "wood3" if j < 0 else "wood2" if j < 4 else "wood1")
-        if x % 37 in (24, 25, 26, 27):
-            b.rect(x, int(path(x)) - 6, 1, 13, "wood3")
-    c.blit(b.outline())
-    return {"branch": (1, [c])}
-
-
 def _big_leaf(c, x0, y0, angle, length, width, seed):
     ca, sa = math.cos(angle), math.sin(angle)
     for y in range(int(y0 - length - 4), int(y0 + length + 4)):
@@ -1049,4 +1021,4 @@ def big_cherry():
     return {"ripening": (1, out)}
 
 
-UI = {"panel": panel, "icons": icons, "bubble": bubble, "marker": marker, "glow": glow, "branch": branch, "big_cherry": big_cherry, "arrow": arrow}
+UI = {"panel": panel, "icons": icons, "bubble": bubble, "marker": marker, "glow": glow, "big_cherry": big_cherry, "arrow": arrow}

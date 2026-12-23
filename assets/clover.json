@@ -1,0 +1,78 @@
+{
+ "frames": [
+  {
+   "filename": "clover 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 30,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "clover 1.aseprite",
+   "frame": {
+    "x": 30,
+    "y": 0,
+    "w": 30,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "clover 2.aseprite",
+   "frame": {
+    "x": 60,
+    "y": 0,
+    "w": 30,
+    "h": 16
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "clover 3.aseprite",
+   "frame": {
+    "x": 90,
+    "y": 0,
+    "w": 30,
+    "h": 16
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "clover.png",
+  "size": {
+   "w": 120,
+   "h": 16
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "clover",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   },
+   {
+    "name": "toadstool",
+    "from": 1,
+    "to": 1,
+    "direction": "forward"
+   },
+   {
+    "name": "pebbles",
+    "from": 2,
+    "to": 2,
+    "direction": "forward"
+   },
+   {
+    "name": "leaves",
+    "from": 3,
+    "to": 3,
+    "direction": "forward"
+   }
+  ]
+ }
+}

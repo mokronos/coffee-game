@@ -12,6 +12,8 @@ pub use bench::CLOSE;
 #[cfg(feature = "dev")]
 pub use bench::{Autopilot, Bench, PouringHand, Tool};
 pub use build::portrait;
+#[cfg(feature = "dev")]
+pub use pick::Picking;
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use crate::{
@@ -52,13 +54,28 @@ pub fn plugin(app: &mut App) {
             layer.0 = 0.0;
         },
     );
-    for mode in [Mode::Pick, Mode::Throw, Mode::Hammer, Mode::Bench].into_iter().chain(CLOSE) {
-        app.add_systems(OnEnter(mode), |mut focus: ResMut<Focus>, mut layer: ResMut<FxLayer>| {
-            focus.on = None;
-            focus.reset_zoom();
-            layer.0 = OVERLAY_LAYER + 20.0;
-        });
+    for mode in [Mode::Pick, Mode::Throw, Mode::Hammer, Mode::Bench, Mode::Skills].into_iter().chain(CLOSE) {
+        app.add_systems(OnEnter(mode), cover);
     }
+}
+
+fn cover(mut focus: ResMut<Focus>, mut layer: ResMut<FxLayer>) {
+    focus.on = None;
+    focus.reset_zoom();
+    layer.0 = OVERLAY_LAYER + 20.0;
+}
+
+/// When somebody stepped up to a machine. Its scene opens once the camera has come close.
+#[derive(Resource)]
+struct Approach(f32);
+
+fn approach(commands: &mut Commands, time: &Time, focus: &mut Focus, at: Vec2) {
+    focus.close_up(at);
+    commands.insert_resource(Approach(time.elapsed_secs()));
+}
+
+fn has_arrived(time: Res<Time>, approach: Option<Res<Approach>>, overlays: Query<(), With<Overlay>>) -> bool {
+    overlays.is_empty() && approach.is_some_and(|begun| time.elapsed_secs() - begun.0 > 0.45)
 }
 
 /// The one button of every mini game: left mouse or space.
@@ -69,16 +86,12 @@ struct Button<'w> {
 }
 
 impl Button<'_> {
-    fn held(&self) -> bool {
-        self.mouse.pressed(MouseButton::Left) || self.controls.pressed(Control::Space)
-    }
-
     fn pressed(&self) -> bool {
         self.mouse.just_pressed(MouseButton::Left) || self.controls.just_pressed(Control::Space)
     }
 }
 
-fn open_overlay<'a>(commands: &'a mut Commands, camera: Entity, mode: Mode) -> EntityCommands<'a> {
+pub fn open_overlay<'a>(commands: &'a mut Commands, camera: Entity, mode: Mode) -> EntityCommands<'a> {
     let backdrop = Sprite::from_color(Color::srgb_u8(0x1f, 0x2a, 0x2c), Vec2::splat(4000.0));
     commands.spawn((Overlay, DespawnOnExit(mode), ChildOf(camera), backdrop, Transform::from_xyz(0.0, 0.0, OVERLAY_LAYER)))
 }

@@ -1,0 +1,62 @@
+{
+ "frames": [
+  {
+   "filename": "belt_crate 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 13,
+    "h": 13
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "belt_crate 1.aseprite",
+   "frame": {
+    "x": 13,
+    "y": 0,
+    "w": 13,
+    "h": 13
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "belt_crate 2.aseprite",
+   "frame": {
+    "x": 26,
+    "y": 0,
+    "w": 13,
+    "h": 13
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "belt_crate.png",
+  "size": {
+   "w": 39,
+   "h": 13
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "cherry",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   },
+   {
+    "name": "washed",
+    "from": 1,
+    "to": 1,
+    "direction": "forward"
+   },
+   {
+    "name": "green",
+    "from": 2,
+    "to": 2,
+    "direction": "forward"
+   }
+  ]
+ }
+}

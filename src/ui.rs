@@ -94,38 +94,6 @@ pub fn spacer() -> Node {
     Node { flex_grow: 1.0, ..default() }
 }
 
-/// Stars that follow the quality while a mini game is running.
-#[derive(Component)]
-struct LiveStar(usize);
-
-#[derive(SystemParam)]
-pub struct LiveStars<'w, 's> {
-    sheets: Res<'w, Sheets>,
-    stars: Query<'w, 's, (&'static LiveStar, &'static mut ImageNode)>,
-}
-
-impl LiveStars<'_, '_> {
-    pub fn show(&mut self, quality: f32) {
-        let [empty, full] = ["star0", "star3"].map(|tag| self.sheets.atlas("icons", tag).index);
-        for (star, mut image) in &mut self.stars {
-            let wanted = if star.0 < star_count(quality) { full } else { empty };
-            if image.texture_atlas.as_ref().is_some_and(|atlas| atlas.index != wanted)
-                && let Some(atlas) = &mut image.texture_atlas
-            {
-                atlas.index = wanted;
-            }
-        }
-    }
-}
-
-pub fn live_stars(parent: &mut ChildSpawnerCommands, ui: &Ui) {
-    parent.spawn(Node::default()).with_children(|row| {
-        for i in 0..5 {
-            row.spawn((LiveStar(i), ui.icon("star3", 2.0)));
-        }
-    });
-}
-
 /// Quality from 0 to 1 as one of five stars.
 pub fn star_count(quality: f32) -> usize {
     ((quality * 5.0).round() as usize).clamp(1, 5)
@@ -164,63 +132,6 @@ pub fn bean_icon(beans: &Beans) -> String {
         Form::Roasted(level) => level.name(),
     };
     format!("{form}_{}", variety_tag(beans.variety))
-}
-
-/// A bar with coloured zones and a marker, for judging a value at a glance.
-#[derive(Component)]
-pub struct GaugeMarker(pub usize);
-#[derive(Component)]
-pub struct GaugeZone;
-#[derive(Component)]
-pub struct GaugeFill(pub usize);
-#[derive(Component)]
-pub struct Caption;
-
-pub struct Zone {
-    pub from: f32,
-    pub to: f32,
-    pub color: Color,
-    pub label: &'static str,
-}
-
-pub fn gauge(parent: &mut ChildSpawnerCommands, ui: &Ui, id: usize, title: &str, zones: &[Zone]) {
-    let bar = Node { width: px(620), height: px(34), border: px(3).all(), margin: px(6).top(), ..default() };
-    parent.spawn(ui.text(title, 24.0, SOFT));
-    parent.spawn((bar, BorderColor::all(INK), BackgroundColor(Color::srgb_u8(0x3f, 0x22, 0x29)))).with_children(|bar| {
-        let full = |from: f32, to: f32| Node {
-            position_type: PositionType::Absolute,
-            left: percent(from * 100.0),
-            width: percent((to - from) * 100.0),
-            height: percent(100),
-            justify_content: JustifyContent::Center,
-            align_items: AlignItems::Center,
-            ..default()
-        };
-        bar.spawn((GaugeFill(id), full(0.0, 0.0), BackgroundColor(Color::srgba_u8(0xff, 0xe5, 0x8a, 0x40))));
-        for zone in zones {
-            bar.spawn((GaugeZone, full(zone.from, zone.to), BackgroundColor(zone.color))).with_child(ui.text(zone.label, 22.0, INK));
-        }
-        let marker = Node { position_type: PositionType::Absolute, width: px(8), height: px(46), top: px(-9), border: px(2).all(), ..default() };
-        bar.spawn((GaugeMarker(id), marker, BackgroundColor(CREAM), BorderColor::all(INK)));
-    });
-}
-
-/// Panel along the lower edge, where the mini games explain themselves.
-pub fn lower_panel(ui: &Ui) -> impl Bundle + use<> {
-    (
-        ui.frame(false),
-        Node {
-            position_type: PositionType::Absolute,
-            bottom: px(24),
-            left: px(360),
-            width: px(720),
-            padding: UiRect::axes(px(46), px(30)),
-            flex_direction: FlexDirection::Column,
-            align_items: AlignItems::Center,
-            row_gap: px(4),
-            ..default()
-        },
-    )
 }
 
 pub fn set_text(text: &mut Mut<Text>, wanted: impl AsRef<str>) {

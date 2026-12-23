@@ -316,6 +316,8 @@ ICONS = {
     "forest": (["..l..", ".lll.", "lllll", "..t.."], {"l": "leaf2", "t": "wood1"}),
     "home": (["..r..", ".rrr.", "rrrrr", ".wdw."], {"r": "red2", "w": "cream3", "d": "teal1"}), "clay": ([".ccc.", "..c..", ".cCc.", ".ccc."], {"c": "dirt1", "C": "cream3"}),
     "wood": (["mmm..", "mmmh.", "..h..", ".h..."], {"m": "metal1", "h": "wood1"}), "cafe": (["cccc.", "cCccc", "cCcc.", ".cc.."], {"c": "cream4", "C": "teal2"}),
+    "timber": (["..l..", ".lll.", ".lll.", "lltll"], {"l": "pine2", "t": "wood1"}), "copper": (["..c..", ".cCc.", "cCccg", ".ccg."], {"c": "amber2", "C": "amber4", "g": "teal2"}),
+    "moor": (["h.h.h", "hhhhh", ".ghg.", "..g.."], {"h": "bloom2", "g": "leaf1"}),
 }
 
 

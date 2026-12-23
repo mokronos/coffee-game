@@ -3,7 +3,7 @@
 use bevy::{
     ecs::system::SystemParam,
     prelude::*,
-    sprite::{SpriteImageMode, Text2dShadow},
+    sprite::SpriteImageMode,
     text::{TextBounds, TextLayoutInfo},
 };
 use coffee_sim::rng::Rng;
@@ -27,6 +27,9 @@ pub enum Puff {
     Steam,
     Smoke,
     Ember,
+    Chip,
+    Shard,
+    Gem,
 }
 
 #[derive(Component)]
@@ -100,6 +103,9 @@ impl Fx<'_, '_> {
             Puff::Spark => (&[0xffe58a, 0xfffaea, 0xefb845], 2.0, 55.0, 60.0, 90.0, 0.6),
             Puff::Steam => (&[0xfffaea, 0xdfe8ee], 3.0, 7.0, 24.0, -6.0, 1.0),
             Puff::Smoke => (&[0x7b778c, 0xa19eac, 0x565269], 4.0, 9.0, 28.0, -4.0, 1.2),
+            Puff::Chip => (&[0xf0c98a, 0xd9a05c, 0x9c6643], 2.0, 48.0, 62.0, 280.0, 0.7),
+            Puff::Shard => (&[0xb9b4bd, 0x7b778c, 0xe08a3c], 2.0, 52.0, 66.0, 300.0, 0.7),
+            Puff::Gem => (&[0xc9b2ff, 0xf3ecff, 0x9a7be0], 1.0, 6.0, 14.0, 10.0, 0.8),
             Puff::Ember => (&[0xf58a25, 0xffd34d, 0xd9431f], 2.0, 20.0, 60.0, 40.0, 0.7),
         };
         let dice = &mut self.dice.0;
@@ -123,14 +129,12 @@ impl Fx<'_, '_> {
     }
 
     pub fn text(&mut self, at: Vec2, text: impl Into<String>, color: Color) {
-        self.commands.spawn((
-            Text2d::new(text),
-            TextFont { font: self.font.0.clone().into(), font_size: 48.0.into(), ..default() },
-            TextColor(color),
-            Text2dShadow { offset: Vec2::new(4.0, -4.0), color: INK },
-            self.above(at, 48.0).with_scale(Vec3::splat(0.25)),
-            Floating { life: 1.3, age: 0.0, speed: 16.0 },
-        ));
+        let text = text.into();
+        let words = |color| (Text2d::new(text.clone()), TextFont { font: self.font.0.clone().into(), font_size: 48.0.into(), ..default() }, TextColor(color));
+        // Bevy's own text shadow has the same depth as the text and may end up in front of it.
+        let shadow = (words(INK), Transform::from_xyz(4.0, -4.0, -0.1), Floating { life: 1.3, age: 0.0, speed: 0.0 });
+        let place = self.above(at, 48.0).with_scale(Vec3::splat(0.25));
+        self.commands.spawn((words(color), place, Floating { life: 1.3, age: 0.0, speed: 16.0 }, children![shadow]));
     }
 
     /// Something said out loud, readable for a few seconds.
@@ -203,7 +207,7 @@ fn float(
     for (entity, mut f, mut transform, sprite, color) in &mut floating {
         f.age += time.delta_secs();
         if f.age > f.life {
-            commands.entity(entity).despawn();
+            commands.entity(entity).try_despawn();
             continue;
         }
         transform.translation.y += f.speed * time.delta_secs() * (1.0 - f.age / f.life);

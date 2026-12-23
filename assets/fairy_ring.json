@@ -1,0 +1,100 @@
+{
+ "frames": [
+  {
+   "filename": "fairy_ring 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 76,
+    "h": 48
+   },
+   "duration": 167
+  },
+  {
+   "filename": "fairy_ring 1.aseprite",
+   "frame": {
+    "x": 76,
+    "y": 0,
+    "w": 76,
+    "h": 48
+   },
+   "duration": 167
+  },
+  {
+   "filename": "fairy_ring 2.aseprite",
+   "frame": {
+    "x": 152,
+    "y": 0,
+    "w": 76,
+    "h": 48
+   },
+   "duration": 167
+  },
+  {
+   "filename": "fairy_ring 3.aseprite",
+   "frame": {
+    "x": 228,
+    "y": 0,
+    "w": 76,
+    "h": 48
+   },
+   "duration": 167
+  },
+  {
+   "filename": "fairy_ring 4.aseprite",
+   "frame": {
+    "x": 304,
+    "y": 0,
+    "w": 76,
+    "h": 48
+   },
+   "duration": 167
+  },
+  {
+   "filename": "fairy_ring 5.aseprite",
+   "frame": {
+    "x": 380,
+    "y": 0,
+    "w": 76,
+    "h": 48
+   },
+   "duration": 167
+  },
+  {
+   "filename": "fairy_ring 6.aseprite",
+   "frame": {
+    "x": 456,
+    "y": 0,
+    "w": 76,
+    "h": 48
+   },
+   "duration": 167
+  },
+  {
+   "filename": "fairy_ring 7.aseprite",
+   "frame": {
+    "x": 532,
+    "y": 0,
+    "w": 76,
+    "h": 48
+   },
+   "duration": 167
+  }
+ ],
+ "meta": {
+  "image": "fairy_ring.png",
+  "size": {
+   "w": 608,
+   "h": 48
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "glow",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ]
+ }
+}

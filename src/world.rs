@@ -11,11 +11,12 @@ use serde::Deserialize;
 
 use crate::{
     Mode, Play,
-    anim::{Animation, Sheets},
+    anim::{Animation, Sheets, picture},
     fx::{Fx, Puff},
     player::Player,
     sky::Lamp,
     sound::{Loops, Mood},
+    tools::Tools,
 };
 
 #[derive(Deserialize)]
@@ -89,6 +90,12 @@ pub enum SpotKind {
     Forage,
     /// A bush with a recipe page in it.
     Page,
+    /// Can be felled.
+    Tree,
+    /// Can be opened with a pick.
+    Rock,
+    /// The hot spring.
+    Spring,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -207,6 +214,11 @@ pub enum Shows {
     Beetle,
     /// Something pale between the leaves.
     Page(usize),
+    /// A tree that can be felled, or its stump.
+    Timber(usize),
+    Ore(usize),
+    /// Rays of the sun between the trees.
+    Sunbeam,
 }
 
 /// A piece of the player's furniture, by its place in the list.
@@ -223,7 +235,7 @@ struct Shrub {
 #[derive(Component)]
 struct Canopy {
     at: Vec2,
-    height: f32,
+    size: Vec2,
 }
 
 pub const GLOW_LAYER: f32 = 600.0;
@@ -244,9 +256,9 @@ pub fn plugin(app: &mut App) {
 
 fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) {
     let world: WorldFile<'static> = serde_json::from_str(include_str!("../assets/world.json")).expect("the generated map is valid");
-    commands.spawn((Sprite::from_image(assets.load("ground.png")), Anchor::TOP_LEFT, Transform::default()));
+    commands.spawn((Sprite::from_image(picture(&assets, "ground.png")), Anchor::TOP_LEFT, Transform::default()));
 
-    let mut counts = [0; 6];
+    let mut counts = [0; 8];
     let mut next = |kind: usize| {
         counts[kind] += 1;
         counts[kind] - 1
@@ -290,8 +302,11 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) 
             "roaster" => _ = entity.insert(Station::Roaster),
             "grinder" => _ = entity.insert(Station::Grinder),
             "espresso_machine" => _ = entity.insert(Station::Espresso),
-            "oak" | "birch" | "birch_tree" | "maple" | "blossom" | "pine" => {
-                entity.insert(Canopy { at, height: sheets.size(prop.sheet).y });
+            "ore_rock" => _ = entity.insert(Shows::Ore(next(6))),
+            "timber" => _ = entity.insert((Shows::Timber(next(7)), Canopy { at, size: sheets.size("timber") })),
+            "light_shaft" => _ = entity.insert(Shows::Sunbeam),
+            "oak" | "birch" | "birch_tree" | "maple" | "blossom" | "pine" | "cedar" | "willow" | "moor_pine" | "poplar" | "cypress" | "fruit_tree" | "hollow_oak" | "arch" | "swing" | "crane" => {
+                entity.insert(Canopy { at, size: sheets.size(prop.sheet) });
             }
             _ => {}
         }
@@ -362,7 +377,7 @@ fn furnish(
         let at = Vec2::new(piece.x as f32, piece.y as f32);
         match piece.kind {
             Kind::Lamp => _ = commands.spawn((Furniture, Lamp(56.0), Transform::from_xyz(at.x, 44.0 - at.y, 0.0))),
-            Kind::Parasol => _ = commands.entity(entity).insert(Canopy { at, height: sheets.size("parasol").y }),
+            Kind::Parasol => _ = commands.entity(entity).insert(Canopy { at, size: sheets.size("parasol") }),
             _ => {}
         }
     }
@@ -383,6 +398,7 @@ pub fn block(map: &mut Map, play: &Play) {
 
 fn show_state(
     play: Res<Play>,
+    tools: Res<Tools>,
     mode: Res<State<Mode>>,
     time: Res<Time>,
     mut commands: Commands,
@@ -419,6 +435,9 @@ fn show_state(
             Shows::Wild(i) => frame = Some((play.wild[i] > 0) as usize),
             Shows::Sign => frame = Some(play.open as usize),
             Shows::Page(i) => visible = play.is_hidden(i),
+            Shows::Timber(i) => frame = Some(!play.can_fell(i) as usize),
+            Shows::Ore(i) => frame = Some(if play.can_open(i) { tools.cracks(i) } else { 1 }),
+            Shows::Sunbeam => visible = (8.0..17.0).contains(&play.hour),
             Shows::Find(i, item) => visible = play.is_lying_there(i, item),
             Shows::Kiln => {
                 if let Some(mut animation) = animation {
@@ -542,10 +561,13 @@ fn rustle(player: Single<&Player>, mut shrubs: Query<(Entity, &mut Shrub)>, mut 
 }
 
 /// Trees turn see-through while the player is behind them.
-fn thin_canopies(time: Res<Time>, player: Single<&Player>, mut trees: Query<(&Canopy, &mut Sprite)>) {
-    for (tree, mut sprite) in &mut trees {
+fn thin_canopies(time: Res<Time>, play: Res<Play>, player: Single<&Player>, mut trees: Query<(&Canopy, &mut Sprite, Option<&Shows>)>) {
+    for (tree, mut sprite, shows) in &mut trees {
+        let felled = matches!(shows, Some(&Shows::Timber(i)) if !play.can_fell(i));
         let offset = tree.at - player.at;
-        let hidden = offset.x.abs() < 30.0 && offset.y > 2.0 && offset.y < tree.height + 6.0;
+        // Whoever swings an axe stands beside the trunk, not behind it.
+        let front = if matches!(shows, Some(Shows::Timber(_))) { 12.0 } else { 2.0 };
+        let hidden = !felled && offset.x.abs() < tree.size.x * 0.42 && offset.y > front && offset.y < tree.size.y + 6.0;
         let alpha = sprite.color.alpha();
         let target = if hidden { 0.45 } else { 1.0 };
         if (alpha - target).abs() > 0.005 {

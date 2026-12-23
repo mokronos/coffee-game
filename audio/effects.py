@@ -534,11 +534,43 @@ def discover(r):
     return room(r, out * np.minimum(1, (seconds - clock(seconds)) / 0.6), 1.0, 0.26, tail=0.2)
 
 
+def axe_hit(r):
+    chips = grains(r, 0.12, 90, lambda: bean(r, 500, 1500), lambda x: 1 - x)
+    return sequence(0.4, (0, knock(r, 145, 0.045, 1.5)), (0, burst(r, 0.06, 500, 2600, 0.001, 0.009, 0.5)), (0.03, chips, 0.3))
+
+
+def pick_hit(r):
+    steel = modes(r, 0.4, [1480, 2310, 3370], [1, 0.5, 0.2], [0.07, 0.045, 0.025])
+    grit = grains(r, 0.2, 120, lambda: bean(r, 700, 2400), lambda x: 1 - x)
+    return sequence(0.45, (0, thud(r, 120, 0.03), 1.0), (0, steel, 0.3), (0, burst(r, 0.05, 700, 3400, 0.001, 0.008, 0.5)), (0.04, grit, 0.35))
+
+
+def glint(r):
+    return room(r, sequence(0.5, (0, musicbox(93, 0, 0.5, r)[:samples(0.5)]), (0.03, musicbox(100, 0, 0.3, r)[:samples(0.45)])) * env(samples(0.5), 0.001, 0.14), 0.4, 0.2, tail=0.1)
+
+
+def tree_creak(r):
+    fibres = grains(r, 1.2, 38, lambda: knock(r, r.uniform(210, 420), 0.012, 0.3, 0.08), lambda x: 0.15 + x ** 1.5)
+    return sequence(1.35, (0, fibres), (1.0, knock(r, 120, 0.04, 1.2), 0.9))
+
+
+def tree_fall(r):
+    leaves = faded(recorded("leaves", 0.15, 1.2, 350, 3600), 0.02, 0.8)
+    twigs = grains(r, 0.7, 40, lambda: bean(r, 500, 1600), lambda x: (1 - x) ** 2)
+    return sequence(1.4, (0.02, thud(r, 58, 0.11, 0.6), 1.5), (0.02, knock(r, 95, 0.06, 1.2), 0.6), (0, leaves, 1.0), (0.05, twigs, 0.4), (0.24, thud(r, 66, 0.07, 0.4), 0.6))
+
+
+def rock_break(r):
+    rubble = grains(r, 0.8, 55, lambda: knock(r, r.uniform(170, 520), 0.014, 0.6, 0.1), lambda x: (1 - x) ** 1.5)
+    return sequence(1.0, (0, thud(r, 74, 0.07, 0.4), 1.4), (0, burst(r, 0.3, 300, 2400, 0.002, 0.05, 0.7)), (0.03, rubble, 0.7))
+
+
 EFFECTS = {f.__name__: f for f in (
     step_grass, step_stone, step_wood, step_dirt, dash, water_pour, plant, dig, pickup, pop, pick_bad, wash_bean, crack, tamp,
     rake, spread, success, dull, coin, doorbell, sip, purr, chicken, bird_flap, ui_move, ui_yes, ui_no, page, kiln_light,
     kiln_open, saw, hammer_good, hammer_bad, place, lift, sign_flip, sleep, wake, quest, wish, sit, splash, machine,
-    drip, foam_rise, boil_over, lever, ice, sugar, spice, squirt, dial, cup_down, pour_out, sink, rustle, paper_found, discover)}
+    drip, foam_rise, boil_over, lever, ice, sugar, spice, squirt, dial, cup_down, pour_out, sink, rustle, paper_found, discover,
+    axe_hit, pick_hit, glint, tree_creak, tree_fall, rock_break)}
 EFFECTS |= {f"star{i + 1}": star(midi, 3 if i == 4 else 0) for i, midi in enumerate((74, 76, 78, 81, 86))}
 EFFECTS |= {"talk_low": talk(155, 0.9), "talk_mid": talk(235, 1.05), "talk_high": talk(345, 1.2)}
 LOOPS = {f.__name__: f for f in (grind, brew, milk, roast_fire, mill_wheel, wheel_spin, kettle_pour, pull_pour, boil, steam_wand)}

@@ -1,0 +1,146 @@
+{
+ "frames": [
+  {
+   "filename": "rune 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 27,
+    "h": 27
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "rune 1.aseprite",
+   "frame": {
+    "x": 27,
+    "y": 0,
+    "w": 27,
+    "h": 27
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "rune 2.aseprite",
+   "frame": {
+    "x": 54,
+    "y": 0,
+    "w": 27,
+    "h": 27
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "rune 3.aseprite",
+   "frame": {
+    "x": 81,
+    "y": 0,
+    "w": 27,
+    "h": 27
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "rune 4.aseprite",
+   "frame": {
+    "x": 108,
+    "y": 0,
+    "w": 27,
+    "h": 27
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "rune 5.aseprite",
+   "frame": {
+    "x": 135,
+    "y": 0,
+    "w": 27,
+    "h": 27
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "rune 6.aseprite",
+   "frame": {
+    "x": 162,
+    "y": 0,
+    "w": 27,
+    "h": 27
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "rune 7.aseprite",
+   "frame": {
+    "x": 189,
+    "y": 0,
+    "w": 27,
+    "h": 27
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "rune 8.aseprite",
+   "frame": {
+    "x": 216,
+    "y": 0,
+    "w": 27,
+    "h": 27
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "rune 9.aseprite",
+   "frame": {
+    "x": 243,
+    "y": 0,
+    "w": 27,
+    "h": 27
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "rune 10.aseprite",
+   "frame": {
+    "x": 270,
+    "y": 0,
+    "w": 27,
+    "h": 27
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "rune 11.aseprite",
+   "frame": {
+    "x": 297,
+    "y": 0,
+    "w": 27,
+    "h": 27
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "rune.png",
+  "size": {
+   "w": 324,
+   "h": 27
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "dark",
+    "from": 0,
+    "to": 5,
+    "direction": "forward"
+   },
+   {
+    "name": "lit",
+    "from": 6,
+    "to": 11,
+    "direction": "forward"
+   }
+  ]
+ }
+}

@@ -33,7 +33,7 @@ pub struct Lamp(pub f32);
 #[derive(Resource, Default)]
 pub struct Moment(pub Option<f32>);
 
-#[derive(ShaderType, Clone, Debug)]
+#[derive(ShaderType, Clone, Debug, PartialEq)]
 struct Light {
     ambient: LinearRgba,
     lamps: [Vec4; LAMPS],
@@ -191,16 +191,22 @@ fn daylight(
         Vec::new()
     };
     near.sort_by(|a, b| a.0.total_cmp(&b.0));
-    if let Some(mut material) = materials.get_mut(&dusk.0) {
-        material.light.ambient = Color::srgb(mix(1), mix(2), mix(3)).into();
-        material.light.state = Vec4::new(shine, time.elapsed_secs(), 0.0, 0.0);
-        for (i, slot) in material.light.lamps.iter_mut().enumerate() {
-            *slot = near.get(i).map_or(Vec4::ZERO, |(_, lamp)| Vec4::new(lamp.x, lamp.y, lamp.z * 1.7, 0.0));
-        }
+    let light = Light {
+        ambient: Color::srgb(mix(1), mix(2), mix(3)).into(),
+        lamps: std::array::from_fn(|i| near.get(i).map_or(Vec4::ZERO, |(_, lamp)| Vec4::new(lamp.x, lamp.y, lamp.z * 1.7, 0.0))),
+        // Without lamps nothing flickers.
+        state: if shine > 0.0 { Vec4::new(shine, time.elapsed_secs(), 0.0, 0.0) } else { Vec4::ZERO },
+    };
+    if materials.get(&dusk.0).is_some_and(|m| m.light != light)
+        && let Some(mut material) = materials.get_mut(&dusk.0)
+    {
+        material.light = light;
     }
     for (glow, mut sprite, mut transform) in &mut glows {
         let Some((_, lamp)) = near.get(glow.0) else {
-            sprite.color = Color::NONE;
+            if sprite.color != Color::NONE {
+                sprite.color = Color::NONE;
+            }
             continue;
         };
         let flicker = 0.93 + 0.07 * (time.elapsed_secs() * 2.3 + lamp.x).sin();
@@ -228,9 +234,13 @@ fn flutter(time: Res<Time>, play: Res<Play>, mut butterflies: Query<(&Flutter, &
     }
 }
 
-fn blink(time: Res<Time>, play: Res<Play>, moment: Res<Moment>, mut fireflies: Query<(&Firefly, &mut Transform, &mut Sprite)>) {
+fn blink(time: Res<Time>, play: Res<Play>, moment: Res<Moment>, mut fireflies: Query<(&Firefly, &mut Transform, &mut Sprite, &mut Visibility)>) {
     let night = (moment.0.unwrap_or(play.hour) - 19.0).clamp(0.0, 1.0);
-    for (fly, mut transform, mut sprite) in &mut fireflies {
+    for (fly, mut transform, mut sprite, mut visibility) in &mut fireflies {
+        visibility.set_if_neq(if night > 0.0 { Visibility::Inherited } else { Visibility::Hidden });
+        if night == 0.0 {
+            continue;
+        }
         let t = time.elapsed_secs() * 0.4 + fly.phase;
         let at = fly.home + Vec2::new((t * 0.8).sin() * 30.0, (t * 1.1).cos() * 18.0);
         transform.translation = Vec3::new(at.x, -at.y + 12.0, GLOW_LAYER + 1.0);

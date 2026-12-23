@@ -164,8 +164,8 @@ impl Kiln {
         self.hours_left.is_some_and(|h| h <= 0.0)
     }
 
-    pub fn has_room(&self) -> bool {
-        self.hours_left.is_none() && self.pots.len() < Self::ROOM
+    pub fn has_room(&self, room: usize) -> bool {
+        self.hours_left.is_none() && self.pots.len() < room
     }
 
     pub fn light(&mut self) {

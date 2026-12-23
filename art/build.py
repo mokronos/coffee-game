@@ -14,17 +14,21 @@ from PIL import Image
 from bench import BENCH
 from furniture import FURNITURE
 from gadgets import GADGETS
+from growth import GROWTH
+from mills import MILLS
 from nature import NATURE
+from outdoors import OUTDOORS
 from people import PEOPLE
 from props import PROPS
 from sprites import HEROES
 from town import TOWN
 from ui import UI
 from valley import VALLEY
+from wild import WILD
 
 ROOT = Path(__file__).resolve().parent.parent
 BG = (112, 128, 104)
-ALL = HEROES | PROPS | NATURE | TOWN | PEOPLE | UI | VALLEY | FURNITURE | GADGETS | BENCH
+ALL = HEROES | PROPS | NATURE | TOWN | PEOPLE | UI | VALLEY | FURNITURE | GADGETS | BENCH | WILD | OUTDOORS | GROWTH | MILLS
 
 
 def build(name):

@@ -1,5 +1,5 @@
 //! A scripted player for checking the game without a person:
-//! `COFFEE_DEMO=<folder> COFFEE_PART=<tour|farm|beans|cafe|bench|pots|boiled|iced|screens|world|craft|gadgets|story|paper|festival|old|soak> cargo dev` plays one part with real key presses,
+//! `COFFEE_DEMO=<folder> COFFEE_PART=<tour|farm|wild|beans|cafe|bench|pots|boiled|iced|screens|world|craft|gadgets|story|paper|festival|areas|growth|belts|old|soak|speed> cargo dev` plays one part with real key presses,
 //! saves screenshots, reports text that reaches out of its box, logs frame rate and memory, and quits. Its save lives in the same folder, so use an empty one for each run.
 
 use std::collections::{HashSet, VecDeque};
@@ -10,6 +10,7 @@ use bevy::{
     render::view::screenshot::{Screenshot, save_to_disk},
     text::TextLayoutInfo,
     ui::UiGlobalTransform,
+    window::PresentMode,
 };
 use coffee_sim::{
     beans::{Beans, Form, Pantry, RoastLevel, Variety},
@@ -19,20 +20,25 @@ use coffee_sim::{
     guests::VILLAGERS,
     latte::Pattern,
     material::Material,
+    pick::{Grade, Mood},
     pottery::{Body, Glaze, Shape, Vessel},
     recipes::{Drink, RECIPES},
+    skills::{Skill, Which},
     story::Wish,
+    swing::Side,
 };
 
 use crate::{
     Mode, Play,
     controls::{self, Control, Controls},
-    games::{Autopilot, Bench, Outcome, PouringHand, Tool},
+    games::{Autopilot, Bench, Outcome, Picking, PouringHand, Tool},
     guests::{Guest, Phase, face_of},
     list,
     player::Player,
     settings::Settings,
+    skills::Eye,
     talk::{Face, Talk},
+    tools::{Job, Tools},
     world::{Map as Valley, SpotKind},
 };
 
@@ -50,7 +56,8 @@ struct Script {
 const LIMIT_SECONDS: f32 = 22.0;
 
 /// What a script must see to play well: how far the hands are off the line, whether the hammer is above the nail, and how many nails are in.
-#[derive(Resource, Default)]
+/// At the mill: how far the wheel is off its pace, whether leaves hang in the gate, and how many skins swim. At the roaster: the heat, whether the roast is medium, and the turns per minute.
+#[derive(Resource, Default, Clone, Copy)]
 pub struct Eyes(pub f32, pub bool, pub usize);
 
 pub fn plugin(app: &mut App) {
@@ -59,6 +66,7 @@ pub fn plugin(app: &mut App) {
     }
     let steps = match std::env::var("COFFEE_PART").as_deref() {
         Ok("farm") => farm(),
+        Ok("wild") => wild(),
         Ok("beans") => beans(),
         Ok("cafe") => cafe(),
         Ok("bench") => bench(),
@@ -72,8 +80,12 @@ pub fn plugin(app: &mut App) {
         Ok("story") => story(),
         Ok("paper") => paper(),
         Ok("festival") => festival(),
+        Ok("areas") => areas(),
+        Ok("growth") => growth(),
+        Ok("belts") => belts(),
         Ok("old") => old(),
         Ok("soak") => soak(),
+        Ok("speed") => speed(),
         _ => tour(),
     };
     app.insert_resource(Script { steps: steps.into(), time: 0.0, total: 0.0 })
@@ -82,7 +94,7 @@ pub fn plugin(app: &mut App) {
         .insert_resource(Settings { text_speed: 3, ..default() })
         .add_plugins(FrameTimeDiagnosticsPlugin::default())
         .add_systems(PreUpdate, run.after(controls::read).before(list::steer))
-        .add_systems(Last, measure);
+        .add_systems(Last, measure.run_if(not(resource_exists::<Frames>)));
 }
 
 fn run(world: &mut World) {
@@ -128,7 +140,7 @@ fn measure(
         words.max = words.max.max(words.min + layout.size);
         let holder = parents.iter_ancestors(entity).find(|&e| boxes.get(e).is_ok_and(|(.., image, color)| image.is_some() || color.is_some_and(|c| c.0.alpha() > 0.3)));
         let whole = Rect::from_corners(Vec2::ZERO, window.physical_size().as_vec2());
-        let room = holder.and_then(|e| boxes.get(e).ok()).map_or(whole, |(node, at, image, _)| area(node, at).inflate(if image.is_some() { -8.0 } else { 0.0 }));
+        let room = holder.and_then(|e| boxes.get(e).ok()).map_or(whole, |(node, at, image, _)| area(node, at).inflate(if image.is_some() { -8.0 } else { 0.0 }).intersect(whole));
         let out = (room.min - words.min).max(words.max - room.max).max_element();
         if out > 2.0 && told.insert(text.0.clone()) {
             error!("demo text out of its box by {out:.0}: {:?}", short(&text.0));
@@ -166,14 +178,6 @@ fn hold(code: Control, seconds: f32) -> Step {
 
 fn tap(code: Control) -> Step {
     hold(code, 0.06)
-}
-
-/// Presses a key for part of every beat, as a careful player would.
-fn pulse(code: Control, beat: f32, share: f32, seconds: f32) -> Step {
-    Box::new(move |world, t| {
-        key(world, code, t < seconds && t % beat < beat * share);
-        t >= seconds
-    })
 }
 
 /// Presses a key for part of every beat until the game shows its result, then reads it.
@@ -239,6 +243,11 @@ fn walk(kind: SpotKind, index: usize) -> Step {
     })
 }
 
+/// Points at a node of the tree on screen.
+fn choose(id: u16) -> Step {
+    act(move |world| world.resource_mut::<Eye>().choose(id))
+}
+
 fn hour(hour: f32) -> Step {
     act(move |world| world.resource_mut::<Play>().hour = hour)
 }
@@ -260,7 +269,7 @@ fn start() -> Vec<Step> {
         act(|w| {
             let mut play = w.resource_mut::<Play>();
             let finds = Material::ALL.map(Material::id);
-            ["cherry", "unripe", "washed", "green", "roasted", "cup", "furniture", "seed"].into_iter().chain(finds).for_each(|thing| play.learn(thing));
+            ["cherry", "unripe", "washed", "green", "roasted", "cup", "furniture", "seed", "points"].into_iter().chain(finds).for_each(|thing| play.learn(thing));
         }),
         wait(0.4), tap(Control::Use), until(Mode::Story), wait(0.3), tap(Control::Back), until(Mode::World), wait(0.2),
     ]
@@ -289,7 +298,7 @@ fn paper() -> Vec<Step> {
             VILLAGERS.iter().for_each(|v| play.befriend(v.id, 90));
         }),
         tap(Journal), until(Mode::Notebook), wait(0.4), shot("notebook_1"), tap(Right), wait(0.3), shot("notebook_2"), tap(Right), wait(0.3), shot("notebook_3"), tap(Right), wait(0.3), shot("notebook_4"),
-        tap(Right), wait(0.3), shot("notebook_5"), tap(Right), wait(0.3), shot("notebook_6"), tap(Back), until(Mode::World), wait(0.3), tap(Map), until(Mode::Chart), wait(0.4), shot("story_map"), tap(Map), until(Mode::World), wait(0.3),
+        tap(Right), wait(0.3), shot("notebook_5"), tap(Right), wait(0.3), shot("notebook_6"), tap(Right), wait(0.3), shot("notebook_7"), tap(Back), until(Mode::World), wait(0.3), tap(Map), until(Mode::Chart), wait(0.4), shot("story_map"), tap(Map), until(Mode::World), wait(0.3),
         jump(SpotKind::Board, 0), wait(0.8), tap(Use), until(Mode::Board), wait(0.4), shot("story_board"), tap(Use), wait(0.4), check("a favour was done", |p| p.coins > 20), tap(Back), until(Mode::World),
         wait(0.2), tap(Back), until(Mode::Paused), wait(0.4), shot("story_pause"), tap(Use), until(Mode::World),
         jump(SpotKind::Home, 0), wait(0.4), tap(Use), until(Mode::Talk), check("nobody sleeps in the morning", |p| p.day == 1), wait(0.5), tap(Use), until(Mode::World),
@@ -336,7 +345,7 @@ fn craft() -> Vec<Step> {
         check("a pot waits in the kiln", |p| p.kiln.pots.len() == 1), check("it is a fine pot", |p| p.kiln.pots.first().is_some_and(|v| v.quality > 0.6)),
         jump(SpotKind::Kiln, 0), wait(0.6), tap(Use), wait(0.8), shot("craft_kiln"), check("the kiln burns", |p| p.kiln.is_burning()), act(|w| w.resource_mut::<Play>().pass(4.1)), wait(0.4), tap(Use), wait(0.7), shot("craft_open"),
         check("the cup is on the shelf", |p| p.cupboard.len() == 1),
-        jump(SpotKind::Workbench, 0), wait(0.8), shot("craft_yard"), tap(Use), until(Mode::Carpenter), wait(0.4), shot("craft_plans"), tap(Down), tap(Down), tap(Down), tap(Down), tap(Use), until(Mode::Hammer), wait(0.3),
+        jump(SpotKind::Workbench, 0), wait(0.8), shot("craft_yard"), tap(Use), until(Mode::Carpenter), wait(0.4), shot("craft_plans"), tap(Down), tap(Down), tap(Down), tap(Down), tap(Use), until(Mode::Hammer), wait(0.36), tap(Space), wait(0.25), shot("craft_bent"),
         Box::new(|w, t| { let above = w.resource::<Eyes>().1; key(w, Control::Space, above); t > 2.6 }), shot("craft_hammer"), strike(), wait(1.2), shot("craft_table"), act(|w| key(w, Space, false)), tap(Use), until(Mode::World),
         check("the table is in the store room", |p| p.storage.len() == 1),
         jump(SpotKind::Queue, 1), wait(0.8), tap(Build), until(Mode::Decorate), wait(0.4), shot("craft_decorate"), tap(Swap), wait(0.2), tap(Color), wait(0.2), hold(Down, 0.9), wait(0.3), shot("craft_place"),
@@ -405,6 +414,99 @@ fn tour() -> Vec<Step> {
     steps
 }
 
+/// The wild south of the valley, and small scenes between the places.
+fn areas() -> Vec<Step> {
+    let mut steps = after_start(vec![hour(10.0)]);
+    let spots: [(&'static str, SpotKind, usize); 5] =
+        [("areas_timber", SpotKind::Tree, 0), ("areas_camp", SpotKind::Tree, 2), ("areas_quarry", SpotKind::Rock, 1), ("areas_pit", SpotKind::Rock, 3), ("areas_moor", SpotKind::Spring, 0)];
+    for (name, kind, index) in spots {
+        steps.extend([jump(kind, index), wait(1.3), shot(name)]);
+    }
+    steps.extend([tap(Control::Use), wait(1.2), shot("areas_spring"), hour(21.5), wait(1.2), shot("areas_spring_night"), hour(10.0), tap(Control::Use), wait(0.6)]);
+    let scenes = [
+        ("areas_brook", 760.0, 2232.0), ("areas_arch", 2212.0, 1800.0), ("areas_oak", 1250.0, 1650.0), ("areas_swing", 470.0, 850.0), ("areas_cart", 900.0, 1280.0), ("areas_bees", 790.0, 1420.0),
+        ("areas_avenue", 2020.0, 806.0), ("areas_easel", 1720.0, 540.0), ("areas_lavender", 1020.0, 700.0), ("areas_shrine", 700.0, 250.0), ("areas_ring", 1360.0, 2030.0), ("areas_descent", 470.0, 2050.0),
+    ];
+    for (name, x, y) in scenes {
+        steps.extend([act(move |w| put(w, Vec2::new(x, y))), wait(1.2), shot(name)]);
+    }
+    for (name, x, y) in [("areas_camp_night", 1300.0, 2310.0), ("areas_quarry_night", 2220.0, 2210.0)] {
+        steps.extend([hour(21.5), act(move |w| put(w, Vec2::new(x, y))), wait(1.4), shot(name)]);
+    }
+    steps.extend([tap(Control::Map), until(Mode::Chart), wait(0.8), shot("areas_chart"), wait(0.4)]);
+    steps
+}
+
+/// Learns something, grows the great tree at the stones and a small one, and looks at all of them.
+fn growth() -> Vec<Step> {
+    use Control::*;
+    let take = |times: usize, way: Control| (0..times).flat_map(|_| [tap(Use), wait(0.55), tap(way), wait(0.15)]).collect::<Vec<_>>();
+    let mut steps = after_start(vec![
+        hour(9.0), wait(0.6), check("no points at first", |p| p.skills.points(Which::Great) == 0), jump(SpotKind::Market, 0), wait(1.6), shot("growth_visit"),
+        act(|w| _ = w.resource_mut::<Play>().practise(Skill::Picking, 40.0, 60.0, 1.0)), wait(0.35), shot("growth_level"), wait(1.2), shot("growth_level_2"),
+        tap(Skills), until(Mode::Skills), wait(0.8), shot("growth_away"), tap(Use), wait(0.2), check("the great tree only grows at the stones", |p| p.skills.taken(Which::Great).is_empty()),
+        tap(Turn), wait(0.1), tap(Turn), wait(0.5), shot("growth_sapling"), tap(Use), wait(0.25), shot("growth_runs"), wait(0.8), shot("growth_sapling_1"), check("a small tree grows anywhere", |p| p.skills.taken(Which::Of(Skill::Picking)).len() == 1),
+        act(|w| {
+            let mut play = w.resource_mut::<Play>();
+            Skill::ALL.into_iter().for_each(|s| _ = play.practise(s, 900.0, 900.0, 1.0));
+            play.add_materials(Material::Crystal, 2);
+        }),
+        tap(Back), until(Mode::World), jump(SpotKind::Stones, 0), wait(1.0), shot("growth_stones"), tap(Use), until(Mode::Skills), wait(0.7), shot("growth_root"),
+    ]);
+    steps.extend(take(5, Up));
+    steps.extend([wait(0.5), shot("growth_trunk")]);
+    steps.extend(take(4, Up));
+    steps.extend([wait(0.5), shot("growth_wreath"), tap(Remove), wait(0.3)]);
+    // The rest of the tree is grown from the outside in, wherever the lights lead.
+    steps.push(act(|w| {
+        let mut play = w.resource_mut::<Play>();
+        for id in [14, 15, 16, 32, 33, 34, 36, 40, 100, 101, 102, 103, 500, 501, 502, 503, 510, 511, 512, 516, 520, 521] {
+            let i = Which::Great.tree().find(id).expect("the node exists");
+            for step in Which::Great.tree().way(i, &play.skills.taken(Which::Great).clone()) {
+                play.skills.take(Which::Great, step);
+            }
+        }
+    }));
+    steps.extend([
+        tap(Back), until(Mode::World), wait(0.3), tap(Use), until(Mode::Skills), wait(0.5), shot("growth_close"), tap(Swap), wait(0.8), shot("growth_half"), tap(Swap), wait(0.8), shot("growth_whole"), tap(Down), wait(0.1), tap(Down), wait(0.1), tap(Down), wait(0.1), tap(Down), wait(0.4), shot("growth_way"),
+        tap(Color), wait(0.3), shot("growth_totals"), tap(Color), wait(0.2), tap(Swap), wait(0.8), shot("growth_far_node"),
+        check("the great tree has grown", |p| p.skills.taken(Which::Great).len() > 20),
+    ]);
+    for name in ["growth_small_1", "growth_small_2", "growth_small_3"] {
+        steps.extend([tap(Turn), wait(0.3)]);
+        steps.extend(take(3, Up));
+        steps.extend([wait(0.4), shot(name)]);
+    }
+    steps.extend([tap(Skills), until(Mode::World), wait(0.5), shot("growth_after")]);
+    steps
+}
+
+/// Rolls belts out along the real paths, lets them carry a harvest, stops one and takes it away.
+fn belts() -> Vec<Step> {
+    use Control::*;
+    let beans = |form| Beans { variety: Variety::Valley, form, quality: 0.8, amount: 40 };
+    after_start(vec![
+        act(move |w| {
+            let mut play = w.resource_mut::<Play>();
+            play.upgrades.extend([Upgrade::AutoMill, Upgrade::AutoRoaster]);
+            play.beds.resize(3, Default::default());
+            play.pantry.add(beans(Form::Cherry));
+            play.pantry.add(beans(Form::Washed));
+            [Material::Wood, Material::Copper].into_iter().for_each(|m| play.add_materials(m, 40));
+        }),
+        hour(8.0), jump(SpotKind::Wash, 0), wait(1.0), shot("belts_offer"), tap(Turn), wait(0.2),
+        hold(Left, 0.6), hold(Down, 0.5), shot("belts_roll"), hold(Up, 0.45), wait(0.1), shot("belts_back"), tap(Back), wait(0.3), check("a belt can be put away again", |p| p.belts.is_empty() && p.materials(Material::Copper) == 40),
+        jump(SpotKind::Wash, 0), wait(0.1), tap(Turn), wait(0.1), walk(SpotKind::Bed, 2), wait(0.3), shot("belts_arrive"), tap(Use), wait(0.5), shot("belts_laid"),
+        check("the belt lies and has cost something", |p| p.belts.len() == 1 && p.materials(Material::Copper) < 40), wait(7.0), shot("belts_carry"),
+        jump(SpotKind::Well, 0), wait(0.5), tap(Turn), wait(0.1), act(|w| key(w, Sprint, true)), walk(SpotKind::Wash, 0), act(|w| key(w, Sprint, false)), tap(Use), wait(0.6), shot("belts_mill"), jump(SpotKind::Plot, 14), wait(1.2), shot("belts_field"),
+        jump(SpotKind::Bed, 1), wait(0.2), tap(Turn), wait(0.1), act(|w| key(w, Sprint, true)), walk(SpotKind::Roast, 0), act(|w| key(w, Sprint, false)),
+    ].into_iter().chain([
+        tap(Use), wait(1.0), shot("belts_roaster"), check("all three belts lie", |p| p.belts.len() == 3), act(|w| w.resource_mut::<Play>().pass(3.0)), jump(SpotKind::Bed, 1), wait(1.2), shot("belts_patio"),
+        check("the beds were filled by the belt", |p| p.beds.iter().any(|b| b.beans.is_some())), jump(SpotKind::Wash, 0), wait(0.3), tap(Turn), wait(0.8), shot("belts_stopped"), check("the lever stops it", |p| p.belts.iter().any(|b| !b.running)),
+        tap(Remove), wait(0.5), shot("belts_away"), check("it is rolled up", |p| p.belts.len() == 2),
+    ]).collect())
+}
+
 /// Goes on with a save that already lies in the folder.
 fn old() -> Vec<Step> {
     vec![until(Mode::Title), wait(1.0), shot("old_title"), tap(Control::Use), until(Mode::World), wait(1.5), shot("old_world"), check("the game went on", |p| p.intro_seen && p.pieces(Drink::Latte) == 1)]
@@ -425,15 +527,173 @@ fn soak() -> Vec<Step> {
     steps
 }
 
+/// Frame times in milliseconds since the last report. While it exists, frames are drawn as fast as they can be.
+#[derive(Resource, Default)]
+struct Frames(Vec<f32>);
+
+fn clocked(name: &'static str) -> Vec<Step> {
+    let run = Box::new(|world: &mut World, t: f32| {
+        let dt = world.resource::<Time<Real>>().delta_secs() * 1000.0;
+        world.resource_mut::<Frames>().0.push(dt);
+        for (code, turn) in [(Control::Right, 0), (Control::Down, 1), (Control::Left, 2), (Control::Up, 3)] {
+            key(world, code, (t * 1.6) as usize % 4 == turn && t < 5.0);
+        }
+        t >= 5.0
+    });
+    let report = act(move |world| {
+        let mut frames = std::mem::take(&mut world.resource_mut::<Frames>().0);
+        frames.sort_by(f32::total_cmp);
+        let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+        let size = |key: &str| status.lines().find_map(|l| l.strip_prefix(key)?.trim().strip_suffix(" kB")?.parse::<f32>().ok()).unwrap_or(0.0) / 1024.0;
+        let mean = frames.iter().sum::<f32>() / frames.len() as f32;
+        info!("demo {name}: {:.0} fps, {mean:.2} ms, slowest hundredth {:.2} ms, {:.0} MB of its own and {:.0} MB of files", 1000.0 / mean, frames[frames.len() * 99 / 100], size("RssAnon:"), size("RssFile:"));
+    });
+    vec![wait(1.2), run, report]
+}
+
+/// How fast frames can be drawn without waiting for the screen. Run it alone, at the size of a real screen.
+fn speed() -> Vec<Step> {
+    let mut steps = after_start(vec![
+        act(|w| {
+            w.query::<&mut Window>().single_mut(w).expect("there is a window").present_mode = PresentMode::AutoNoVsync;
+            w.init_resource::<Frames>();
+            w.resource_mut::<Play>().open = true;
+        }),
+        hour(10.0), jump(SpotKind::Queue, 1), wait(6.0),
+    ]);
+    steps.extend(clocked("speed_cafe"));
+    for (name, kind, at) in [("speed_timber", SpotKind::Tree, 10.0), ("speed_moor", SpotKind::Spring, 10.0), ("speed_market", SpotKind::Market, 10.0), ("speed_night", SpotKind::Market, 21.5)] {
+        steps.extend([hour(at), jump(kind, 0)]);
+        steps.extend(clocked(name));
+    }
+    steps.extend([
+        tap(Control::Skills), until(Mode::Skills),
+    ]);
+    steps.extend(clocked("speed_growth"));
+    steps.extend([tap(Control::Back), until(Mode::World), act(|w| {
+        let mut play = w.resource_mut::<Play>();
+        play.pantry.add(Beans { variety: Variety::Valley, form: Form::Cherry, quality: 0.8, amount: 40 });
+        play.pantry.add(Beans { variety: Variety::Valley, form: Form::Green, quality: 0.8, amount: 40 });
+    }), jump(SpotKind::Wash, 0), wait(0.5), tap(Control::Use), until(Mode::Wash)]);
+    steps.extend(clocked("speed_washing"));
+    steps
+}
+
+/// Takes the ripest cherry until the light has moved on so far.
+fn pick_until(time: f32) -> Step {
+    use Control::*;
+    let mut beat = 0;
+    Box::new(move |world, _| {
+        let game = world.resource::<Picking>();
+        let over = game.branch.time > time || game.branch.over;
+        let ready = |i: usize| game.branch.cherries[i].hangs() && game.branch.cherries[i].grade() != Grade::Green;
+        let goal = (0..game.branch.cherries.len()).filter(|&i| ready(i)).max_by(|&a, &b| game.branch.cherries[a].ripeness.total_cmp(&game.branch.cherries[b].ripeness));
+        let from = game.branch.place(game.cursor).0;
+        let ahead = goal.map(|i| game.branch.place(i).0 - from);
+        let there = goal == Some(game.cursor) || game.branch.held.is_some();
+        beat += 1;
+        let step = !over && !there && beat % 8 < 4;
+        key(world, Left, step && ahead.is_some_and(|a| a < 0.0));
+        key(world, Right, step && ahead.is_some_and(|a| a > 0.0));
+        key(world, Space, there && !over);
+        over
+    })
+}
+
+/// Swings axe or pickaxe until `done`, letting go on the glint or after a fixed time, and walks to the soft spot if asked to.
+fn swing(job: Job, late: Option<f32>, blows: usize) -> Step {
+    use Control::*;
+    let (mut held, mut struck) = (0.0, 0);
+    Box::new(move |world, t| {
+        let tools = world.resource::<Tools>();
+        let (free, glints, gone) = (tools.is_free(), tools.glints(), tools.block(job).is_none() && t > 0.3);
+        if gone || struck == blows && free || t > 14.0 {
+            key(world, Use, false);
+            return true;
+        }
+        held = if struck < blows { held + world.resource::<Time>().delta_secs() } else { 0.0 };
+        if held > 0.0 && late.map_or(glints, |late| held > late) {
+            struck += 1;
+            held = -0.33;
+        }
+        key(world, Use, held > 0.0);
+        false
+    })
+}
+
+/// Stands on one side of a tree or a rock and looks at it.
+fn beside(job: Job, side: Side) -> Step {
+    act(move |w| {
+        let (kind, i, half) = match job {
+            Job::Tree(i) => (SpotKind::Tree, i, 17.0),
+            Job::Rock(i) => (SpotKind::Rock, i, 28.0),
+        };
+        let at = w.resource::<Valley>().spot(kind, i).at();
+        let off = match side {
+            Side::Left => Vec2::new(-half, -3.0),
+            Side::Right => Vec2::new(half, -3.0),
+            Side::Front => Vec2::new(0.0, 6.0),
+            Side::Behind => Vec2::new(0.0, -16.0),
+        };
+        put(w, at + off);
+    })
+}
+
+/// Fells trees and breaks rocks, well and badly.
+fn wild() -> Vec<Step> {
+    use Control::*;
+    let falls = || Box::new(|w: &mut World, _: f32| !w.resource::<Tools>().is_busy()) as Step;
+    let (tree, rock) = (Job::Tree(2), Job::Rock(1));
+    after_start(vec![
+        hour(10.0), beside(tree, Side::Front), wait(1.2), shot("wild_tree"), act(|w| key(w, Use, true)), wait(0.35), shot("wild_raise"), Box::new(|w, _| w.resource::<Tools>().glints()), shot("wild_glint"), act(|w| key(w, Use, false)), wait(0.12), shot("wild_hit"), wait(0.6),
+        beside(tree, Side::Left), wait(0.4), swing(tree, None, 1), shot("wild_left"), beside(tree, Side::Right), wait(0.4), act(|w| key(w, Use, true)), wait(0.4), shot("wild_right_raise"), wait(0.02), act(|w| key(w, Use, false)), wait(0.6), swing(tree, None, 9), wait(0.75), shot("wild_fall"), wait(0.5), shot("wild_fall_2"), wait(0.35), shot("wild_down"), falls(),
+        check("there is wood in the bag", |p| p.materials(Material::Wood) >= 3 && !p.can_fell(2)), wait(0.6), tap(Use), wait(0.5), tap(Use), wait(0.5), shot("wild_stump"),
+        beside(Job::Tree(4), Side::Left), wait(0.8), swing(Job::Tree(4), Some(0.06), 12), wait(0.3), shot("wild_tapping"), check("tapping takes ages", |p| p.can_fell(4)),
+        beside(rock, Side::Front), wait(1.2), shot("wild_rock"), swing(rock, None, 1), shot("wild_rock_1"), beside(rock, Side::Right), wait(0.4), swing(rock, None, 1), shot("wild_rock_2"), beside(rock, Side::Left), wait(0.4), swing(rock, None, 9), wait(0.35), shot("wild_rubble"), falls(),
+        check("the rock gave stone and copper", |p| p.materials(Material::Stone) >= 2 && p.materials(Material::Copper) >= 1 && !p.can_open(1)), wait(0.4), shot("wild_copper"),
+    ])
+}
+
 fn farm() -> Vec<Step> {
     use Control::*;
     after_start(vec![
         act(|w| w.resource_mut::<Play>().pantry = Pantry::default()), jump(SpotKind::Plot, 3), wait(0.4),
         hold(Use, 0.45), shot("farm_water"), wait(0.5), check("the third bush was watered", |p| p.plots[3].watered),
         walk(SpotKind::Plot, 4), tap(Use), wait(0.6), check("a seed was planted", |p| p.plots[4].bush.is_some()),
-        walk(SpotKind::Plot, 1), tap(Use), until(Mode::Pick), wait(1.5), shot("farm_pick_start"), pulse(Space, 1.15, 0.2, 5.2), shot("farm_pick"), play_out(Space, 1.0, 0.2),
+        walk(SpotKind::Plot, 1), tap(Use), until(Mode::Pick), wait(0.6), shot("farm_pick_start"), Box::new(|w, _| matches!(w.resource::<Picking>().branch.bird.mood, Mood::Pecking(_, t) if t > 0.9)), shot("farm_bird"), pick_until(7.5), shot("farm_pick"), pick_until(10.0), shot("farm_pick_late"), pick_until(30.0),
         wait(1.5), shot("farm_pick_done"), tap(Use), until(Mode::World), check("cherries are in the bag", |p| p.pantry.count(|f| f == Form::Cherry) >= 8),
     ])
+}
+
+/// Keeps the wheel at its pace, tears leaves loose and skims off the skins.
+fn mill(seconds: f32) -> Step {
+    use Control::*;
+    let mut trend = (0.0, 0.0);
+    Box::new(move |world, t| {
+        let over = t >= seconds || world.query::<&Outcome>().iter(world).next().is_some();
+        let Eyes(off, leaves, skins) = *world.resource::<Eyes>();
+        let dt = world.resource::<Time>().delta_secs().max(0.001);
+        trend = (trend.0 + ((off - trend.1) / dt - trend.0) * 0.1, off);
+        // Where the wheel is heading counts more than where it is.
+        let soon = off + trend.0 * 0.9;
+        key(world, Up, !over && (leaves || soon < -0.02 && t % 0.3 < 0.12));
+        key(world, Down, !over && !leaves && (soon > 0.1 || soon > 0.02 && t % 0.3 < 0.12));
+        key(world, Space, !over && skins >= 4 && t % 2.6 < 1.05);
+        over
+    })
+}
+
+/// Works the bellows and the crank until the time is over or the beans are nearly medium.
+fn roaster(seconds: f32) -> Step {
+    use Control::*;
+    Box::new(move |world, t| {
+        let Eyes(heat, ready, turns) = *world.resource::<Eyes>();
+        let over = t >= seconds || ready;
+        key(world, Space, !over && heat < 200.0);
+        key(world, Right, !over && turns < 15);
+        key(world, Left, !over && turns > 18);
+        over
+    })
 }
 
 fn beans() -> Vec<Step> {
@@ -444,13 +704,14 @@ fn beans() -> Vec<Step> {
             play.pantry = Pantry::default();
             play.pantry.add(Beans { variety: Variety::Valley, form: Form::Cherry, quality: 0.9, amount: 10 });
         }),
-        jump(SpotKind::Wash, 0), wait(0.5), tap(Use), until(Mode::Wash), hold(Space, 0.85), pulse(Space, 0.3, 0.5, 3.0), shot("beans_wash"), play_out(Space, 0.3, 0.5),
+        jump(SpotKind::Wash, 0), wait(0.5), tap(Use), until(Mode::Wash), wait(1.0), shot("beans_wash_open"), mill(9.0), shot("beans_wash"),
+        mill(8.0), shot("beans_wash_later"), mill(8.0), shot("beans_wash_late"), mill(LIMIT_SECONDS - 1.0),
         wait(1.5), shot("beans_wash_done"), tap(Use), until(Mode::World), check("the beans are washed", |p| p.pantry.count(|f| f == Form::Washed) >= 8),
         jump(SpotKind::Bed, 0), wait(0.4), tap(Use), wait(0.9), shot("beans_bed"), check("the bed is full", |p| p.beds[0].beans.is_some()),
         act(|w| w.resource_mut::<Play>().pass(1.8)), wait(0.3), tap(Use), wait(0.45), shot("beans_rake"), wait(0.4), check("the beans were turned", |p| p.beds[0].still_hours < 0.5),
         act(|w| w.resource_mut::<Play>().beds[0].dryness = 1.0), wait(0.3), tap(Use), wait(0.7), check("green beans are in the bag", |p| p.pantry.count(|f| f == Form::Green) >= 8),
-        jump(SpotKind::Roast, 0), wait(0.5), tap(Use), until(Mode::Roast), hold(Space, 4.2), pulse(Space, 0.4, 0.42, 5.0), shot("beans_roast"), pulse(Space, 0.4, 0.42, 3.5),
-        tap(Use), wait(1.5), shot("beans_roast_done"), tap(Use), until(Mode::World), check("roasted beans are in the bag", |p| p.pantry.count(|f| matches!(f, Form::Roasted(_))) >= 8),
+        jump(SpotKind::Roast, 0), wait(0.5), tap(Use), until(Mode::Roast), wait(1.0), roaster(5.0), shot("beans_roast_green"), roaster(9.0), shot("beans_roast"),
+        roaster(LIMIT_SECONDS - 1.0), tap(Use), wait(1.1), shot("beans_roast_drop"), play_out(Space, 1.0, 0.0), wait(1.5), shot("beans_roast_done"), tap(Use), until(Mode::World), check("roasted beans are in the bag", |p| p.pantry.count(|f| matches!(f, Form::Roasted(_))) >= 8),
     ])
 }
 
@@ -744,6 +1005,28 @@ fn screens() -> Vec<Step> {
     also(vec![at_tool(Tool::Cup), wait(0.3), shot("screens_cup"), at_tool(Tool::Board), wait(0.2)]);
     also((0..RECIPES.len()).flat_map(|_| [tap(Swap), wait(0.1)]).collect());
     also(vec![shot("screens_page"), tap(Back), until(Mode::World)]);
+    // Every node of every tree, and the longest list of bonuses.
+    also(vec![jump(SpotKind::Stones, 0), wait(0.3), act(|w| {
+        let mut play = w.resource_mut::<Play>();
+        Skill::ALL.into_iter().for_each(|s| _ = play.practise(s, 4000.0, 4000.0, 1.0));
+        play.skills.live(400_000.0);
+        for which in Which::all().skip(1) {
+            (0..which.tree().nodes.len()).cycle().take(40).for_each(|i| _ = play.skills.take(which, i));
+        }
+    }), wait(1.0), tap(Skills), until(Mode::Skills), wait(0.4)]);
+    for (branch, name) in [(0, "screens_tree_1"), (1, "screens_tree_2"), (2, "screens_tree_3"), (3, "screens_tree_4"), (4, "screens_tree_5"), (5, "screens_tree_6")] {
+        for slot in [16, 26, 36, 40, 50, 70] {
+            also(vec![choose(branch * 100 + slot), wait(0.12)]);
+        }
+        also(vec![choose(branch * 100 + 40), wait(0.5), shot(name)]);
+    }
+    also(vec![act(|w| {
+        let mut play = w.resource_mut::<Play>();
+        let nodes = Which::Great.tree().nodes.len();
+        (0..nodes).cycle().take(nodes * 12).for_each(|i| _ = play.skills.take(Which::Great, i));
+    }), tap(Back), until(Mode::World), tap(Skills), until(Mode::Skills), wait(0.2), tap(Swap), wait(0.4), shot("screens_tree_half"), tap(Swap), wait(0.4), shot("screens_tree_full"), tap(Color), wait(0.3), shot("screens_bonuses"), tap(Color)]);
+    also(Skill::ALL.into_iter().flat_map(|_| [tap(Turn), wait(0.15)]).collect());
+    also(vec![shot("screens_sapling"), tap(Back), until(Mode::World)]);
     for (i, recipe) in RECIPES.iter().enumerate() {
         let villager = &VILLAGERS[i % VILLAGERS.len()];
         also(vec![

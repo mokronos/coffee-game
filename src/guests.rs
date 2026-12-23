@@ -2,6 +2,7 @@ use bevy::prelude::*;
 use coffee_sim::{
     guests::{Mood, Taste, VILLAGERS, Villager, Visitor},
     recipes::Recipe,
+    skills::Perk,
 };
 
 use crate::{
@@ -22,7 +23,6 @@ const PATIENCE_SECONDS: f32 = 170.0;
 /// Guests at the same time. A lovely cafe draws more.
 const FEWEST_GUESTS: usize = 4;
 const CHARM_PER_GUEST: f32 = 25.0;
-const LAST_ORDER: f32 = 18.5;
 const VISITOR_SHEETS: [&str; 8] = ["visitor0", "visitor1", "visitor2", "visitor3", "visitor4", "visitor5", "visitor6", "visitor7"];
 /// Villagers in the order of the portrait sheet. The vendor and the visitors follow.
 const FACES: [&str; 6] = ["marlo", "wren", "ilse", "tobi", "pia", "juno"];
@@ -156,7 +156,7 @@ fn welcome(
 ) {
     let charm = play.charm();
     let most = FEWEST_GUESTS + (charm / CHARM_PER_GUEST) as usize;
-    if !play.open || play.hour > LAST_ORDER || play.hour < next.0 || guests.iter().count() >= most {
+    if !play.open || play.hour > play.last_order() || play.hour < next.0 || guests.iter().count() >= most {
         return;
     }
     let staying = || guests.iter().filter(|g| g.phase != Phase::Leaving);
@@ -177,7 +177,7 @@ fn welcome(
             (Who::Visitor(visitor), sheet)
         }
     };
-    next.0 = play.hour + dice.0.range(0.35, 0.8) * (1.0 - charm.min(120.0) / 300.0);
+    next.0 = play.hour + dice.0.range(0.35, 0.8) * (1.0 - charm.min(120.0) / 300.0) * if play.knows_how(Perk::SlowCoffee) { 2.0 } else { 1.0 };
     let at = map.spot(SpotKind::Entrance, 0).at();
     let taste = match &who {
         Who::Villager(v) if play.made.contains_key(&v.taste.other) && dice.0.unit() < 0.5 => Taste { drink: v.taste.other, ..v.taste },

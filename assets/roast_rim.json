@@ -1,26 +1,26 @@
 {
  "frames": [
   {
-   "filename": "branch 0.aseprite",
+   "filename": "roast_rim 0.aseprite",
    "frame": {
     "x": 0,
     "y": 0,
-    "w": 480,
-    "h": 270
+    "w": 145,
+    "h": 14
    },
    "duration": 1000
   }
  ],
  "meta": {
-  "image": "branch.png",
+  "image": "roast_rim.png",
   "size": {
-   "w": 480,
-   "h": 270
+   "w": 145,
+   "h": 14
   },
   "scale": "1",
   "frameTags": [
    {
-    "name": "branch",
+    "name": "rim",
     "from": 0,
     "to": 0,
     "direction": "forward"

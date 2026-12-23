@@ -8,9 +8,12 @@ use bevy::{
     sprite::Anchor,
     window::PrimaryWindow,
 };
-use coffee_sim::pottery::{Body, CLAY_PER_POT, Glaze, Kiln, RINGS, Shape, Vessel, Wheel};
+use coffee_sim::pottery::{Body, CLAY_PER_POT, Glaze, RINGS, Shape, Vessel, Wheel};
 
-use super::{open_overlay, outcome};
+use super::{
+    open_overlay, outcome,
+    scene::{Remarks, footer, stage},
+};
 use crate::{
     Mode, Play,
     controls::{Control, Controls},
@@ -19,7 +22,7 @@ use crate::{
     menu::quality_words,
     player::Focus,
     sound::{Loops, Sounds},
-    ui::{CREAM, Caption, GOLD, LiveStars, SOFT, Ui, live_stars, lower_panel, set_text, spacer},
+    ui::{CREAM, GOLD, SOFT, Ui, spacer},
 };
 
 const WIDTH: usize = 200;
@@ -123,7 +126,7 @@ fn show(mut commands: Commands, ui: Ui, plan: Res<Plan>, play: Res<Play>, panel:
     let problem = match () {
         _ if play.kiln.is_finished() => Some("The kiln is full of finished cups. Open it first."),
         _ if play.kiln.is_burning() => Some("The kiln is burning. Come back when it has cooled down."),
-        _ if play.kiln.pots.len() >= Kiln::ROOM => Some("The kiln is full. Light it first."),
+        _ if play.kiln.pots.len() >= play.kiln_room() => Some("The kiln is full. Light it first."),
         _ if have(cup.body.material()) < CLAY_PER_POT => Some("Not enough clay. Dig some at the bank, it's just south-east of here."),
         _ if !play.can_throw(cup.body, cup.glaze) => Some("Something for this glaze is missing."),
         _ => None,
@@ -136,7 +139,7 @@ fn show(mut commands: Commands, ui: Ui, plan: Res<Plan>, play: Res<Play>, panel:
                 column.spawn(ui.text(format!("A {}", cup.name()), 32.0, GOLD));
                 column.spawn(ui.text(cup.shape.about(), 25.0, SOFT));
                 column.spawn(ui.text(format!("Worth up to {} coins at the market.", cup.price()), 25.0, SOFT));
-                column.spawn(ui.text(format!("{} of {} waiting in the kiln", play.kiln.pots.len(), Kiln::ROOM), 25.0, SOFT));
+                column.spawn(ui.text(format!("{} of {} waiting in the kiln", play.kiln.pots.len(), play.kiln_room()), 25.0, SOFT));
             });
         });
         let rows = [("Shape", cup.shape.name().to_string(), cup.shape.about().to_string()), ("Clay", cup.body.name().into(), clay), ("Glaze", cup.glaze.name().into(), glaze)];
@@ -163,11 +166,7 @@ fn enter(mut commands: Commands, ui: Ui, plan: Res<Plan>, clay: Res<Clay>, camer
         scene.spawn((ui.sheets.still("wheel_scene", 0), Transform::from_xyz(0.0, 0.0, 0.5)));
         scene.spawn((Sprite::from_image(clay.0.clone()), Anchor::BOTTOM_CENTER, Transform::from_translation(WHEEL_TOP.extend(1.0))));
     });
-    commands.spawn((DespawnOnExit(Mode::Throw), lower_panel(&ui))).with_children(|panel| {
-        panel.spawn((Caption, ui.text("", 30.0, CREAM)));
-        live_stars(panel, &ui);
-        panel.spawn(ui.text("Keep your hands on the dotted line. Move the mouse in and out, or use A/D.", 23.0, SOFT));
-    });
+    stage(&mut commands, Mode::Throw).with_children(|stage| footer(stage, &ui, "Keep your hands on the dotted line    Mouse or A/D: in and out"));
 }
 
 fn shape(
@@ -180,8 +179,7 @@ fn shape(
     ui: Ui,
     mut game: ResMut<Throwing>,
     mut play: ResMut<Play>,
-    mut caption: Single<&mut Text, With<Caption>>,
-    mut stars: LiveStars,
+    mut remarks: Remarks,
     mut loops: ResMut<Loops>,
     #[cfg(feature = "dev")] eyes: Option<ResMut<crate::demo::Eyes>>,
     mut fx: Fx,
@@ -205,7 +203,6 @@ fn shape(
     game.wheel.step(dt, width);
     loops.want("wheel_spin", 0.8);
     let wheel = &game.wheel;
-    stars.show(wheel.score());
     let off = width - wheel.shape.radius(wheel.hands());
     #[cfg(feature = "dev")]
     if let Some(mut eyes) = eyes {
@@ -222,14 +219,13 @@ fn shape(
             _ => "Lovely, keep following the line",
         },
     };
-    set_text(&mut caption, words);
     if !game.wheel.is_done() {
+        remarks.say(words);
         return;
     }
     game.done = true;
-    let score = game.wheel.score();
-    let cup = plan.vessel(score);
-    play.kiln.pots.push(cup);
+    let cup = plan.vessel(game.wheel.score());
+    let score = play.shape(cup);
     let eye = view.translation();
     fx.puff(Puff::Spark, Vec2::new(eye.x, -(eye.y + WHEEL_TOP.y)), 50.0, 24);
     let why = match () {

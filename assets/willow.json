@@ -1,0 +1,120 @@
+{
+ "frames": [
+  {
+   "filename": "willow 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 100,
+    "h": 100
+   },
+   "duration": 143
+  },
+  {
+   "filename": "willow 1.aseprite",
+   "frame": {
+    "x": 100,
+    "y": 0,
+    "w": 100,
+    "h": 100
+   },
+   "duration": 143
+  },
+  {
+   "filename": "willow 2.aseprite",
+   "frame": {
+    "x": 200,
+    "y": 0,
+    "w": 100,
+    "h": 100
+   },
+   "duration": 143
+  },
+  {
+   "filename": "willow 3.aseprite",
+   "frame": {
+    "x": 300,
+    "y": 0,
+    "w": 100,
+    "h": 100
+   },
+   "duration": 143
+  },
+  {
+   "filename": "willow 4.aseprite",
+   "frame": {
+    "x": 400,
+    "y": 0,
+    "w": 100,
+    "h": 100
+   },
+   "duration": 143
+  },
+  {
+   "filename": "willow 5.aseprite",
+   "frame": {
+    "x": 500,
+    "y": 0,
+    "w": 100,
+    "h": 100
+   },
+   "duration": 143
+  },
+  {
+   "filename": "willow 6.aseprite",
+   "frame": {
+    "x": 600,
+    "y": 0,
+    "w": 100,
+    "h": 100
+   },
+   "duration": 143
+  },
+  {
+   "filename": "willow 7.aseprite",
+   "frame": {
+    "x": 700,
+    "y": 0,
+    "w": 100,
+    "h": 100
+   },
+   "duration": 143
+  },
+  {
+   "filename": "willow 8.aseprite",
+   "frame": {
+    "x": 800,
+    "y": 0,
+    "w": 100,
+    "h": 100
+   },
+   "duration": 143
+  },
+  {
+   "filename": "willow 9.aseprite",
+   "frame": {
+    "x": 900,
+    "y": 0,
+    "w": 100,
+    "h": 100
+   },
+   "duration": 143
+  }
+ ],
+ "meta": {
+  "image": "willow.png",
+  "size": {
+   "w": 1000,
+   "h": 100
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "sway",
+    "from": 0,
+    "to": 9,
+    "direction": "forward"
+   }
+  ]
+ }
+}

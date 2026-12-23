@@ -1,0 +1,46 @@
+{
+ "frames": [
+  {
+   "filename": "leaflet 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 12
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "leaflet 1.aseprite",
+   "frame": {
+    "x": 12,
+    "y": 0,
+    "w": 12,
+    "h": 12
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "leaflet.png",
+  "size": {
+   "w": 24,
+   "h": 12
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "off",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   },
+   {
+    "name": "on",
+    "from": 1,
+    "to": 1,
+    "direction": "forward"
+   }
+  ]
+ }
+}

@@ -1,0 +1,60 @@
+{
+ "frames": [
+  {
+   "filename": "notches 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 20,
+    "h": 14
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "notches 1.aseprite",
+   "frame": {
+    "x": 20,
+    "y": 0,
+    "w": 20,
+    "h": 14
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "notches 2.aseprite",
+   "frame": {
+    "x": 40,
+    "y": 0,
+    "w": 20,
+    "h": 14
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "notches 3.aseprite",
+   "frame": {
+    "x": 60,
+    "y": 0,
+    "w": 20,
+    "h": 14
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "notches.png",
+  "size": {
+   "w": 80,
+   "h": 14
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "cut",
+    "from": 0,
+    "to": 3,
+    "direction": "forward"
+   }
+  ]
+ }
+}

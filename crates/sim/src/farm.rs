@@ -48,6 +48,14 @@ impl Plot {
     }
 }
 
+/// How fast beans dry, get tired of lying still, and spoil. 1 is usual.
+#[derive(Clone, Copy, Debug)]
+pub struct Weather {
+    pub sun: f32,
+    pub stillness: f32,
+    pub spoiling: f32,
+}
+
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default)]
 pub struct Bed {
     pub beans: Option<Beans>,
@@ -74,15 +82,15 @@ impl Bed {
         self.still_hours = 0.0;
     }
 
-    pub fn dry(&mut self, hours: f32) {
+    pub fn dry(&mut self, hours: f32, weather: Weather) {
         if self.is_dry() {
             return;
         }
         let Some(beans) = &mut self.beans else { return };
-        self.dryness += hours / DRY_HOURS;
-        self.still_hours += hours;
+        self.dryness += hours / DRY_HOURS * weather.sun;
+        self.still_hours += hours * weather.stillness;
         if self.still_hours > SPOIL_AFTER {
-            beans.quality = (beans.quality - SPOIL_PER_HOUR * hours).max(0.1);
+            beans.quality = (beans.quality - SPOIL_PER_HOUR * weather.spoiling * hours).max(0.1);
         }
     }
 
@@ -126,7 +134,7 @@ mod tests {
             bed.spread(washed);
             assert!(bed.collect().is_none());
             while !bed.is_dry() {
-                bed.dry(0.1);
+                bed.dry(0.1, Weather { sun: 1.0, stillness: 1.0, spoiling: 1.0 });
                 if turning && bed.wants_turning() {
                     bed.turn();
                 }

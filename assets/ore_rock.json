@@ -1,0 +1,60 @@
+{
+ "frames": [
+  {
+   "filename": "ore_rock 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 64,
+    "h": 52
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "ore_rock 1.aseprite",
+   "frame": {
+    "x": 64,
+    "y": 0,
+    "w": 64,
+    "h": 52
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "ore_rock 2.aseprite",
+   "frame": {
+    "x": 128,
+    "y": 0,
+    "w": 64,
+    "h": 52
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "ore_rock 3.aseprite",
+   "frame": {
+    "x": 192,
+    "y": 0,
+    "w": 64,
+    "h": 52
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "ore_rock.png",
+  "size": {
+   "w": 256,
+   "h": 52
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "ore",
+    "from": 0,
+    "to": 3,
+    "direction": "forward"
+   }
+  ]
+ }
+}

@@ -10,8 +10,7 @@ mod steam;
 mod toss;
 
 #[cfg(feature = "dev")]
-pub use pour::Hand as PouringHand;
-pub use pour::Autopilot;
+pub use pour::{Autopilot, Hand as PouringHand};
 
 use bevy::{prelude::*, sprite::Anchor};
 use coffee_sim::{

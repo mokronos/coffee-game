@@ -89,12 +89,42 @@
     "h": 36
    },
    "duration": 1000
+  },
+  {
+   "filename": "sign 9.aseprite",
+   "frame": {
+    "x": 288,
+    "y": 0,
+    "w": 32,
+    "h": 36
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "sign 10.aseprite",
+   "frame": {
+    "x": 320,
+    "y": 0,
+    "w": 32,
+    "h": 36
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "sign 11.aseprite",
+   "frame": {
+    "x": 352,
+    "y": 0,
+    "w": 32,
+    "h": 36
+   },
+   "duration": 1000
   }
  ],
  "meta": {
   "image": "sign.png",
   "size": {
-   "w": 288,
+   "w": 384,
    "h": 36
   },
   "scale": "1",
@@ -151,6 +181,24 @@
     "name": "cafe",
     "from": 8,
     "to": 8,
+    "direction": "forward"
+   },
+   {
+    "name": "timber",
+    "from": 9,
+    "to": 9,
+    "direction": "forward"
+   },
+   {
+    "name": "copper",
+    "from": 10,
+    "to": 10,
+    "direction": "forward"
+   },
+   {
+    "name": "moor",
+    "from": 11,
+    "to": 11,
     "direction": "forward"
    }
   ]

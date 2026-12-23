@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "emblem 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "emblem.png",
+  "size": {
+   "w": 16,
+   "h": 16
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "tree",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

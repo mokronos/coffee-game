@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "sawbuck 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 46
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "sawbuck.png",
+  "size": {
+   "w": 84,
+   "h": 46
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "saw",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

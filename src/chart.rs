@@ -4,7 +4,7 @@ use bevy::prelude::*;
 
 use crate::{
     Mode, Play,
-    anim::Sheets,
+    anim::{Sheets, picture},
     controls::{Control, Controls, YES},
     hud::Goal,
     player::Player,
@@ -17,7 +17,7 @@ use crate::{
 const SCALE: f32 = 4.0;
 const CORNER: Vec2 = Vec2::new(104.0, 78.0);
 const CORNER_ZOOM: f32 = 2.0;
-const BIG_ZOOM: f32 = 1.4;
+const BIG_ZOOM: f32 = 1.08;
 
 #[derive(Component)]
 pub struct Minimap;
@@ -51,7 +51,7 @@ fn build(mut commands: Commands, ui: Ui, assets: Res<AssetServer>) {
     let frame = Node { position_type: PositionType::Absolute, bottom: px(14), right: px(14), padding: px(14).all(), ..default() };
     commands.spawn((Minimap, ui.frame(false), frame)).with_children(|frame| {
         let size = CORNER * CORNER_ZOOM;
-        let image = ImageNode::new(assets.load("map.png")).with_rect(Rect::from_corners(Vec2::ZERO, CORNER));
+        let image = ImageNode::new(picture(&assets, "map.png")).with_rect(Rect::from_corners(Vec2::ZERO, CORNER));
         frame.spawn((Picture, image, Node { width: px(size.x), height: px(size.y), ..default() })).with_children(|picture| {
             picture.spawn(dot(Mark::Target));
             picture.spawn(dot(Mark::Me));
@@ -120,11 +120,11 @@ fn unfold(mut commands: Commands, ui: Ui, map: Res<Map>, assets: Res<AssetServer
     let whole = Node { position_type: PositionType::Absolute, width: percent(100), height: percent(100), ..default() };
     let curtain = commands.spawn((DespawnOnExit(Mode::Chart), whole, BackgroundColor(SHADE))).id();
     commands.spawn((ChildOf(curtain), ui.window(size.x + 60.0, size.y + 110.0))).with_children(|panel| {
-        panel.spawn((ImageNode::new(assets.load("map.png")), Node { width: px(size.x), height: px(size.y), align_self: AlignSelf::Center, flex_shrink: 0.0, ..default() })).with_children(|picture| {
+        panel.spawn((ImageNode::new(picture(&assets, "map.png")), Node { width: px(size.x), height: px(size.y), align_self: AlignSelf::Center, flex_shrink: 0.0, ..default() })).with_children(|picture| {
             for area in &map.areas {
                 let middle = if area.name == "Cloud Forest" { Vec2::new(1000.0, 90.0) } else { area.rect().center() };
                 let at = middle / SCALE * BIG_ZOOM;
-                let node = Node { position_type: PositionType::Absolute, left: px(at.x - 90.0), top: px(at.y - 12.0), width: px(180), justify_content: JustifyContent::Center, ..default() };
+                let node = Node { position_type: PositionType::Absolute, left: px((at.x - 95.0).clamp(0.0, size.x - 190.0)), top: px(at.y - 12.0), width: px(190), justify_content: JustifyContent::Center, ..default() };
                 picture.spawn(node).with_child((ui.text(area.name, 22.0, CREAM), BackgroundColor(SHADE), Node { padding: UiRect::axes(px(6), px(0)), ..default() }));
             }
             picture.spawn((Big, dot(Mark::Target)));

@@ -1,0 +1,140 @@
+{
+ "frames": [
+  {
+   "filename": "pick_leaves 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 152,
+    "h": 152
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pick_leaves 1.aseprite",
+   "frame": {
+    "x": 152,
+    "y": 0,
+    "w": 152,
+    "h": 152
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pick_leaves 2.aseprite",
+   "frame": {
+    "x": 304,
+    "y": 0,
+    "w": 152,
+    "h": 152
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pick_leaves 3.aseprite",
+   "frame": {
+    "x": 456,
+    "y": 0,
+    "w": 152,
+    "h": 152
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pick_leaves 4.aseprite",
+   "frame": {
+    "x": 608,
+    "y": 0,
+    "w": 152,
+    "h": 152
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pick_leaves 5.aseprite",
+   "frame": {
+    "x": 760,
+    "y": 0,
+    "w": 152,
+    "h": 152
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pick_leaves 6.aseprite",
+   "frame": {
+    "x": 912,
+    "y": 0,
+    "w": 152,
+    "h": 152
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pick_leaves 7.aseprite",
+   "frame": {
+    "x": 1064,
+    "y": 0,
+    "w": 152,
+    "h": 152
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pick_leaves 8.aseprite",
+   "frame": {
+    "x": 1216,
+    "y": 0,
+    "w": 152,
+    "h": 152
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pick_leaves 9.aseprite",
+   "frame": {
+    "x": 1368,
+    "y": 0,
+    "w": 152,
+    "h": 152
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pick_leaves 10.aseprite",
+   "frame": {
+    "x": 1520,
+    "y": 0,
+    "w": 152,
+    "h": 152
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pick_leaves 11.aseprite",
+   "frame": {
+    "x": 1672,
+    "y": 0,
+    "w": 152,
+    "h": 152
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "pick_leaves.png",
+  "size": {
+   "w": 1824,
+   "h": 152
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "leaves",
+    "from": 0,
+    "to": 11,
+    "direction": "forward"
+   }
+  ]
+ }
+}

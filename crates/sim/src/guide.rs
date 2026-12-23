@@ -88,7 +88,7 @@ impl Game {
         if (0..self.board.len()).any(|i| self.can_fulfil(i)) {
             return step("You have what somebody on the notice board is looking for.", Place::Board);
         }
-        if self.open && roasted > 0 && self.hour < 18.5 {
+        if self.open && roasted > 0 && self.hour < self.last_order() {
             return Step { text: "Take orders at the counter, then make the coffee at the machine.", place: None };
         }
         if let Some(bush) = self.wild.iter().position(|&days| days == 0) {
@@ -97,7 +97,7 @@ impl Game {
         if !self.kiln.pots.is_empty() && self.kiln.hours_left.is_none() && self.has_wood_for_kiln() {
             return step("Your clay cups are waiting in the kiln. Light it.", Place::Kiln);
         }
-        if self.materials(Material::Clay) >= 2 && self.kiln.has_room() {
+        if self.materials(Material::Clay) >= 2 && self.kiln.has_room(self.kiln_room()) {
             return step("You have clay. Shape a cup on the potter's wheel.", Place::Wheel);
         }
         if self.materials(Material::Wood) >= 4 {

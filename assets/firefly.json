@@ -1,0 +1,100 @@
+{
+ "frames": [
+  {
+   "filename": "firefly 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 9,
+    "h": 9
+   },
+   "duration": 167
+  },
+  {
+   "filename": "firefly 1.aseprite",
+   "frame": {
+    "x": 9,
+    "y": 0,
+    "w": 9,
+    "h": 9
+   },
+   "duration": 167
+  },
+  {
+   "filename": "firefly 2.aseprite",
+   "frame": {
+    "x": 18,
+    "y": 0,
+    "w": 9,
+    "h": 9
+   },
+   "duration": 167
+  },
+  {
+   "filename": "firefly 3.aseprite",
+   "frame": {
+    "x": 27,
+    "y": 0,
+    "w": 9,
+    "h": 9
+   },
+   "duration": 167
+  },
+  {
+   "filename": "firefly 4.aseprite",
+   "frame": {
+    "x": 36,
+    "y": 0,
+    "w": 9,
+    "h": 9
+   },
+   "duration": 167
+  },
+  {
+   "filename": "firefly 5.aseprite",
+   "frame": {
+    "x": 45,
+    "y": 0,
+    "w": 9,
+    "h": 9
+   },
+   "duration": 167
+  },
+  {
+   "filename": "firefly 6.aseprite",
+   "frame": {
+    "x": 54,
+    "y": 0,
+    "w": 9,
+    "h": 9
+   },
+   "duration": 167
+  },
+  {
+   "filename": "firefly 7.aseprite",
+   "frame": {
+    "x": 63,
+    "y": 0,
+    "w": 9,
+    "h": 9
+   },
+   "duration": 167
+  }
+ ],
+ "meta": {
+  "image": "firefly.png",
+  "size": {
+   "w": 72,
+   "h": 9
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "glow",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ]
+ }
+}

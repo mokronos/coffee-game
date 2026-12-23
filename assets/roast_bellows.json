@@ -1,0 +1,70 @@
+{
+ "frames": [
+  {
+   "filename": "roast_bellows 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 108,
+    "h": 62
+   },
+   "duration": 100
+  },
+  {
+   "filename": "roast_bellows 1.aseprite",
+   "frame": {
+    "x": 108,
+    "y": 0,
+    "w": 108,
+    "h": 62
+   },
+   "duration": 100
+  },
+  {
+   "filename": "roast_bellows 2.aseprite",
+   "frame": {
+    "x": 216,
+    "y": 0,
+    "w": 108,
+    "h": 62
+   },
+   "duration": 100
+  },
+  {
+   "filename": "roast_bellows 3.aseprite",
+   "frame": {
+    "x": 324,
+    "y": 0,
+    "w": 108,
+    "h": 62
+   },
+   "duration": 100
+  },
+  {
+   "filename": "roast_bellows 4.aseprite",
+   "frame": {
+    "x": 432,
+    "y": 0,
+    "w": 108,
+    "h": 62
+   },
+   "duration": 100
+  }
+ ],
+ "meta": {
+  "image": "roast_bellows.png",
+  "size": {
+   "w": 540,
+   "h": 62
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "press",
+    "from": 0,
+    "to": 4,
+    "direction": "forward"
+   }
+  ]
+ }
+}

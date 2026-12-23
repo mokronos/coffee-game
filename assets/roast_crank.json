@@ -1,0 +1,100 @@
+{
+ "frames": [
+  {
+   "filename": "roast_crank 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 67,
+    "h": 67
+   },
+   "duration": 83
+  },
+  {
+   "filename": "roast_crank 1.aseprite",
+   "frame": {
+    "x": 67,
+    "y": 0,
+    "w": 67,
+    "h": 67
+   },
+   "duration": 83
+  },
+  {
+   "filename": "roast_crank 2.aseprite",
+   "frame": {
+    "x": 134,
+    "y": 0,
+    "w": 67,
+    "h": 67
+   },
+   "duration": 83
+  },
+  {
+   "filename": "roast_crank 3.aseprite",
+   "frame": {
+    "x": 201,
+    "y": 0,
+    "w": 67,
+    "h": 67
+   },
+   "duration": 83
+  },
+  {
+   "filename": "roast_crank 4.aseprite",
+   "frame": {
+    "x": 268,
+    "y": 0,
+    "w": 67,
+    "h": 67
+   },
+   "duration": 83
+  },
+  {
+   "filename": "roast_crank 5.aseprite",
+   "frame": {
+    "x": 335,
+    "y": 0,
+    "w": 67,
+    "h": 67
+   },
+   "duration": 83
+  },
+  {
+   "filename": "roast_crank 6.aseprite",
+   "frame": {
+    "x": 402,
+    "y": 0,
+    "w": 67,
+    "h": 67
+   },
+   "duration": 83
+  },
+  {
+   "filename": "roast_crank 7.aseprite",
+   "frame": {
+    "x": 469,
+    "y": 0,
+    "w": 67,
+    "h": 67
+   },
+   "duration": 83
+  }
+ ],
+ "meta": {
+  "image": "roast_crank.png",
+  "size": {
+   "w": 536,
+   "h": 67
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "turn",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ]
+ }
+}

@@ -1,0 +1,100 @@
+{
+ "frames": [
+  {
+   "filename": "cypress 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 44,
+    "h": 112
+   },
+   "duration": 167
+  },
+  {
+   "filename": "cypress 1.aseprite",
+   "frame": {
+    "x": 44,
+    "y": 0,
+    "w": 44,
+    "h": 112
+   },
+   "duration": 167
+  },
+  {
+   "filename": "cypress 2.aseprite",
+   "frame": {
+    "x": 88,
+    "y": 0,
+    "w": 44,
+    "h": 112
+   },
+   "duration": 167
+  },
+  {
+   "filename": "cypress 3.aseprite",
+   "frame": {
+    "x": 132,
+    "y": 0,
+    "w": 44,
+    "h": 112
+   },
+   "duration": 167
+  },
+  {
+   "filename": "cypress 4.aseprite",
+   "frame": {
+    "x": 176,
+    "y": 0,
+    "w": 44,
+    "h": 112
+   },
+   "duration": 167
+  },
+  {
+   "filename": "cypress 5.aseprite",
+   "frame": {
+    "x": 220,
+    "y": 0,
+    "w": 44,
+    "h": 112
+   },
+   "duration": 167
+  },
+  {
+   "filename": "cypress 6.aseprite",
+   "frame": {
+    "x": 264,
+    "y": 0,
+    "w": 44,
+    "h": 112
+   },
+   "duration": 167
+  },
+  {
+   "filename": "cypress 7.aseprite",
+   "frame": {
+    "x": 308,
+    "y": 0,
+    "w": 44,
+    "h": 112
+   },
+   "duration": 167
+  }
+ ],
+ "meta": {
+  "image": "cypress.png",
+  "size": {
+   "w": 352,
+   "h": 112
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "sway",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ]
+ }
+}

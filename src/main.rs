@@ -1,4 +1,5 @@
 mod anim;
+mod belts;
 mod chart;
 mod controls;
 mod decorate;
@@ -16,16 +17,26 @@ mod paper;
 mod player;
 mod save;
 mod settings;
+mod skills;
 mod sky;
 mod sound;
 mod story;
 mod talk;
 mod title;
+mod tools;
 mod ui;
 mod world;
 
-use bevy::{camera::ScalingMode, prelude::*, window::WindowResolution};
-use coffee_sim::{game::Game, story::Wish};
+use bevy::{
+    camera::ScalingMode,
+    prelude::*,
+    render::{
+        RenderPlugin,
+        settings::{MemoryHints, WgpuFeatures, WgpuSettings},
+    },
+    window::WindowResolution,
+};
+use coffee_sim::{game::Game, skills::Stat, story::Wish};
 
 use talk::{Face, Talk};
 
@@ -67,6 +78,8 @@ pub enum Mode {
     /// Choosing furniture, then hammering it together.
     Carpenter,
     Hammer,
+    /// The great tree and the small ones.
+    Skills,
 }
 
 #[derive(Resource, Deref, DerefMut)]
@@ -75,7 +88,7 @@ pub struct Play(pub Game);
 fn main() {
     let mut app = App::new();
     app.add_plugins(
-        DefaultPlugins.set(ImagePlugin::default_nearest()).set(WindowPlugin {
+        DefaultPlugins.set(ImagePlugin::default_nearest()).set(graphics()).set(WindowPlugin {
             primary_window: Some(Window {
                 title: title::NAME.into(),
                 name: Some("coffee-game".into()),
@@ -90,14 +103,22 @@ fn main() {
     .init_state::<Mode>()
     .add_systems(PreStartup, setup)
     .add_systems(PostStartup, |mut next: ResMut<NextState<Mode>>| next.set(Mode::Title))
+    .add_systems(OnExit(Mode::Title), tidy_up)
+    .add_systems(OnExit(Mode::Night), tidy_up)
     .add_systems(Update, pass_time.run_if(in_state(Mode::World)))
     .add_plugins((anim::plugin, ui::plugin, fx::plugin, world::plugin, player::plugin, interact::plugin, guests::plugin))
     .add_plugins((hud::plugin, menu::plugin, talk::plugin, sky::plugin, games::plugin, save::plugin))
-    .add_plugins((controls::plugin, list::plugin, settings::plugin, sound::plugin, title::plugin, story::plugin, notebook::plugin, chart::plugin, decorate::plugin))
+    .add_plugins((controls::plugin, list::plugin, settings::plugin, sound::plugin, title::plugin, story::plugin, notebook::plugin, chart::plugin, decorate::plugin, skills::plugin, belts::plugin, tools::plugin))
     .add_systems(Update, fulfil.run_if(in_state(Mode::World)));
     #[cfg(feature = "dev")]
     app.add_plugins(demo::plugin);
     app.run();
+}
+
+/// Asks for no more than flat pictures need. With ray tracing on offer some drivers load a lot more.
+fn graphics() -> RenderPlugin {
+    let settings = WgpuSettings { disabled_features: Some(WgpuFeatures::all_experimental_mask()), memory_hints: MemoryHints::MemoryUsage, ..default() };
+    RenderPlugin { render_creation: settings.into(), ..default() }
 }
 
 fn setup(mut commands: Commands) {
@@ -111,11 +132,21 @@ fn setup(mut commands: Commands) {
     ));
 }
 
+/// Loading leaves about 100 MB behind that glibc would keep for later.
+fn tidy_up() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    // SAFETY: malloc_trim only returns free pages and may be called from any thread.
+    unsafe {
+        libc::malloc_trim(0);
+    }
+}
+
 /// Real seconds that a game hour lasts.
 const HOUR_SECONDS: f32 = 42.0;
 
 fn pass_time(time: Res<Time>, mut play: ResMut<Play>) {
-    play.pass(time.delta_secs() / HOUR_SECONDS);
+    let slow = 1.0 + play.stat(Stat::Slow);
+    play.pass(time.delta_secs() / HOUR_SECONDS / slow);
 }
 
 /// Ticks off Alma's list and says so.

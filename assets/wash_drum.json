@@ -1,0 +1,80 @@
+{
+ "frames": [
+  {
+   "filename": "wash_drum 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 55,
+    "h": 55
+   },
+   "duration": 83
+  },
+  {
+   "filename": "wash_drum 1.aseprite",
+   "frame": {
+    "x": 55,
+    "y": 0,
+    "w": 55,
+    "h": 55
+   },
+   "duration": 83
+  },
+  {
+   "filename": "wash_drum 2.aseprite",
+   "frame": {
+    "x": 110,
+    "y": 0,
+    "w": 55,
+    "h": 55
+   },
+   "duration": 83
+  },
+  {
+   "filename": "wash_drum 3.aseprite",
+   "frame": {
+    "x": 165,
+    "y": 0,
+    "w": 55,
+    "h": 55
+   },
+   "duration": 83
+  },
+  {
+   "filename": "wash_drum 4.aseprite",
+   "frame": {
+    "x": 220,
+    "y": 0,
+    "w": 55,
+    "h": 55
+   },
+   "duration": 83
+  },
+  {
+   "filename": "wash_drum 5.aseprite",
+   "frame": {
+    "x": 275,
+    "y": 0,
+    "w": 55,
+    "h": 55
+   },
+   "duration": 83
+  }
+ ],
+ "meta": {
+  "image": "wash_drum.png",
+  "size": {
+   "w": 330,
+   "h": 55
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "turn",
+    "from": 0,
+    "to": 5,
+    "direction": "forward"
+   }
+  ]
+ }
+}

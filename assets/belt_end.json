@@ -1,0 +1,78 @@
+{
+ "frames": [
+  {
+   "filename": "belt_end 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 30,
+    "h": 28
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "belt_end 1.aseprite",
+   "frame": {
+    "x": 30,
+    "y": 0,
+    "w": 30,
+    "h": 28
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "belt_end 2.aseprite",
+   "frame": {
+    "x": 60,
+    "y": 0,
+    "w": 30,
+    "h": 28
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "belt_end 3.aseprite",
+   "frame": {
+    "x": 90,
+    "y": 0,
+    "w": 30,
+    "h": 28
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "belt_end.png",
+  "size": {
+   "w": 120,
+   "h": 28
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "end",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   },
+   {
+    "name": "on",
+    "from": 1,
+    "to": 1,
+    "direction": "forward"
+   },
+   {
+    "name": "off",
+    "from": 2,
+    "to": 2,
+    "direction": "forward"
+   },
+   {
+    "name": "roll",
+    "from": 3,
+    "to": 3,
+    "direction": "forward"
+   }
+  ]
+ }
+}

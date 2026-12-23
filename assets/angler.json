@@ -1,0 +1,80 @@
+{
+ "frames": [
+  {
+   "filename": "angler 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 64,
+    "h": 44
+   },
+   "duration": 200
+  },
+  {
+   "filename": "angler 1.aseprite",
+   "frame": {
+    "x": 64,
+    "y": 0,
+    "w": 64,
+    "h": 44
+   },
+   "duration": 200
+  },
+  {
+   "filename": "angler 2.aseprite",
+   "frame": {
+    "x": 128,
+    "y": 0,
+    "w": 64,
+    "h": 44
+   },
+   "duration": 200
+  },
+  {
+   "filename": "angler 3.aseprite",
+   "frame": {
+    "x": 192,
+    "y": 0,
+    "w": 64,
+    "h": 44
+   },
+   "duration": 200
+  },
+  {
+   "filename": "angler 4.aseprite",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 64,
+    "h": 44
+   },
+   "duration": 200
+  },
+  {
+   "filename": "angler 5.aseprite",
+   "frame": {
+    "x": 320,
+    "y": 0,
+    "w": 64,
+    "h": 44
+   },
+   "duration": 200
+  }
+ ],
+ "meta": {
+  "image": "angler.png",
+  "size": {
+   "w": 384,
+   "h": 44
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "bob",
+    "from": 0,
+    "to": 5,
+    "direction": "forward"
+   }
+  ]
+ }
+}

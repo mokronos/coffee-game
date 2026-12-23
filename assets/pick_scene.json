@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "pick_scene 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 480,
+    "h": 270
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "pick_scene.png",
+  "size": {
+   "w": 480,
+   "h": 270
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "pick_scene",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

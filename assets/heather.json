@@ -1,0 +1,212 @@
+{
+ "frames": [
+  {
+   "filename": "heather 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 34,
+    "h": 24
+   },
+   "duration": 200
+  },
+  {
+   "filename": "heather 1.aseprite",
+   "frame": {
+    "x": 34,
+    "y": 0,
+    "w": 34,
+    "h": 24
+   },
+   "duration": 200
+  },
+  {
+   "filename": "heather 2.aseprite",
+   "frame": {
+    "x": 68,
+    "y": 0,
+    "w": 34,
+    "h": 24
+   },
+   "duration": 200
+  },
+  {
+   "filename": "heather 3.aseprite",
+   "frame": {
+    "x": 102,
+    "y": 0,
+    "w": 34,
+    "h": 24
+   },
+   "duration": 200
+  },
+  {
+   "filename": "heather 4.aseprite",
+   "frame": {
+    "x": 136,
+    "y": 0,
+    "w": 34,
+    "h": 24
+   },
+   "duration": 200
+  },
+  {
+   "filename": "heather 5.aseprite",
+   "frame": {
+    "x": 170,
+    "y": 0,
+    "w": 34,
+    "h": 24
+   },
+   "duration": 200
+  },
+  {
+   "filename": "heather 6.aseprite",
+   "frame": {
+    "x": 204,
+    "y": 0,
+    "w": 34,
+    "h": 24
+   },
+   "duration": 200
+  },
+  {
+   "filename": "heather 7.aseprite",
+   "frame": {
+    "x": 238,
+    "y": 0,
+    "w": 34,
+    "h": 24
+   },
+   "duration": 200
+  },
+  {
+   "filename": "heather 8.aseprite",
+   "frame": {
+    "x": 272,
+    "y": 0,
+    "w": 34,
+    "h": 24
+   },
+   "duration": 200
+  },
+  {
+   "filename": "heather 9.aseprite",
+   "frame": {
+    "x": 306,
+    "y": 0,
+    "w": 34,
+    "h": 24
+   },
+   "duration": 200
+  },
+  {
+   "filename": "heather 10.aseprite",
+   "frame": {
+    "x": 340,
+    "y": 0,
+    "w": 34,
+    "h": 24
+   },
+   "duration": 200
+  },
+  {
+   "filename": "heather 11.aseprite",
+   "frame": {
+    "x": 374,
+    "y": 0,
+    "w": 34,
+    "h": 24
+   },
+   "duration": 200
+  },
+  {
+   "filename": "heather 12.aseprite",
+   "frame": {
+    "x": 408,
+    "y": 0,
+    "w": 34,
+    "h": 24
+   },
+   "duration": 200
+  },
+  {
+   "filename": "heather 13.aseprite",
+   "frame": {
+    "x": 442,
+    "y": 0,
+    "w": 34,
+    "h": 24
+   },
+   "duration": 200
+  },
+  {
+   "filename": "heather 14.aseprite",
+   "frame": {
+    "x": 476,
+    "y": 0,
+    "w": 34,
+    "h": 24
+   },
+   "duration": 200
+  },
+  {
+   "filename": "heather 15.aseprite",
+   "frame": {
+    "x": 510,
+    "y": 0,
+    "w": 34,
+    "h": 24
+   },
+   "duration": 200
+  },
+  {
+   "filename": "heather 16.aseprite",
+   "frame": {
+    "x": 544,
+    "y": 0,
+    "w": 34,
+    "h": 24
+   },
+   "duration": 200
+  },
+  {
+   "filename": "heather 17.aseprite",
+   "frame": {
+    "x": 578,
+    "y": 0,
+    "w": 34,
+    "h": 24
+   },
+   "duration": 200
+  }
+ ],
+ "meta": {
+  "image": "heather.png",
+  "size": {
+   "w": 612,
+   "h": 24
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "purple",
+    "from": 0,
+    "to": 5,
+    "direction": "forward"
+   },
+   {
+    "name": "violet",
+    "from": 6,
+    "to": 11,
+    "direction": "forward"
+   },
+   {
+    "name": "pale",
+    "from": 12,
+    "to": 17,
+    "direction": "forward"
+   }
+  ]
+ }
+}

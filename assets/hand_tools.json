@@ -1,0 +1,40 @@
+{
+ "frames": [
+  {
+   "filename": "hand_tools 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 26
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "hand_tools 1.aseprite",
+   "frame": {
+    "x": 24,
+    "y": 0,
+    "w": 24,
+    "h": 26
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "hand_tools.png",
+  "size": {
+   "w": 48,
+   "h": 26
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "tools",
+    "from": 0,
+    "to": 1,
+    "direction": "forward"
+   }
+  ]
+ }
+}

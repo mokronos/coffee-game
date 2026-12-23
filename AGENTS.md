@@ -1,6 +1,6 @@
 # Coffee game
 
-Cozy coffee shop RPG. Bevy 0.20, pinned. Run with `cargo dev`.
+Cozy coffee shop RPG. Bevy 0.20, pinned. Play with `cargo play` (optimised, first build about 5 minutes), work with `cargo dev`.
 
 - `docs/design.md` holds what the game should be. Read it before designing anything.
 - Check Bevy APIs in the pinned source or docs.rs, not from memory.
@@ -12,7 +12,14 @@ Cozy coffee shop RPG. Bevy 0.20, pinned. Run with `cargo dev`.
 - `audio/` generates every sound in `assets/sounds/`, partly from the clips in `audio/recordings/`: `audio/make.py [name ...]`, then `audio/check.py`. Balance the mix in the table at the top of `src/sound.rs`, not in the files.
 - Check changes in the real game with `./demo.sh <empty folder> [part ...]`; the parts are listed in `src/demo.rs`. It plays with key presses on an invisible display without sound, several parts at a time depending on the cores, saves screenshots, and logs checks, frame rate and memory. It reports text that leaves its box or covers other text; `screens` visits every menu, so extend it with each new one. It needs `sway` and limits each part to 100 s. It does not press mouse buttons. Look at the screenshots.
 - The coffee bench is `src/games/bench/`, one file per tool. `crates/sim/src/brew.rs` has the physics and `recipes.rs` the recipes. After changing a latte pattern, run `cargo run --release -p coffee-sim --example sketches`.
+- Skill trees: `crates/sim/src/skills.rs` has the nodes, bonuses and experience, `arbor.rs` paints the wood, `src/skills.rs` is the screen (K). A new `Stat` or `Perk` does nothing until the rules ask for it with `stat` or `knows_how`. Node ids are in saves, so never reuse one.
+- Axe and pickaxe: `crates/sim/src/swing.rs` has the timing and damage, `src/tools.rs` the swinging in the valley. Trees and rocks to work on are the `Tree` and `Rock` spots in `art/world.py`.
+- Washing is a small particle simulation in `crates/sim/src/water.rs`. `cargo test -p coffee-sim -- --ignored --nocapture` prints how long a frame takes.
+- Belts: `crates/sim/src/belts.rs` and `conveyor.rs` (painting), `src/belts.rs` for laying and showing them.
+- Paint large pictures in the sim crate, because the game crate is not optimised in dev builds, and only when something changes.
+- Measure speed with `SIZE=2560x1440 ./demo.sh <empty folder> speed`, alone and before and after a change. It draws without waiting for the screen and prints frame times and memory. Aim for well over 120 fps. Thousands of plants stand on the map, so systems that run every frame should skip what is out of sight.
+- Load pictures with `anim::picture`, which keeps them only on the graphics card.
 - Read keys through `Controls` (`src/controls.rs`), so that keys remapped in the system work.
-- `.cargo/config.toml` caps everything cargo runs at 2 GB of memory. The game needs about 500 MB. Keep the cap.
+- `.cargo/config.toml` caps everything cargo runs at 2 GB of memory. The game needs 350 to 450 MB. Keep the cap.
 - The save is `~/.local/share/coffee-game/save.json`, written every game hour, at night and on quitting. New fields in `Game` need `#[serde(default)]`, because players have saves. Settings are in `settings.json` next to it.
 - Tell the user promptly when builds get slow, something keeps causing trouble, or a different engine or architecture would be better. Give numbers.

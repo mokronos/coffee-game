@@ -1,0 +1,50 @@
+{
+ "frames": [
+  {
+   "filename": "boulder 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 64,
+    "h": 48
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "boulder 1.aseprite",
+   "frame": {
+    "x": 64,
+    "y": 0,
+    "w": 64,
+    "h": 48
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "boulder 2.aseprite",
+   "frame": {
+    "x": 128,
+    "y": 0,
+    "w": 64,
+    "h": 48
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "boulder.png",
+  "size": {
+   "w": 192,
+   "h": 48
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "stones",
+    "from": 0,
+    "to": 2,
+    "direction": "forward"
+   }
+  ]
+ }
+}

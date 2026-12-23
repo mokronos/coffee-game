@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "trunk_bridge 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 64,
+    "h": 34
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "trunk_bridge.png",
+  "size": {
+   "w": 64,
+   "h": 34
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "flat",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

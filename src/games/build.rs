@@ -2,11 +2,14 @@
 
 use bevy::{prelude::*, sprite::Anchor};
 use coffee_sim::{
-    craft::{Hammering, NAILS},
-    decor::{COLORS, Kind, Piece},
+    craft::{Blow, Hammering, NAILS},
+    decor::{COLORS, Kind},
 };
 
-use super::{Button, open_overlay, outcome};
+use super::{
+    Button, open_overlay, outcome,
+    scene::{Remarks, footer, stage, turned},
+};
 use crate::{
     Mode, Play,
     controls::{Control, Controls},
@@ -14,7 +17,7 @@ use crate::{
     list::List,
     menu::quality_words,
     sound::Sounds,
-    ui::{CREAM, Caption, GOLD, LiveStars, SOFT, Ui, live_stars, lower_panel, set_text, spacer},
+    ui::{CREAM, GOLD, SOFT, Ui, spacer},
 };
 
 const VISIBLE: usize = 7;
@@ -110,7 +113,7 @@ fn nail_at(i: usize) -> Vec2 {
     Vec2::new((i as f32 - (NAILS - 1) as f32 / 2.0) * NAIL_GAP, NAIL_LINE)
 }
 
-fn enter(mut commands: Commands, ui: Ui, work: Res<Work>, camera: Single<Entity, With<Camera2d>>) {
+fn enter(mut commands: Commands, ui: Ui, camera: Single<Entity, With<Camera2d>>) {
     open_overlay(&mut commands, *camera, Mode::Hammer).with_children(|scene| {
         scene.spawn((ui.sheets.still("bench_scene", 0), Transform::from_xyz(0.0, 0.0, 0.5)));
         for i in 0..NAILS {
@@ -118,11 +121,7 @@ fn enter(mut commands: Commands, ui: Ui, work: Res<Work>, camera: Single<Entity,
         }
         scene.spawn((Hammer, ui.sheets.still("hammer", 0), Anchor::BOTTOM_CENTER, Transform::from_xyz(0.0, 0.0, 3.0)));
     });
-    commands.spawn((DespawnOnExit(Mode::Hammer), lower_panel(&ui))).with_children(|panel| {
-        panel.spawn((Caption, ui.text(format!("Building: {}", work.kind.name().to_lowercase()), 30.0, CREAM)));
-        live_stars(panel, &ui);
-        panel.spawn(ui.text("Strike with Space or the mouse when the hammer is straight above the nail.", 23.0, SOFT));
-    });
+    stage(&mut commands, Mode::Hammer).with_children(|stage| footer(stage, &ui, "Space or mouse: strike when the hammer is straight above the nail"));
 }
 
 fn hammer(
@@ -132,9 +131,8 @@ fn hammer(
     view: Single<&GlobalTransform, With<Camera2d>>,
     mut work: ResMut<Work>,
     mut play: ResMut<Play>,
-    mut caption: Single<&mut Text, With<Caption>>,
-    mut stars: LiveStars,
-    mut nails: Query<(&Nail, &mut Sprite), Without<Hammer>>,
+    mut remarks: Remarks,
+    mut nails: Query<(&Nail, &mut Sprite, &mut Transform), Without<Hammer>>,
     tool: Single<(&mut Transform, &mut Sprite), With<Hammer>>,
     #[cfg(feature = "dev")] eyes: Option<ResMut<crate::demo::Eyes>>,
     mut fx: Fx,
@@ -152,61 +150,71 @@ fn hammer(
             return;
         }
         work.hammering.step(dt);
-        let nail = nail_at(work.hammering.hits.len());
+        let i = work.hammering.at;
+        let nail = nail_at(i);
         let aim = work.hammering.aim();
         #[cfg(feature = "dev")]
         if let Some(mut eyes) = eyes {
-            (eyes.1, eyes.2) = (aim.abs() < 0.12, work.hammering.hits.len());
+            (eyes.1, eyes.2) = ((aim - work.hammering.best_aim()).abs() < 0.12, i);
         }
         transform.translation = Vec3::new(nail.x + aim * SWAY, nail.y + 52.0 + 10.0 * aim.abs(), 3.0);
+        transform.rotation = turned(aim * 9.0);
         if let Some(atlas) = &mut sprite.texture_atlas {
             atlas.index = 0;
         }
         if button.pressed() {
-            let i = work.hammering.hits.len();
-            let score = work.hammering.hit();
+            let blow = work.hammering.hit();
             work.struck = 0.0;
-            let depth = if score > 0.72 { 2 } else if score > 0.4 { 1 } else { 3 };
-            for (_, mut sprite) in nails.iter_mut().filter(|(n, _)| n.0 == i) {
+            let hit = work.hammering.nails[i];
+            for (_, mut sprite, mut place) in nails.iter_mut().filter(|(n, ..)| n.0 == i) {
                 if let Some(atlas) = &mut sprite.texture_atlas {
-                    atlas.index = depth;
+                    atlas.index = match () {
+                        _ if hit.is_folded() => 3,
+                        _ if hit.depth >= 1.0 => 2,
+                        _ if hit.depth > 0.3 => 1,
+                        _ => 0,
+                    };
                 }
+                sprite.flip_x = hit.tilt < 0.0;
+                place.rotation = if hit.is_done() { Quat::IDENTITY } else { turned(hit.tilt * 32.0) };
             }
-            transform.translation = Vec3::new(nail.x + aim * SWAY * 0.4, nail.y + if depth == 2 { 5.0 } else { 16.0 }, 3.0);
+            let rest = [22.0, 12.0, 5.0][(hit.depth * 2.0) as usize];
+            transform.translation = Vec3::new(nail.x + aim * SWAY * 0.45, nail.y + if hit.is_folded() { 9.0 } else { rest }, 3.0);
             if let Some(atlas) = &mut sprite.texture_atlas {
                 atlas.index = 1;
             }
             let eye = view.translation();
             let at = Vec2::new(eye.x + nail.x, -(eye.y + nail.y));
-            let (word, color) = match depth {
-                2 => (if score > 0.93 { "Perfect!" } else { "Good" }, GOLD),
-                1 => ("Halfway", SOFT),
-                _ => ("Bent", SOFT),
-            };
-            fx.sounds.play(if depth == 2 { "hammer_good" } else { "hammer_bad" });
-            fx.text(at, word, color);
-            fx.puff(Puff::Dust, at, 4.0, 8);
-            if depth == 2 {
-                fx.puff(Puff::Spark, at, 4.0, 10);
+            let left = hit.tilt < 0.0;
+            let straight = matches!(blow, Blow::Home | Blow::Deeper | Blow::Straightened);
+            match blow {
+                Blow::Home => {
+                    fx.text(at, if hit.blows == 2 { "Perfect!" } else { "Home" }, GOLD);
+                    fx.puff(Puff::Spark, at, 4.0, 10);
+                }
+                Blow::Deeper => {}
+                Blow::Straightened => remarks.say("Straight again."),
+                Blow::Bent => remarks.say(if left { "It bends to the left. Hit it from the left to set it straight." } else { "It bends to the right. Hit it from the right to set it straight." }),
+                Blow::Folded => remarks.say("Folded flat. That one stays as it is."),
             }
-            fx.shake.0 = 0.3 + 0.2 * score;
-            stars.show(work.hammering.score());
-            set_text(&mut caption, format!("{} of {NAILS} nails", i + 1));
+            fx.sounds.play_at(if straight { "hammer_good" } else { "hammer_bad" }, 1.0, if blow == Blow::Home { 1.0 } else { 1.15 });
+            fx.puff(Puff::Dust, at, 4.0, 8);
+            fx.shake.0 = if blow == Blow::Home { 0.45 } else { 0.25 };
         }
     }
 }
 
 fn finish(work: &mut Work, play: &mut Play, ui: &Ui, fx: &mut Fx) {
     work.done = true;
-    let quality = work.hammering.score();
     let color = fx.dice.0.index(COLORS) as u8;
-    play.storage.push(Piece { kind: work.kind, color, quality, x: 0, y: 0 });
+    let quality = play.build(work.kind, color, work.hammering.score());
     play.learn("furniture");
-    let bent = work.hammering.hits.iter().filter(|h| **h <= 0.4).count();
+    let bent = work.hammering.nails.iter().filter(|n| n.is_folded()).count();
     let why = match bent {
+        0 if work.hammering.nails.iter().all(|n| n.blows == 2) => "Every nail went in with two blows. ",
         0 => "",
-        1 => "One nail is bent. ",
-        _ => "Some nails are bent. ",
+        1 => "One nail is folded flat. ",
+        _ => "Some nails are folded flat. ",
     };
     outcome(&mut fx.commands, ui, Mode::Hammer, None, work.kind.name(), quality, &format!("{} {why}Put it up at your cafe with B, in any colour you like.", quality_words(quality)));
 }

@@ -1,0 +1,160 @@
+{
+ "frames": [
+  {
+   "filename": "spring_steam 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 140,
+    "h": 84
+   },
+   "duration": 143
+  },
+  {
+   "filename": "spring_steam 1.aseprite",
+   "frame": {
+    "x": 140,
+    "y": 0,
+    "w": 140,
+    "h": 84
+   },
+   "duration": 143
+  },
+  {
+   "filename": "spring_steam 2.aseprite",
+   "frame": {
+    "x": 280,
+    "y": 0,
+    "w": 140,
+    "h": 84
+   },
+   "duration": 143
+  },
+  {
+   "filename": "spring_steam 3.aseprite",
+   "frame": {
+    "x": 420,
+    "y": 0,
+    "w": 140,
+    "h": 84
+   },
+   "duration": 143
+  },
+  {
+   "filename": "spring_steam 4.aseprite",
+   "frame": {
+    "x": 560,
+    "y": 0,
+    "w": 140,
+    "h": 84
+   },
+   "duration": 143
+  },
+  {
+   "filename": "spring_steam 5.aseprite",
+   "frame": {
+    "x": 700,
+    "y": 0,
+    "w": 140,
+    "h": 84
+   },
+   "duration": 143
+  },
+  {
+   "filename": "spring_steam 6.aseprite",
+   "frame": {
+    "x": 840,
+    "y": 0,
+    "w": 140,
+    "h": 84
+   },
+   "duration": 143
+  },
+  {
+   "filename": "spring_steam 7.aseprite",
+   "frame": {
+    "x": 980,
+    "y": 0,
+    "w": 140,
+    "h": 84
+   },
+   "duration": 143
+  },
+  {
+   "filename": "spring_steam 8.aseprite",
+   "frame": {
+    "x": 1120,
+    "y": 0,
+    "w": 140,
+    "h": 84
+   },
+   "duration": 143
+  },
+  {
+   "filename": "spring_steam 9.aseprite",
+   "frame": {
+    "x": 1260,
+    "y": 0,
+    "w": 140,
+    "h": 84
+   },
+   "duration": 143
+  },
+  {
+   "filename": "spring_steam 10.aseprite",
+   "frame": {
+    "x": 1400,
+    "y": 0,
+    "w": 140,
+    "h": 84
+   },
+   "duration": 143
+  },
+  {
+   "filename": "spring_steam 11.aseprite",
+   "frame": {
+    "x": 1540,
+    "y": 0,
+    "w": 140,
+    "h": 84
+   },
+   "duration": 143
+  },
+  {
+   "filename": "spring_steam 12.aseprite",
+   "frame": {
+    "x": 1680,
+    "y": 0,
+    "w": 140,
+    "h": 84
+   },
+   "duration": 143
+  },
+  {
+   "filename": "spring_steam 13.aseprite",
+   "frame": {
+    "x": 1820,
+    "y": 0,
+    "w": 140,
+    "h": 84
+   },
+   "duration": 143
+  }
+ ],
+ "meta": {
+  "image": "spring_steam.png",
+  "size": {
+   "w": 1960,
+   "h": 84
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "steam",
+    "from": 0,
+    "to": 13,
+    "direction": "forward"
+   }
+  ]
+ }
+}

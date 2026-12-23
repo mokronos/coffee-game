@@ -1,0 +1,100 @@
+{
+ "frames": [
+  {
+   "filename": "hollow_oak 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 116,
+    "h": 116
+   },
+   "duration": 200
+  },
+  {
+   "filename": "hollow_oak 1.aseprite",
+   "frame": {
+    "x": 116,
+    "y": 0,
+    "w": 116,
+    "h": 116
+   },
+   "duration": 200
+  },
+  {
+   "filename": "hollow_oak 2.aseprite",
+   "frame": {
+    "x": 232,
+    "y": 0,
+    "w": 116,
+    "h": 116
+   },
+   "duration": 200
+  },
+  {
+   "filename": "hollow_oak 3.aseprite",
+   "frame": {
+    "x": 348,
+    "y": 0,
+    "w": 116,
+    "h": 116
+   },
+   "duration": 200
+  },
+  {
+   "filename": "hollow_oak 4.aseprite",
+   "frame": {
+    "x": 464,
+    "y": 0,
+    "w": 116,
+    "h": 116
+   },
+   "duration": 200
+  },
+  {
+   "filename": "hollow_oak 5.aseprite",
+   "frame": {
+    "x": 580,
+    "y": 0,
+    "w": 116,
+    "h": 116
+   },
+   "duration": 200
+  },
+  {
+   "filename": "hollow_oak 6.aseprite",
+   "frame": {
+    "x": 696,
+    "y": 0,
+    "w": 116,
+    "h": 116
+   },
+   "duration": 200
+  },
+  {
+   "filename": "hollow_oak 7.aseprite",
+   "frame": {
+    "x": 812,
+    "y": 0,
+    "w": 116,
+    "h": 116
+   },
+   "duration": 200
+  }
+ ],
+ "meta": {
+  "image": "hollow_oak.png",
+  "size": {
+   "w": 928,
+   "h": 116
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "sway",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ]
+ }
+}

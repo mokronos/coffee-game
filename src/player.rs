@@ -1,4 +1,5 @@
 use bevy::{prelude::*, sprite::Anchor};
+use coffee_sim::skills::{Perk, Stat};
 
 use crate::{
     Mode, Play, VIEW,
@@ -61,6 +62,8 @@ pub struct Player {
     /// Seconds left of a work animation.
     pub busy: f32,
     pub cheer: f32,
+    /// A frame of the work animation, for swings that follow the button.
+    pub pose: Option<usize>,
     /// Sitting on a bench while time flies.
     pub resting: bool,
 }
@@ -134,6 +137,7 @@ fn spawn(mut commands: Commands, sheets: Res<Sheets>, map: Res<Map>, mut focus: 
             stride: 0.0,
             busy: 0.0,
             cheer: 0.0,
+            pose: None,
             resting: false,
         },
         sheets.looping("player", "idle"),
@@ -164,7 +168,7 @@ fn walk(
         }
         return;
     }
-    let working = player.busy > 0.0;
+    let working = player.busy > 0.0 || player.pose.is_some();
 
     if input != Vec2::ZERO && !working {
         player.cheer = 0.0;
@@ -174,7 +178,7 @@ fn walk(
             player.facing = Facing::towards(input);
         }
     }
-    if controls.just_pressed(Control::Space) && player.dash_rest <= 0.0 && !working && play.cup.is_none() {
+    if controls.just_pressed(Control::Space) && player.dash_rest <= 0.0 && !working && play.cup.is_none() && !play.knows_how(Perk::LightFeet) {
         player.dash = if input == Vec2::ZERO { player.facing.vector() } else { input };
         player.dash_left = DASH_SECONDS;
         player.dash_rest = DASH_SECONDS + DASH_REST;
@@ -196,7 +200,8 @@ fn walk(
             fx.commands.spawn((ghost, Anchor::BOTTOM_CENTER, Transform::from_translation(behind), Fading(2.4)));
         }
     } else {
-        let speed = if sprinting { SPRINT } else { WALK };
+        let light = if play.knows_how(Perk::LightFeet) { 0.25 } else { 0.0 };
+        let speed = if sprinting { SPRINT } else { WALK } * (1.0 + light + play.stat(Stat::Walk));
         let target = if working { Vec2::ZERO } else { input * speed };
         let grip = if target == Vec2::ZERO { 16.0 } else { 11.0 };
         let velocity = player.velocity;
@@ -268,7 +273,10 @@ fn look(play: Res<Play>, mode: Res<State<Mode>>, window: Single<&Window>, player
         _ if speed > 12.0 => facing.of(["walk_down", "walk_up", "walk_left", "walk_right"]),
         _ => facing.of(["idle", "idle_up", "idle_left", "idle_right"]),
     };
-    animation.play(tag);
+    match player.pose {
+        Some(frame) => animation.hold(facing.of(["work_down", "work_up", "work_left", "work_right"]), frame),
+        None => animation.play(tag),
+    }
     animation.speed = if speed > 12.0 && *mode == Mode::World { (speed / WALK).clamp(0.7, 1.35) } else { 1.0 };
     transform.translation = snapped(place(player.at), &window);
 }

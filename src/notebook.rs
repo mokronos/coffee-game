@@ -7,6 +7,7 @@ use coffee_sim::{
     guests::VILLAGERS,
     material::Material,
     recipes::{RECIPES, Recipe},
+    skills::{Skill, Which},
     story::Wish,
 };
 
@@ -20,7 +21,7 @@ use crate::{
     ui::{INK, RUST, Ui, roast_icon, spacer, stars, variety_tag},
 };
 
-const PAGES: [&str; 6] = ["Recipes", "From cherry to cup", "Alma's list", "Neighbours", "Finds", "The cafe"];
+const PAGES: [&str; 7] = ["Recipes", "From cherry to cup", "Alma's list", "Neighbours", "Finds", "The cafe", "Trees and belts"];
 const HAVE: Color = Color::srgb(0.24, 0.42, 0.22);
 
 #[derive(Resource, Default)]
@@ -68,7 +69,8 @@ fn write(mut commands: Commands, ui: Ui, open: Res<Open>, list: Res<List>, play:
             2 => wishes(paper, &ui, &play),
             3 => neighbours(paper, &ui, &play),
             4 => finds(paper, &ui, &play),
-            _ => comfort(paper, &ui, &play),
+            5 => comfort(paper, &ui, &play),
+            _ => growing(paper, &ui, &play),
         }
         paper.spawn(spacer());
         paper.spawn(ui.text(if open.0 == 0 { "A/D: turn the page    W/S: other recipe    J or Esc: close" } else { "A/D: turn the page    J or Esc: close" }, 22.0, RUST));
@@ -77,7 +79,7 @@ fn write(mut commands: Commands, ui: Ui, open: Res<Open>, list: Res<List>, play:
 
 /// A picture, a title and a text next to each other, with something at the right end.
 fn entry(paper: &mut ChildSpawnerCommands, ui: &Ui, icon: (ImageNode, Node), title: &str, text: &str, right: &str) {
-    paper.spawn(Node { align_items: AlignItems::Center, column_gap: px(18), padding: px(3).vertical(), ..default() }).with_children(|row| {
+    paper.spawn(Node { align_items: AlignItems::Center, column_gap: px(18), padding: px(1).vertical(), ..default() }).with_children(|row| {
         row.spawn(Node { width: px(76), justify_content: JustifyContent::Center, ..default() }).with_child(icon);
         row.spawn(Node { flex_direction: FlexDirection::Column, flex_grow: 1.0, flex_basis: px(0), ..default() }).with_children(|column| {
             column.spawn(ui.text(title, 29.0, INK));
@@ -199,16 +201,18 @@ fn neighbours(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
 fn finds(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
     for material in Material::ALL {
         let place = match material {
-            Material::Wood => "Birch walk, carpenter's clearing, orchard.",
-            Material::Stone => "Old ruins, duck pond, river mill.",
-            Material::Flower => "Flower meadow, orchard, quiet clearing.",
-            Material::Berry => "Quiet clearing, birch walk, duck pond.",
-            Material::Glowcap => "Cloud forest.",
-            Material::Clay => "Potter's bank, down by the water.",
-            Material::Kaolin => "Cloud forest, at its east end by the river.",
+            Material::Wood => "the trees of the Whispering Timber, birch walk, orchard",
+            Material::Stone => "old ruins, duck pond, river mill",
+            Material::Flower => "flower meadow, orchard, quiet clearing",
+            Material::Berry => "quiet clearing, birch walk, duck pond",
+            Material::Glowcap => "cloud forest",
+            Material::Clay => "potter's bank, down by the water",
+            Material::Kaolin => "cloud forest, at its east end by the river",
+            Material::Copper => "in the rocks of Copper Hollow",
+            Material::Crystal => "Copper Hollow, deep inside the rocks",
         };
-        let text = format!("{} {place}", material.about());
-        entry(paper, ui, ui.icon(material.id(), 3.0), material.name(), &text, &format!("you have {}", play.materials(material)));
+        let title = format!("{}: {place}", material.name());
+        entry(paper, ui, ui.icon(material.id(), 3.0), &title, material.about(), &format!("you have {}", play.materials(material)));
     }
     paper.spawn((ui.text("New things lie around every morning.", 24.0, INK), Node { margin: px(8).top(), ..default() }));
 }
@@ -226,4 +230,16 @@ fn comfort(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
     entry(paper, ui, ui.icon(&light, 3.0), "Notice board", "By the terrace. Small favours for the neighbours. They pay well and make friends.", &format!("{} notes", play.board.len()));
     let pieces = Kind::ALL.into_iter().filter(|k| play.decor.iter().any(|p| p.kind == *k)).count();
     paper.spawn((ui.text(format!("You have put up {pieces} of {} kinds of furniture.", Kind::ALL.len()), 24.0, INK), Node { margin: px(8).top(), ..default() }));
+}
+
+fn growing(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
+    let spend = |points: u32| format!("{points} to spend");
+    let small = Skill::ALL.into_iter().map(|s| play.skills.points(Which::Of(s))).sum();
+    entry(paper, ui, ui.icon("hammer", 3.0), "Twelve small trees", "One for every craft. Good work makes it grow faster. Press K anywhere and let a bud grow.", &spend(small));
+    entry(paper, ui, ui.tagged("emblem", "tree", 3.0), "The great tree", "It grows from everything: work, new places, new drinks, found pages, a good night's sleep. You can look at it anywhere, but its buds open only at the six stones in the cloud forest.", &spend(play.skills.points(Which::Great)));
+    entry(paper, ui, ui.tagged("growth", "lantern_full", 2.0), "Lanterns", "They change how you do things. On the great tree they often ask for something in return.", "");
+    entry(paper, ui, ui.icon("crystal", 3.0), "Changing your mind", "At the stones, press X on a bud that has grown. They keep one crystal, and you can spend the point again.", &format!("you have {}", play.materials(Material::Crystal)));
+    entry(paper, ui, ui.icon("drop", 3.0), "The hot spring", "Everything teaches you a quarter more until night after a bath.", if play.bathed { "still warm" } else { "" });
+    entry(paper, ui, ui.tagged("belt_crate", "cherry", 3.0), "Belts", "With wood and copper in your bag, press R at the mill or the patio and walk to the next machine. The belt lies where you walked. Walk back over it to roll it up, press E at the machine to connect it.", &format!("{} laid", play.belts.len()));
+    entry(paper, ui, ui.tagged("belt_end", "on", 2.0), "The lever", "It stands at the start of a belt. R stops and starts it, X rolls the belt up and gives everything back. The field gets a belt once the mill can wash alone.", "");
 }

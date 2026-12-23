@@ -1,0 +1,46 @@
+{
+ "frames": [
+  {
+   "filename": "pick_basket 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 84
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pick_basket 1.aseprite",
+   "frame": {
+    "x": 104,
+    "y": 0,
+    "w": 104,
+    "h": 84
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "pick_basket.png",
+  "size": {
+   "w": 208,
+   "h": 84
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "back",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   },
+   {
+    "name": "front",
+    "from": 1,
+    "to": 1,
+    "direction": "forward"
+   }
+  ]
+ }
+}

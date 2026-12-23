@@ -50,15 +50,17 @@ enum Choice {
 #[derive(Component)]
 struct Sheet;
 
-const KEYS: [(&str, &str); 13] = [
+const KEYS: [(&str, &str); 15] = [
     ("W A S D or arrows", "walk"),
     ("Shift", "sprint"),
     ("Space", "dash"),
     ("E", "use, pick up, talk"),
     ("Q", "other seed, other furniture, next recipe page"),
-    ("X", "empty the glass of the mill, put furniture away"),
+    ("X", "empty the glass of the mill, put furniture or a belt away"),
     ("B", "furnish the cafe"),
     ("J", "Alma's notebook"),
+    ("K", "skill trees"),
+    ("R", "roll out a belt at a machine, start and stop it"),
     ("M", "map"),
     ("Esc", "back, menu"),
     ("Space, left mouse", "the one button of most jobs"),

@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "tent 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 92,
+    "h": 68
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "tent.png",
+  "size": {
+   "w": 92,
+   "h": 68
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "tent",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

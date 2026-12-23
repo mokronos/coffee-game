@@ -62,30 +62,38 @@ pub struct Remark(f32);
 pub fn footer(stage: &mut ChildSpawnerCommands, ui: &Ui, keys: &str) {
     let line = Node { position_type: PositionType::Absolute, bottom: px(12), width: percent(100), flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: px(8), ..default() };
     stage.spawn(line).with_children(|line| {
-        line.spawn((Remark(0.0), ui.text("", 30.0, CREAM), TextShadow { offset: Vec2::splat(3.0), color: INK }));
-        line.spawn((Node { padding: UiRect::axes(px(14), px(4)), ..default() }, BackgroundColor(INK.with_alpha(0.8)))).with_child(ui.text(keys, 22.0, CREAM));
+        let padding = Node { padding: UiRect::axes(px(14), px(4)), ..default() };
+        line.spawn((padding.clone(), BackgroundColor(Color::NONE))).with_child((Remark(0.0), ui.text("", 30.0, CREAM)));
+        line.spawn((padding, BackgroundColor(INK.with_alpha(0.8)))).with_child(ui.text(keys, 22.0, CREAM));
     });
 }
 
 #[derive(SystemParam)]
 pub struct Remarks<'w, 's> {
-    line: Query<'w, 's, (&'static mut Remark, &'static mut Text)>,
+    line: Query<'w, 's, (&'static mut Remark, &'static mut Text, &'static ChildOf)>,
+    behind: Query<'w, 's, &'static mut BackgroundColor>,
 }
 
 impl Remarks<'_, '_> {
     pub fn say(&mut self, text: &str) {
-        for (mut remark, mut line) in &mut self.line {
+        for (mut remark, mut line, parent) in &mut self.line {
             remark.0 = 3.5;
             set_text(&mut line, text);
+            if let Ok(mut behind) = self.behind.get_mut(parent.parent()) {
+                behind.0 = INK.with_alpha(0.8);
+            }
         }
     }
 }
 
-pub fn forget(time: Res<Time>, mut line: Query<(&mut Remark, &mut Text)>) {
-    for (mut remark, mut text) in &mut line {
+pub fn forget(time: Res<Time>, mut line: Query<(&mut Remark, &mut Text, &ChildOf)>, mut behind: Query<&mut BackgroundColor>) {
+    for (mut remark, mut text, parent) in &mut line {
         remark.0 -= time.delta_secs();
         if remark.0 < 0.0 {
             set_text(&mut text, "");
+            if let Ok(mut behind) = behind.get_mut(parent.parent()) {
+                behind.set_if_neq(BackgroundColor(Color::NONE));
+            }
         }
     }
 }
@@ -159,6 +167,15 @@ pub fn paint(images: &mut Assets<Image>, canvas: &Handle<Image>, mut color: impl
     let Some(data) = image.data.as_mut() else { return };
     for (i, pixel) in data.chunks_exact_mut(4).enumerate() {
         pixel.copy_from_slice(&color(i % width, i / width));
+    }
+}
+
+/// Lets a mini game draw its own picture.
+pub fn draw(images: &mut Assets<Image>, canvas: &Handle<Image>, picture: impl FnOnce(&mut [u8])) {
+    if let Some(mut image) = images.get_mut(canvas)
+        && let Some(data) = image.data.as_mut()
+    {
+        picture(data);
     }
 }
 

@@ -1,0 +1,100 @@
+{
+ "frames": [
+  {
+   "filename": "crystal 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 44,
+    "h": 46
+   },
+   "duration": 167
+  },
+  {
+   "filename": "crystal 1.aseprite",
+   "frame": {
+    "x": 44,
+    "y": 0,
+    "w": 44,
+    "h": 46
+   },
+   "duration": 167
+  },
+  {
+   "filename": "crystal 2.aseprite",
+   "frame": {
+    "x": 88,
+    "y": 0,
+    "w": 44,
+    "h": 46
+   },
+   "duration": 167
+  },
+  {
+   "filename": "crystal 3.aseprite",
+   "frame": {
+    "x": 132,
+    "y": 0,
+    "w": 44,
+    "h": 46
+   },
+   "duration": 167
+  },
+  {
+   "filename": "crystal 4.aseprite",
+   "frame": {
+    "x": 176,
+    "y": 0,
+    "w": 44,
+    "h": 46
+   },
+   "duration": 167
+  },
+  {
+   "filename": "crystal 5.aseprite",
+   "frame": {
+    "x": 220,
+    "y": 0,
+    "w": 44,
+    "h": 46
+   },
+   "duration": 167
+  },
+  {
+   "filename": "crystal 6.aseprite",
+   "frame": {
+    "x": 264,
+    "y": 0,
+    "w": 44,
+    "h": 46
+   },
+   "duration": 167
+  },
+  {
+   "filename": "crystal 7.aseprite",
+   "frame": {
+    "x": 308,
+    "y": 0,
+    "w": 44,
+    "h": 46
+   },
+   "duration": 167
+  }
+ ],
+ "meta": {
+  "image": "crystal.png",
+  "size": {
+   "w": 352,
+   "h": 46
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "glint",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ]
+ }
+}

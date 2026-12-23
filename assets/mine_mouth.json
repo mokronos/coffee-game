@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "mine_mouth 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 92,
+    "h": 78
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "mine_mouth.png",
+  "size": {
+   "w": 92,
+   "h": 78
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "mouth",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

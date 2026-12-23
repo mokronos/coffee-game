@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "pick_sun 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 600,
+    "h": 270
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "pick_sun.png",
+  "size": {
+   "w": 600,
+   "h": 270
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "pick_sun",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

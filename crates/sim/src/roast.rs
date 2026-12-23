@@ -77,14 +77,15 @@ pub struct Roast {
     slip: f32,
     fate: f32,
     rng: Rng,
-    heavy: bool,
+    /// How well the drum spreads the heat, from 0 for thin sheet.
+    bulk: f32,
     tray: bool,
     owed: f32,
     fire: Vec<u8>,
 }
 
 impl Roast {
-    pub fn new(seed: u64, heavy_drum: bool, cooling_tray: bool) -> Self {
+    pub fn new(seed: u64, bulk: f32, cooling_tray: bool) -> Self {
         let mut rng = Rng::new(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15));
         let beans = (0..BEANS)
             .map(|i| {
@@ -95,7 +96,7 @@ impl Roast {
         let fire = vec![0; FIRE[0] * FIRE[1]];
         let mut roast = Self {
             beans, flame: 0.3, air: 120.0, speed: 0.1, angle: 0.0, iron: [150.0; SECTORS], time: 0.0, open: None, news: Vec::new(),
-            gust: 0.0, slip: 0.0, fate: 9.0, rng, heavy: heavy_drum, tray: cooling_tray, owed: 0.0, fire,
+            gust: 0.0, slip: 0.0, fate: 9.0, rng, bulk, tray: cooling_tray, owed: 0.0, fire,
         };
         (0..90).for_each(|_| roast.tumble());
         roast
@@ -155,7 +156,8 @@ impl Roast {
         let wanted = if self.open.is_some() { 0.1 } else { blown + 0.4 * gust };
         self.flame = (self.flame + (wanted - self.flame) * if bellows { 1.5 } else { 0.9 } * STEP).clamp(0.05, 1.1);
         self.air += (105.0 + 200.0 * self.flame - self.air) * 0.3 * STEP;
-        let (mass, share) = if self.heavy { (0.55, 1.6) } else { (1.0, 0.5) };
+        let bulk = self.bulk.min(1.5);
+        let (mass, share) = (1.0 - 0.45 * bulk, 0.5 + 1.1 * bulk);
         let before = self.iron;
         for (i, iron) in self.iron.iter_mut().enumerate() {
             let place = (i as f32 + 0.5) / SECTORS as f32 * TAU + self.angle;
@@ -503,9 +505,9 @@ mod tests {
     const FRAME: f32 = 1.0 / 60.0;
 
     /// Roasts until the batch has the colour of `level`, with a little look ahead for the breath in the tray.
-    fn run(level: RoastLevel, seed: u64, perks: bool, speed: f32, mut flame: impl FnMut(&Roast) -> bool) -> Roast {
-        let mut roast = Roast::new(seed, perks, perks);
-        let ahead = if perks { 0.05 } else { 0.1 };
+    fn run(level: RoastLevel, seed: u64, bulk: f32, speed: f32, mut flame: impl FnMut(&Roast) -> bool) -> Roast {
+        let mut roast = Roast::new(seed, bulk, bulk > 0.0);
+        let ahead = if bulk > 0.0 { 0.05 } else { 0.1 };
         while !roast.is_done() {
             if roast.done() > target(level) - ahead {
                 roast.drop_beans();
@@ -524,10 +526,10 @@ mod tests {
     #[test]
     fn every_level_can_be_reached_with_care() {
         for level in RoastLevel::ALL {
-            for (perks, seed) in [(false, 4), (true, 4), (false, 5), (true, 5), (false, 6), (true, 6)] {
-                let roast = run(level, seed, perks, 0.26, steady);
+            for (bulk, seed) in [(0.0, 4), (1.0, 4), (0.0, 5), (1.0, 5), (0.0, 6), (1.0, 6)] {
+                let roast = run(level, seed, bulk, 0.26, steady);
                 assert_eq!(roast.level(), level);
-                assert!(roast.score() > if perks { 0.88 } else { 0.68 }, "{level:?}: {}", roast.score());
+                assert!(roast.score() > if bulk > 0.0 { 0.88 } else { 0.68 }, "{level:?}: {}", roast.score());
                 assert!((20.0..50.0).contains(&roast.time), "{level:?} takes {} s", roast.time);
             }
         }
@@ -536,7 +538,7 @@ mod tests {
     #[test]
     fn a_wrong_drum_or_a_wild_fire_costs_quality() {
         for (speed, wild) in [(0.05, false), (0.6, false), (0.26, true)] {
-            let roast = run(RoastLevel::Medium, 4, false, speed, |r| wild || steady(r));
+            let roast = run(RoastLevel::Medium, 4, 0.0, speed, |r| wild || steady(r));
             assert!(roast.score() < 0.65 && roast.scorched() > 0.2, "{speed} {wild}: {}", roast.score());
         }
     }
@@ -544,12 +546,12 @@ mod tests {
     #[test]
     fn a_heavy_drum_forgives_a_slow_hand() {
         let scorched = |heavy| run(RoastLevel::Medium, 4, heavy, 0.13, steady).scorched();
-        assert!(scorched(true) < scorched(false) * 0.6, "{} {}", scorched(true), scorched(false));
+        assert!(scorched(1.0) < scorched(0.0) * 0.6, "{} {}", scorched(1.0), scorched(0.0));
     }
 
     #[test]
     fn beans_stay_in_the_drum_until_the_door_opens() {
-        let mut roast = Roast::new(8, false, false);
+        let mut roast = Roast::new(8, 0.0, false);
         for i in 0..60 * 30 {
             roast.advance(FRAME, false, if i % 400 < 200 { 0.6 } else { 0.04 });
             assert!(roast.beans.iter().all(|b| (b.at[0] - DRUM[0]).hypot(b.at[1] - DRUM[1]) < RADIUS));
@@ -565,7 +567,7 @@ mod tests {
     #[test]
     #[ignore = "prints how long a frame takes"]
     fn cost() {
-        let mut roast = Roast::new(5, false, false);
+        let mut roast = Roast::new(5, 0.0, false);
         let mut pixels = vec![0; SIZE[0] * SIZE[1] * 4];
         let (mut turn, mut paint) = (0.0f32, 0.0f32);
         for i in 0..60 * 30 {

@@ -1,0 +1,78 @@
+{
+ "frames": [
+  {
+   "filename": "pack_front 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 260,
+    "h": 130
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pack_front 1.aseprite",
+   "frame": {
+    "x": 260,
+    "y": 0,
+    "w": 260,
+    "h": 130
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pack_front 2.aseprite",
+   "frame": {
+    "x": 520,
+    "y": 0,
+    "w": 260,
+    "h": 130
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pack_front 3.aseprite",
+   "frame": {
+    "x": 780,
+    "y": 0,
+    "w": 260,
+    "h": 130
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "pack_front.png",
+  "size": {
+   "w": 1040,
+   "h": 130
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "none",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   },
+   {
+    "name": "copper",
+    "from": 1,
+    "to": 1,
+    "direction": "forward"
+   },
+   {
+    "name": "iron",
+    "from": 2,
+    "to": 2,
+    "direction": "forward"
+   },
+   {
+    "name": "star",
+    "from": 3,
+    "to": 3,
+    "direction": "forward"
+   }
+  ]
+ }
+}

@@ -1,0 +1,272 @@
+{
+ "frames": [
+  {
+   "filename": "forge_flames 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 1.aseprite",
+   "frame": {
+    "x": 290,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 2.aseprite",
+   "frame": {
+    "x": 580,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 3.aseprite",
+   "frame": {
+    "x": 870,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 4.aseprite",
+   "frame": {
+    "x": 1160,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 5.aseprite",
+   "frame": {
+    "x": 1450,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 6.aseprite",
+   "frame": {
+    "x": 1740,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 7.aseprite",
+   "frame": {
+    "x": 2030,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 8.aseprite",
+   "frame": {
+    "x": 2320,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 9.aseprite",
+   "frame": {
+    "x": 2610,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 10.aseprite",
+   "frame": {
+    "x": 2900,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 11.aseprite",
+   "frame": {
+    "x": 3190,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 12.aseprite",
+   "frame": {
+    "x": 3480,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 13.aseprite",
+   "frame": {
+    "x": 3770,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 14.aseprite",
+   "frame": {
+    "x": 4060,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 15.aseprite",
+   "frame": {
+    "x": 4350,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 16.aseprite",
+   "frame": {
+    "x": 4640,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 17.aseprite",
+   "frame": {
+    "x": 4930,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 18.aseprite",
+   "frame": {
+    "x": 5220,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 19.aseprite",
+   "frame": {
+    "x": 5510,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 20.aseprite",
+   "frame": {
+    "x": 5800,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 21.aseprite",
+   "frame": {
+    "x": 6090,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 22.aseprite",
+   "frame": {
+    "x": 6380,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 23.aseprite",
+   "frame": {
+    "x": 6670,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  }
+ ],
+ "meta": {
+  "image": "forge_flames.png",
+  "size": {
+   "w": 6960,
+   "h": 60
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "wood",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   },
+   {
+    "name": "ironbark",
+    "from": 8,
+    "to": 15,
+    "direction": "forward"
+   },
+   {
+    "name": "moonwood",
+    "from": 16,
+    "to": 23,
+    "direction": "forward"
+   }
+  ]
+ }
+}

@@ -10,9 +10,12 @@ use crate::{
     decor::{self, Kind, Piece},
     errands::{BOARD, ERRANDS, FINE_CUP, Want},
     farm::{Bed, Bush, Plot, RIPE, Weather},
+    gear::{Gear, Part, evenness},
     guests::{Coffee, GIFT_LEVEL, GIFTS, Gift, Table, Taste, VILLAGERS, Verdict, Villager, judge},
     latte::Star,
     material::Material,
+    pack::{Loose, Packed},
+    pastimes::Bather,
     pottery::{Body, CLAY_PER_POT, Glaze, Kiln, Vessel, WOOD_PER_FIRING},
     recipes::{Drink, RECIPES, Recipe, Source},
     brew::{Charge, Cup, Extra},
@@ -182,7 +185,17 @@ pub struct Game {
     pub rng: Rng,
     helper_hours: f32,
     #[serde(default)]
-    materials: BTreeMap<Material, u32>,
+    pub(crate) materials: BTreeMap<Material, u32>,
+    /// Forged tools and parts of machines.
+    #[serde(default)]
+    pub(crate) gear: BTreeMap<Part, Gear>,
+    #[serde(default)]
+    pub pack: Vec<Packed>,
+    #[serde(default)]
+    pub pockets: Vec<Material>,
+    /// What lies around in the valley until somebody packs it.
+    #[serde(default)]
+    pub loose: Vec<Loose>,
     /// Places where something was picked up today.
     #[serde(default)]
     gathered: BTreeSet<usize>,
@@ -234,6 +247,14 @@ pub struct Game {
     /// Been in the hot spring today, which clears the head.
     #[serde(default)]
     pub bathed: bool,
+    /// Things that were touched today, by their place on the map.
+    #[serde(default)]
+    pub(crate) touched: BTreeSet<usize>,
+    #[serde(default)]
+    pub bather: Bather,
+    /// How often things were done that needed explaining at first.
+    #[serde(default)]
+    pub(crate) habits: BTreeMap<String, u8>,
 }
 
 impl Game {
@@ -260,6 +281,10 @@ impl Game {
             rng: Rng::new(seed),
             helper_hours: 0.0,
             materials: BTreeMap::new(),
+            gear: BTreeMap::new(),
+            pack: Vec::new(),
+            pockets: Vec::new(),
+            loose: Vec::new(),
             gathered: BTreeSet::new(),
             kiln: Kiln::default(),
             cupboard: Vec::new(),
@@ -281,6 +306,9 @@ impl Game {
             rubble: BTreeMap::new(),
             belts: Vec::new(),
             bathed: false,
+            touched: BTreeSet::new(),
+            bather: Bather::default(),
+            habits: BTreeMap::new(),
         }
     }
 
@@ -397,7 +425,7 @@ impl Game {
         self.skills.has(perk)
     }
 
-    fn chance(&mut self, share: f32) -> bool {
+    pub(crate) fn chance(&mut self, share: f32) -> bool {
         share > 0.0 && self.rng.unit() < share
     }
 
@@ -442,29 +470,27 @@ impl Game {
         !self.rubble.contains_key(&rock)
     }
 
-    /// A tree came down. Returns what it gave.
-    pub fn fell(&mut self, tree: usize, score: f32) -> Vec<(Material, u32)> {
+    /// A tree came down. Returns what now lies on the ground.
+    pub fn fell(&mut self, tree: usize, what: Material, score: f32) -> Vec<(Material, u32)> {
         self.stumps.insert(tree, TREE_DAYS);
         self.practise(Skill::Woodcutting, 8.0, 18.0, score);
         let wood = ((2.0 + 3.0 * score) * (1.0 + self.stat(Stat::Timber))).round() as u32;
-        let mut haul = vec![(Material::Wood, wood)];
+        let mut haul = vec![(what, wood)];
         if self.knows_how(Perk::Crown) {
             haul.extend([(Material::Berry, 1), (Material::Flower, 1)]);
         }
-        haul.iter().for_each(|&(m, n)| self.add_materials(m, n));
         haul
     }
 
     /// A rock broke, with what fell out of it in one piece.
-    pub fn open_rock(&mut self, rock: usize, (stone, copper, crystal): (u32, u32, u32), score: f32) -> Vec<(Material, u32)> {
+    pub fn open_rock(&mut self, rock: usize, what: Material, (stone, ore, crystal): (u32, u32, u32), score: f32) -> Vec<(Material, u32)> {
         self.rubble.insert(rock, ROCK_DAYS);
         self.practise(Skill::Mining, 8.0, 18.0, score);
         let more = 1.0 + self.stat(Stat::Ore);
-        let haul: Vec<_> = [(Material::Stone, (stone as f32 * more).round() as u32), (Material::Copper, (copper as f32 * more).round() as u32), (Material::Crystal, crystal)]
+        let haul: Vec<_> = [(Material::Stone, (stone as f32 * more).round() as u32), (what, (ore as f32 * more).round() as u32), (Material::Crystal, crystal)]
             .into_iter()
             .filter(|h| h.1 > 0)
             .collect();
-        haul.iter().for_each(|&(m, n)| self.add_materials(m, n));
         haul
     }
 
@@ -527,6 +553,8 @@ impl Game {
             });
         }
         self.gathered.clear();
+        self.touched.clear();
+        self.bather.wake();
         self.visited.clear();
         if self.board.len() < BOARD {
             let new: Vec<usize> = (0..ERRANDS.len()).filter(|i| self.board.iter().all(|&j| ERRANDS[j].who != ERRANDS[*i].who)).collect();
@@ -548,35 +576,6 @@ impl Game {
         }
     }
 
-    pub fn materials(&self, material: Material) -> u32 {
-        self.materials.get(&material).copied().unwrap_or(0)
-    }
-
-    pub fn add_materials(&mut self, material: Material, amount: u32) {
-        *self.materials.entry(material).or_default() += amount;
-    }
-
-    fn take_materials(&mut self, cost: &[(Material, u32)]) -> bool {
-        if cost.iter().any(|&(m, n)| self.materials(m) < n) {
-            return false;
-        }
-        cost.iter().for_each(|(m, n)| *self.materials.get_mut(m).expect("there is enough") -= n);
-        true
-    }
-
-    /// Like `take_materials`, but a thrifty hand keeps some of it.
-    fn use_materials(&mut self, cost: &[(Material, u32)]) -> bool {
-        let ready = self.take_materials(cost);
-        if ready {
-            let thrift = self.stat(Stat::Thrift);
-            for &(material, amount) in cost {
-                let kept = (0..amount).filter(|_| self.chance(thrift)).count() as u32;
-                self.add_materials(material, kept);
-            }
-        }
-        ready
-    }
-
     pub fn is_lying_there(&self, place: usize, material: Material) -> bool {
         (self.knows_how(Perk::EverySeason) || material.turns_up(place, self.day, self.stat(Stat::Finds))) && !self.gathered.contains(&place)
     }
@@ -588,7 +587,6 @@ impl Game {
         self.gathered.insert(place);
         let more = self.chance(self.stat(Stat::Gather)) as u32 + self.knows_how(Perk::DeepPockets) as u32;
         let amount = material.found(&mut self.rng) + more;
-        self.add_materials(material, amount);
         self.practise(Skill::Foraging, 5.0, 5.0, 1.0);
         amount
     }
@@ -843,7 +841,8 @@ impl Game {
             self.pantry.add(beans);
         }
         let spoons = if matches!(form, Form::Cherry | Form::Unripe) { 2.0 } else { 0.0 };
-        Some(Charge { variety, form, quality: beans.quality, size: 0.0, spoons })
+        let even = if spoons > 0.0 { 1.0 } else { evenness(self.gear(Part::Burrs)) };
+        Some(Charge { variety, form, quality: beans.quality, size: 0.0, spoons, even })
     }
 
     /// Sugar, cinnamon, ice and water are always there. The rest comes from the bags.
@@ -1205,8 +1204,9 @@ mod tests {
         game.coins = 1000;
         VILLAGERS.iter().for_each(|v| {
             assert!(game.told_by_friend(v.id).is_none());
-            game.befriend(v.id, 100);
+            game.befriend(v.id, 1000);
             assert!(game.told_by_friend(v.id).is_some());
+            while game.told_by_friend(v.id).is_some() {}
         });
         (0..200).for_each(|_| _ = game.told_by_traveller());
         while let Some(page) = game.wares().into_iter().find(|w| matches!(w, Ware::Page(_))) {
@@ -1242,18 +1242,19 @@ mod tests {
     fn trees_grow_back_and_what_was_learned_shows() {
         let mut game = Game::new(1);
         let wood = |haul: Vec<(Material, u32)>| haul[0].1;
-        assert_eq!(wood(game.fell(3, 1.0)), 5);
+        assert_eq!(wood(game.fell(3, Material::Wood, 1.0)), 5);
         assert!(!game.can_fell(3));
         (0..TREE_DAYS).for_each(|_| game.sleep());
         assert!(game.can_fell(3));
         let trade = Which::Of(Skill::Woodcutting);
         while game.skills.points(trade) < 3 {
-            game.fell(3, 1.0);
+            game.fell(3, Material::Wood, 1.0);
         }
         [0, 1, 2].into_iter().for_each(|i| assert!(game.skills.take(trade, i)));
-        assert!(wood(game.fell(3, 1.0)) > 5);
+        assert!(wood(game.fell(3, Material::Wood, 1.0)) > 5);
         assert!(!game.unlearn(trade, 2));
-        game.open_rock(0, (2, 1, 1), 1.0);
+        assert_eq!(game.open_rock(0, Material::Copper, (2, 1, 1), 1.0).len(), 3);
+        game.add_materials(Material::Crystal, 1);
         assert!(game.unlearn(trade, 2) && game.materials(Material::Crystal) == 0);
     }
 
@@ -1262,7 +1263,7 @@ mod tests {
     fn a_first_version_save_still_loads() {
         let game = Game::new(3);
         let mut old = serde_json::to_value(&game).unwrap();
-        for new in ["materials", "gathered", "kiln", "cupboard", "decor", "storage", "board", "record", "granted", "visited", "gifts", "known", "intro_seen", "festival_seen", "pages", "made", "searched", "skills", "stumps", "rubble", "belts", "bathed"] {
+        for new in ["materials", "gathered", "kiln", "cupboard", "decor", "storage", "board", "record", "granted", "visited", "gifts", "known", "intro_seen", "festival_seen", "pages", "made", "searched", "skills", "stumps", "rubble", "belts", "bathed", "gear", "pack", "pockets", "loose"] {
             assert!(old.as_object_mut().unwrap().remove(new).is_some());
         }
         let mut loaded: Game = serde_json::from_value(old).unwrap();
@@ -1274,7 +1275,8 @@ mod tests {
     #[test]
     fn a_save_survives_the_round_trip() {
         let mut game = Game::new(3);
-        game.gather(9, Material::Clay);
+        game.find(Material::Clay, 3, (40.0, 60.5));
+        game.find(Material::Berry, 2, (40.0, 60.5));
         game.cup = Some(cup());
         game.serve(&VILLAGERS[4].taste, 0.0, Some("marlo")).unwrap();
         game.cupboard.push(Vessel { shape: Shape::Mug, body: Body::Porcelain, glaze: Glaze::Sky, quality: 0.7 });

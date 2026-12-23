@@ -8,7 +8,7 @@
     "w": 34,
     "h": 24
    },
-   "duration": 200
+   "duration": 0
   },
   {
    "filename": "heather 1.aseprite",
@@ -18,7 +18,7 @@
     "w": 34,
     "h": 24
    },
-   "duration": 200
+   "duration": 0
   },
   {
    "filename": "heather 2.aseprite",
@@ -28,7 +28,7 @@
     "w": 34,
     "h": 24
    },
-   "duration": 200
+   "duration": 0
   },
   {
    "filename": "heather 3.aseprite",
@@ -38,7 +38,7 @@
     "w": 34,
     "h": 24
    },
-   "duration": 200
+   "duration": 0
   },
   {
    "filename": "heather 4.aseprite",
@@ -48,7 +48,7 @@
     "w": 34,
     "h": 24
    },
-   "duration": 200
+   "duration": 0
   },
   {
    "filename": "heather 5.aseprite",
@@ -58,7 +58,7 @@
     "w": 34,
     "h": 24
    },
-   "duration": 200
+   "duration": 0
   },
   {
    "filename": "heather 6.aseprite",
@@ -68,7 +68,7 @@
     "w": 34,
     "h": 24
    },
-   "duration": 200
+   "duration": 0
   },
   {
    "filename": "heather 7.aseprite",
@@ -78,7 +78,7 @@
     "w": 34,
     "h": 24
    },
-   "duration": 200
+   "duration": 0
   },
   {
    "filename": "heather 8.aseprite",
@@ -88,7 +88,7 @@
     "w": 34,
     "h": 24
    },
-   "duration": 200
+   "duration": 0
   },
   {
    "filename": "heather 9.aseprite",
@@ -98,7 +98,7 @@
     "w": 34,
     "h": 24
    },
-   "duration": 200
+   "duration": 0
   },
   {
    "filename": "heather 10.aseprite",
@@ -108,7 +108,7 @@
     "w": 34,
     "h": 24
    },
-   "duration": 200
+   "duration": 0
   },
   {
    "filename": "heather 11.aseprite",
@@ -118,7 +118,7 @@
     "w": 34,
     "h": 24
    },
-   "duration": 200
+   "duration": 0
   },
   {
    "filename": "heather 12.aseprite",
@@ -128,7 +128,7 @@
     "w": 34,
     "h": 24
    },
-   "duration": 200
+   "duration": 0
   },
   {
    "filename": "heather 13.aseprite",
@@ -138,7 +138,7 @@
     "w": 34,
     "h": 24
    },
-   "duration": 200
+   "duration": 0
   },
   {
    "filename": "heather 14.aseprite",
@@ -148,43 +148,13 @@
     "w": 34,
     "h": 24
    },
-   "duration": 200
-  },
-  {
-   "filename": "heather 15.aseprite",
-   "frame": {
-    "x": 510,
-    "y": 0,
-    "w": 34,
-    "h": 24
-   },
-   "duration": 200
-  },
-  {
-   "filename": "heather 16.aseprite",
-   "frame": {
-    "x": 544,
-    "y": 0,
-    "w": 34,
-    "h": 24
-   },
-   "duration": 200
-  },
-  {
-   "filename": "heather 17.aseprite",
-   "frame": {
-    "x": 578,
-    "y": 0,
-    "w": 34,
-    "h": 24
-   },
-   "duration": 200
+   "duration": 0
   }
  ],
  "meta": {
   "image": "heather.png",
   "size": {
-   "w": 612,
+   "w": 510,
    "h": 24
   },
   "scale": "1",
@@ -192,19 +162,19 @@
    {
     "name": "purple",
     "from": 0,
-    "to": 5,
+    "to": 4,
     "direction": "forward"
    },
    {
     "name": "violet",
-    "from": 6,
-    "to": 11,
+    "from": 5,
+    "to": 9,
     "direction": "forward"
    },
    {
     "name": "pale",
-    "from": 12,
-    "to": 17,
+    "from": 10,
+    "to": 14,
     "direction": "forward"
    }
   ]

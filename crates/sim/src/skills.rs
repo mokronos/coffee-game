@@ -8,6 +8,8 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
+use crate::figures::form;
+
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Skill {
     Gardening,
@@ -355,6 +357,8 @@ pub struct Tree {
     pub twigs: Vec<(usize, usize)>,
     /// Nodes that can be taken first.
     pub roots: Vec<usize>,
+    /// How much the twigs bend.
+    pub curl: f32,
 }
 
 impl Tree {
@@ -516,7 +520,7 @@ const WREATH: f32 = 34.0;
 
 /// Six branches, one for each stone. Each carries three wreaths and ends in a lantern; twigs join it to its neighbours.
 fn great_tree() -> Tree {
-    let mut tree = Tree::default();
+    let mut tree = Tree { curl: 1.0, ..Tree::default() };
     let polar = |angle: f32, r: f32| (angle.cos() * r, angle.sin() * r);
     let way = |branch: usize| TAU * (branch as f32 / 6.0 - 0.25);
     let mut trunks = Vec::new();
@@ -579,22 +583,31 @@ fn great_tree() -> Tree {
     tree
 }
 
-/// A sapling: two shoots that end in lanterns, and a blossom on top.
+/// The figure of a craft. Two sides lead to a lantern each, and somewhere there is a blossom.
 fn small_tree(skill: Skill) -> Tree {
-    let mut tree = Tree::default();
+    let mut tree = Tree { curl: 0.35, ..Tree::default() };
     let plan = skill.plan();
-    let branch = skill as usize % 6;
-    let name = skill.name();
-    let bud = |tree: &mut Tree, id, at, gains: &[Gain]| tree.grow(id, at, branch, Size::Bud, name, gains, None);
-    let root = bud(&mut tree, 0, (0.0, 0.0), &[(plan.left.0, plan.left.1 * 0.5), (plan.right.0, plan.right.1 * 0.5)]);
-    let left = [bud(&mut tree, 1, (-46.0, -34.0), &[plan.left]), bud(&mut tree, 2, (-84.0, -78.0), &[plan.left])];
-    let right = [bud(&mut tree, 3, (46.0, -34.0), &[plan.right]), bud(&mut tree, 4, (84.0, -78.0), &[plan.right])];
-    let ends = [(-104.0, -136.0), (104.0, -136.0)];
-    let lanterns = [0, 1].map(|i| tree.grow(5 + i as u16, ends[i], branch, Size::Lantern, plan.perks[i].name(), &[], Some(plan.perks[i])));
-    let middle = [bud(&mut tree, 7, (0.0, -62.0), &[plan.left, plan.right]), bud(&mut tree, 8, (0.0, -112.0), &[(Stat::Wisdom, 0.03)])];
-    let crown = tree.grow(9, (0.0, -168.0), branch, Size::Blossom, plan.crown, plan.more, None);
-    tree.twigs.extend([(root, left[0]), (left[0], left[1]), (left[1], lanterns[0]), (root, right[0]), (right[0], right[1]), (right[1], lanterns[1]), (root, middle[0]), (middle[0], middle[1]), (middle[1], crown)]);
-    tree.roots.push(root);
+    let form = form(skill);
+    let half = |(stat, by): Gain| (stat, by * 0.5);
+    for &(id, x, y) in form.buds {
+        let lantern = |perk: Perk| (Size::Lantern, perk.name(), Vec::new(), Some(perk));
+        let bud = |gains: Vec<Gain>| (Size::Bud, skill.name(), gains, None);
+        let (size, name, gains, perk) = match id {
+            0 => bud(vec![half(plan.left), half(plan.right)]),
+            1 | 2 => bud(vec![plan.left]),
+            3 | 4 => bud(vec![plan.right]),
+            5 => lantern(plan.perks[0]),
+            6 => lantern(plan.perks[1]),
+            7 => bud(vec![plan.left, plan.right]),
+            8 => bud(vec![(Stat::Wisdom, 0.03)]),
+            9 => (Size::Blossom, plan.crown, plan.more.to_vec(), None),
+            _ => bud(vec![half(if id % 2 == 0 { plan.left } else { plan.right })]),
+        };
+        tree.grow(id, (x, y), skill as usize % 6, size, name, &gains, perk);
+    }
+    let place = |id: u16| form.buds.iter().position(|b| b.0 == id).expect("threads join buds of the form");
+    tree.twigs = form.threads.iter().map(|&(a, b)| (place(a), place(b))).collect();
+    tree.roots.push(place(0));
     tree
 }
 

@@ -71,6 +71,16 @@ def icons():
     icon("latte", lambda c: (cup(c, 10, 8, "coffee4"), c.rect(6, 5, 3, 1, "cream4")))
     icon("copper", lambda c: (c.ellipse(7.5, 9, 6, 4.6, lambda nx, ny: "stone4" if nx + ny < -0.5 else "stone3" if nx + ny < 0.5 else "stone2"), c.rect(5, 7, 4, 2, "amber3"), c.rect(8, 9, 3, 2, "amber2"), c.rect(4, 10, 2, 2, "amber3"), c.px(6, 7, "amber5"), c.px(9, 9, "amber4")))
     icon("crystal", lambda c: [c.line(x + d, 13, x + d + lean * 0.5, 13 - h + abs(d), col) for x, h, lean in ((4, 7, -2), (8, 11, 0), (12, 6, 2)) for d, col in ((-1, "9d8fe0"), (0, "d9d2ff"), (1, "6d5fb8"))])
+    icon("iron", lambda c: (c.ellipse(7.5, 9, 6, 4.6, lambda nx, ny: "iron4" if nx + ny < -0.5 else "iron3" if nx + ny < 0.5 else "iron2"), c.rect(5, 7, 3, 2, "metal4"), c.rect(9, 10, 3, 2, "a8583f"), c.rect(4, 11, 3, 1, "a8583f"), c.px(5, 7, "metal5")))
+    icon("skystone", lambda c: (c.ellipse(7.5, 8.5, 5.4, 5.4, lambda nx, ny: "5573b8" if nx + ny < -0.6 else "36498a" if nx + ny < 0.5 else "232d5c"), [c.px(x, y, "d8ecff") for x, y in ((5, 6), (6, 5), (9, 8), (6, 11), (11, 10), (8, 4))]))
+    for name, (dark, side, ring, pale) in {"ironbark": ("26202f", "3a3040", "9a5a3e", "bd7d53"), "moonwood": ("747aa0", "c9d0e2", "8fb0e4", "ffffff")}.items():
+        def logs(c, dark=dark, side=side, ring=ring, pale=pale):
+            for x, y in ((2, 3), (1, 9)):
+                c.rect(x, y, 11, 5, side); c.rect(x, y + 4, 11, 1, dark); c.rect(x + 3, y + 1, 4, 1, dark); c.ellipse(x + 11, y + 2, 2.4, 2.4, ring); c.px(x + 11, y + 2, pale); c.px(x + 10, y + 1, pale)
+        icon(name, logs)
+    icon("pack", lambda c: (c.rect(3, 5, 10, 9, "wood3"), c.rect(3, 5, 10, 4, "wood4"), c.rect(3, 9, 10, 1, "wood2"), c.rect(5, 2, 2, 3, "wood2"), c.rect(9, 2, 2, 3, "wood2"), c.rect(6, 2, 4, 1, "wood2"), c.rect(5, 8, 2, 3, "gold2"), c.rect(9, 8, 2, 3, "gold2"), c.rect(5, 11, 6, 2, "wood2")))
+    icon("still_water", lambda c: (c.rect(3, 4, 9, 9, "water5"), c.rect(3, 7, 9, 5, "amber4"), c.rect(3, 7, 9, 1, "amber5"), c.rect(4, 12, 7, 1, "amber3"), c.rect(4, 5, 1, 6, "fffaea"), c.rect(12, 6, 2, 4, "water4")))
+    icon("black_honey", lambda c: (c.rect(5, 6, 6, 8, "coffee0"), c.rect(5, 6, 6, 2, "coffee3"), c.rect(5, 6, 1, 8, "coffee2"), c.rect(7, 1, 2, 5, "coffee2"), c.px(7, 2, "amber4"), c.rect(11, 8, 2, 4, "cream3"), c.rect(4, 13, 8, 1, "cream2")))
     icon("bag", lambda c: (c.rect(4, 5, 8, 9, "wood3"), c.rect(4, 3, 8, 2, "wood4"), c.rect(6, 8, 4, 3, "cream3")))
     icon("gear", lambda c: (c.ellipse(7.5, 7.5, 4.5, 4.5, "metal3"), [c.rect(round(6.5 + 5 * math.cos(TAU * i / 8)), round(6.5 + 5 * math.sin(TAU * i / 8)), 2, 2, "metal3") for i in range(8)], c.ellipse(7.5, 7.5, 1.8, 1.8, "iron1")))
     for i, col in enumerate(("cream1", "coffee4", "metal3", "gold2", "water4")):
@@ -975,6 +985,18 @@ def marker():
     return {"bob": (9, frames)}
 
 
+def keycap():
+    """The key to press, up and pressed down."""
+    def frame(down):
+        c = Canvas(11, 12)
+        y = 1 + down
+        c.rect(1, y, 9, 11 - y, "cream1"); c.rect(1, y, 9, 8, "cream3"); c.rect(2, y, 7, 7, "cream4")
+        c.rect(1, y - 1, 9, 1, "ink"); c.rect(1, 11, 9, 1, "ink"); c.rect(0, y, 1, 11 - y, "ink"); c.rect(10, y, 1, 11 - y, "ink")
+        c.ascii(4, y + 1, ["kkk", "k..", "kk.", "k..", "kkk"], {"k": "ink"})
+        return c
+    return {"key": (1, [frame(False), frame(True)])}
+
+
 def glow():
     """Warm light falling off in dithered steps."""
     c = Canvas(128, 128)
@@ -1021,4 +1043,4 @@ def big_cherry():
     return {"ripening": (1, out)}
 
 
-UI = {"panel": panel, "icons": icons, "bubble": bubble, "marker": marker, "glow": glow, "big_cherry": big_cherry, "arrow": arrow}
+UI = {"panel": panel, "icons": icons, "bubble": bubble, "marker": marker, "keycap": keycap, "glow": glow, "big_cherry": big_cherry, "arrow": arrow}

@@ -4,6 +4,7 @@ use crate::{
     beans::Form,
     farm::{Bed, Plot},
     game::{Game, Upgrade},
+    gear::{Metal, Part},
     material::Material,
 };
 
@@ -22,6 +23,7 @@ pub enum Place {
     Wheel,
     Kiln,
     Workbench,
+    Forge,
     Stones,
 }
 
@@ -99,6 +101,9 @@ impl Game {
         }
         if self.materials(Material::Clay) >= 2 && self.kiln.has_room(self.kiln_room()) {
             return step("You have clay. Shape a cup on the potter's wheel.", Place::Wheel);
+        }
+        if self.gear(Part::Axe).is_none() && self.fuel(Part::Axe, Metal::Copper).is_some() {
+            return step("You have copper and wood. Light the forge and make yourself a better axe.", Place::Forge);
         }
         if self.materials(Material::Wood) >= 4 {
             return step("You have wood. Build something nice at the carpenter's bench.", Place::Workbench);

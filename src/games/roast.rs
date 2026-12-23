@@ -4,6 +4,7 @@ use std::f32::consts::TAU;
 
 use bevy::{prelude::*, sprite::Anchor};
 use coffee_sim::{
+    gear,
     beans::{Form, RoastLevel, Variety},
     roast::{CORNER, CRANK, DRUM, News, Roast, SIZE, TRAY, target},
     skills::Perk,
@@ -61,8 +62,9 @@ fn enter(mut commands: Commands, time: Res<Time>, play: Res<Play>, map: Res<Map>
         return;
     };
     approach(&mut commands, &time, &mut focus, map.spot(SpotKind::Roast, 0).at() + Vec2::new(4.0, -18.0));
+    let bulk = gear::bulk(play.gear(gear::Part::Drum)) + play.knows_how(Perk::HeavyDrum) as u8 as f32;
     let seed = 1 + fx.dice.0.index(10_000) as u64;
-    let roast = Roast::new(seed, play.knows_how(Perk::HeavyDrum), play.knows_how(Perk::CoolingTray));
+    let roast = Roast::new(seed, bulk, play.knows_how(Perk::CoolingTray));
     commands.insert_resource(Roasting { roast, variety: stack.variety, crank: 0.12, bellows: 0.0, quiet: 0.0, spark: 0.0, cracks: (0, 0), scorched: 0.0 });
 }
 

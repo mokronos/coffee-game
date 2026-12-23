@@ -1,0 +1,222 @@
+{
+ "frames": [
+  {
+   "filename": "pack_things 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 40,
+    "h": 24
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pack_things 1.aseprite",
+   "frame": {
+    "x": 40,
+    "y": 0,
+    "w": 40,
+    "h": 24
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pack_things 2.aseprite",
+   "frame": {
+    "x": 80,
+    "y": 0,
+    "w": 40,
+    "h": 24
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pack_things 3.aseprite",
+   "frame": {
+    "x": 120,
+    "y": 0,
+    "w": 40,
+    "h": 24
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pack_things 4.aseprite",
+   "frame": {
+    "x": 160,
+    "y": 0,
+    "w": 40,
+    "h": 24
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pack_things 5.aseprite",
+   "frame": {
+    "x": 200,
+    "y": 0,
+    "w": 40,
+    "h": 24
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pack_things 6.aseprite",
+   "frame": {
+    "x": 240,
+    "y": 0,
+    "w": 40,
+    "h": 24
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pack_things 7.aseprite",
+   "frame": {
+    "x": 280,
+    "y": 0,
+    "w": 40,
+    "h": 24
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pack_things 8.aseprite",
+   "frame": {
+    "x": 320,
+    "y": 0,
+    "w": 40,
+    "h": 24
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pack_things 9.aseprite",
+   "frame": {
+    "x": 360,
+    "y": 0,
+    "w": 40,
+    "h": 24
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pack_things 10.aseprite",
+   "frame": {
+    "x": 400,
+    "y": 0,
+    "w": 40,
+    "h": 24
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pack_things 11.aseprite",
+   "frame": {
+    "x": 440,
+    "y": 0,
+    "w": 40,
+    "h": 24
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pack_things 12.aseprite",
+   "frame": {
+    "x": 480,
+    "y": 0,
+    "w": 40,
+    "h": 24
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "pack_things.png",
+  "size": {
+   "w": 520,
+   "h": 24
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "wood",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   },
+   {
+    "name": "ironbark",
+    "from": 1,
+    "to": 1,
+    "direction": "forward"
+   },
+   {
+    "name": "moonwood",
+    "from": 2,
+    "to": 2,
+    "direction": "forward"
+   },
+   {
+    "name": "stone",
+    "from": 3,
+    "to": 3,
+    "direction": "forward"
+   },
+   {
+    "name": "copper",
+    "from": 4,
+    "to": 4,
+    "direction": "forward"
+   },
+   {
+    "name": "iron",
+    "from": 5,
+    "to": 5,
+    "direction": "forward"
+   },
+   {
+    "name": "skystone",
+    "from": 6,
+    "to": 6,
+    "direction": "forward"
+   },
+   {
+    "name": "clay",
+    "from": 7,
+    "to": 7,
+    "direction": "forward"
+   },
+   {
+    "name": "kaolin",
+    "from": 8,
+    "to": 8,
+    "direction": "forward"
+   },
+   {
+    "name": "crystal",
+    "from": 9,
+    "to": 9,
+    "direction": "forward"
+   },
+   {
+    "name": "flower",
+    "from": 10,
+    "to": 10,
+    "direction": "forward"
+   },
+   {
+    "name": "berry",
+    "from": 11,
+    "to": 11,
+    "direction": "forward"
+   },
+   {
+    "name": "glowcap",
+    "from": 12,
+    "to": 12,
+    "direction": "forward"
+   }
+  ]
+ }
+}

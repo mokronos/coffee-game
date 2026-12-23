@@ -2,7 +2,7 @@
 import math
 import random
 
-from px import Canvas, ramp, steam
+from px import WIND, Canvas, ramp, steam
 
 TAU = 2 * math.pi
 
@@ -12,7 +12,7 @@ K = {
     "k": "ink", "h": "hair0", "H": "hair1", "J": "hair2", "L": "hair3",
     "d": "skin1", "s": "skin2", "S": "skin3", "D": "skin0",
     "e": "ink", "w": "fffaea", "p": "e58f7a", "m": "b5594c",
-    "u": "teal1", "t": "teal2", "T": "teal3", "a": "cream3", "A": "cream2", "B": "cream1",
+    "u": "teal1", "t": "teal2", "T": "teal3", "a": "cream3", "A": "cream2", "B": "cream1", "b": "cream0",
     "n": "blue0", "N": "blue1", "o": "wood0", "O": "wood1", "r": "red2", "R": "red3", "q": "red1",
 }
 
@@ -79,7 +79,7 @@ TORSO_DOWN = [
     ".kaaaaaaaAk.",
     ".kaaBBBBaAk.",
     ".kaaaaaaAAk.",
-    "..kkkkkkkk..",
+    ".kbbbbbbbbk.",
 ]
 TORSO_UP = [
     ".ktttttttuk.",
@@ -89,7 +89,7 @@ TORSO_UP = [
     ".kaaAaaAaAk.",
     ".kaaAaaAaAk.",
     ".kaattttAAk.",
-    "..kkkkkkkk..",
+    ".kbbbbbbbbk.",
 ]
 TORSO_SIDE = [
     "..ktttttk.",
@@ -99,11 +99,8 @@ TORSO_SIDE = [
     "..kAAaaaak",
     "..kuaaBaak",
     "..kuaaaaAk",
-    "...kkkkkk.",
+    "..kbbbbbbk",
 ]
-LEG = ["knNk", "knNk", "kOok", "kOok", ".kk."]
-LEG_SIDE = ["knNk.", "knNk.", "kOOok", "kooook"[:5], ".kkk."]
-ARM = [".kk.", "kTtk", "kTuk", "kttk", "ksSk", ".kk."]
 
 
 # --- espresso machine ------------------------------------------------------
@@ -317,10 +314,9 @@ def _plant(stage, sway=0.0, fruit="red"):
 
 
 def coffee_plant():
-    n = 8
     return {
         "grow": (1.5, [_plant(s) for s in range(5)]),
-        "sway": (7, [_plant(4, math.sin(TAU * f / n)) for f in range(n)]),
+        "sway": (WIND, [_plant(4, f / 3 - 1) for f in range(7)]),
     }
 
 

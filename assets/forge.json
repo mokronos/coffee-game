@@ -1,0 +1,96 @@
+{
+ "frames": [
+  {
+   "filename": "forge 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 92
+   },
+   "duration": 111
+  },
+  {
+   "filename": "forge 1.aseprite",
+   "frame": {
+    "x": 96,
+    "y": 0,
+    "w": 96,
+    "h": 92
+   },
+   "duration": 111
+  },
+  {
+   "filename": "forge 2.aseprite",
+   "frame": {
+    "x": 192,
+    "y": 0,
+    "w": 96,
+    "h": 92
+   },
+   "duration": 111
+  },
+  {
+   "filename": "forge 3.aseprite",
+   "frame": {
+    "x": 288,
+    "y": 0,
+    "w": 96,
+    "h": 92
+   },
+   "duration": 111
+  },
+  {
+   "filename": "forge 4.aseprite",
+   "frame": {
+    "x": 384,
+    "y": 0,
+    "w": 96,
+    "h": 92
+   },
+   "duration": 111
+  },
+  {
+   "filename": "forge 5.aseprite",
+   "frame": {
+    "x": 480,
+    "y": 0,
+    "w": 96,
+    "h": 92
+   },
+   "duration": 111
+  },
+  {
+   "filename": "forge 6.aseprite",
+   "frame": {
+    "x": 576,
+    "y": 0,
+    "w": 96,
+    "h": 92
+   },
+   "duration": 111
+  }
+ ],
+ "meta": {
+  "image": "forge.png",
+  "size": {
+   "w": 672,
+   "h": 92
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "cold",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   },
+   {
+    "name": "fire",
+    "from": 1,
+    "to": 6,
+    "direction": "forward"
+   }
+  ]
+ }
+}

@@ -1,0 +1,40 @@
+{
+ "frames": [
+  {
+   "filename": "pack_hand 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 28
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pack_hand 1.aseprite",
+   "frame": {
+    "x": 24,
+    "y": 0,
+    "w": 24,
+    "h": 28
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "pack_hand.png",
+  "size": {
+   "w": 48,
+   "h": 28
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "hand",
+    "from": 0,
+    "to": 1,
+    "direction": "forward"
+   }
+  ]
+ }
+}

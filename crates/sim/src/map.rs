@@ -8,6 +8,7 @@ pub struct Grid {
     /// Walls and water, without anything the player has put up.
     ground: Vec<bool>,
     walls: Vec<bool>,
+    water: Vec<bool>,
 }
 
 type Point = (f32, f32);
@@ -15,10 +16,11 @@ type Point = (f32, f32);
 pub type Rect = (i32, i32, i32, i32);
 
 impl Grid {
-    /// Rows of `#` for walls and `.` for ground.
+    /// Rows of `#` for walls, `~` for water and anything else for ground.
     pub fn new(rows: &[impl AsRef<str>], cell: f32) -> Self {
-        let ground: Vec<bool> = rows.iter().flat_map(|row| row.as_ref().bytes().map(|b| b == b'#')).collect();
-        Self { cell, width: rows[0].as_ref().len(), walls: ground.clone(), ground }
+        let cells = |kinds: &[u8]| -> Vec<bool> { rows.iter().flat_map(|row| row.as_ref().bytes().map(|b| kinds.contains(&b))).collect() };
+        let ground = cells(b"#~");
+        Self { cell, width: rows[0].as_ref().len(), walls: ground.clone(), ground, water: cells(b"~") }
     }
 
     fn cells(&self, (x0, y0, x1, y1): Rect) -> impl Iterator<Item = usize> + use<> {
@@ -85,6 +87,16 @@ impl Grid {
         [(x - half, y), (x + half, y), (x, y), (x - half, y - depth), (x + half, y - depth), (x, y - depth)]
             .into_iter()
             .any(|p| p.0 < 0.0 || p.1 < 0.0 || self.walls[self.index(p)])
+    }
+
+    /// The same for somebody who swims, and who can climb out everywhere.
+    pub fn blocks_swimmer(&self, (x, y): Point, half: f32) -> bool {
+        [(x - half, y), (x + half, y), (x, y)].into_iter().any(|p| p.0 < 0.0 || p.1 < 0.0 || self.walls[self.index(p)] && !self.water[self.index(p)])
+    }
+
+    /// Whether there is nothing but water around the point.
+    pub fn is_water(&self, (x, y): Point, half: f32) -> bool {
+        [(x - half, y), (x + half, y), (x, y - half), (x, y + half)].into_iter().all(|p| p.0 >= 0.0 && p.1 >= 0.0 && self.water[self.index(p)])
     }
 
     fn is_open(&self, i: usize) -> bool {

@@ -4,6 +4,7 @@ use bevy::prelude::*;
 use coffee_sim::{
     beans::{Form, RoastLevel, Variety},
     decor::Kind,
+    gear::{Part, effect},
     guests::VILLAGERS,
     material::Material,
     recipes::{RECIPES, Recipe},
@@ -21,7 +22,7 @@ use crate::{
     ui::{INK, RUST, Ui, roast_icon, spacer, stars, variety_tag},
 };
 
-const PAGES: [&str; 7] = ["Recipes", "From cherry to cup", "Alma's list", "Neighbours", "Finds", "The cafe", "Trees and belts"];
+const PAGES: [&str; 8] = ["Recipes", "From cherry to cup", "Alma's list", "Neighbours", "Finds", "Forge and pack", "The cafe", "Trees and belts"];
 const HAVE: Color = Color::srgb(0.24, 0.42, 0.22);
 
 #[derive(Resource, Default)]
@@ -69,7 +70,8 @@ fn write(mut commands: Commands, ui: Ui, open: Res<Open>, list: Res<List>, play:
             2 => wishes(paper, &ui, &play),
             3 => neighbours(paper, &ui, &play),
             4 => finds(paper, &ui, &play),
-            5 => comfort(paper, &ui, &play),
+            5 => smithy(paper, &ui, &play),
+            6 => comfort(paper, &ui, &play),
             _ => growing(paper, &ui, &play),
         }
         paper.spawn(spacer());
@@ -199,22 +201,62 @@ fn neighbours(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
 }
 
 fn finds(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
-    for material in Material::ALL {
+    let page = |material| {
         let place = match material {
-            Material::Wood => "the trees of the Whispering Timber, birch walk, orchard",
+            Material::Wood => "Whispering Timber, birch walk, orchard",
             Material::Stone => "old ruins, duck pond, river mill",
             Material::Flower => "flower meadow, orchard, quiet clearing",
             Material::Berry => "quiet clearing, birch walk, duck pond",
             Material::Glowcap => "cloud forest",
             Material::Clay => "potter's bank, down by the water",
             Material::Kaolin => "cloud forest, at its east end by the river",
-            Material::Copper => "in the rocks of Copper Hollow",
-            Material::Crystal => "Copper Hollow, deep inside the rocks",
+            Material::Copper => "Copper Hollow",
+            Material::Crystal => "inside rocks",
+            Material::Ironbark => "dark trees of the Whispering Timber",
+            Material::Moonwood => "pale trees of the cloud forest",
+            Material::Iron => "grey rocks in Copper Hollow",
+            Material::Skystone => "Heather Moor",
         };
-        let title = format!("{}: {place}", material.name());
-        entry(paper, ui, ui.icon(material.id(), 3.0), &title, material.about(), &format!("you have {}", play.materials(material)));
+        let (stored, carried) = (play.stored(material), play.carried(material));
+        let known = play.knows(material.id()) || stored + carried > 0;
+        (material, place, known.then(|| if carried > 0 { format!("{stored} + {carried} with you") } else { stored.to_string() }))
+    };
+    let grid = Node { display: Display::Grid, grid_template_columns: RepeatedGridTrack::flex(2, 1.0), column_gap: px(30), row_gap: px(2), ..default() };
+    paper.spawn(grid).with_children(|grid| {
+        for (material, place, amount) in Material::ALL.map(page) {
+            grid.spawn(Node { align_items: AlignItems::Center, column_gap: px(14), ..default() }).with_children(|row| {
+                let (picture, node) = ui.icon(material.id(), 2.5);
+                row.spawn((picture.with_color(if amount.is_some() { Color::WHITE } else { INK }), node));
+                row.spawn(Node { flex_direction: FlexDirection::Column, flex_grow: 1.0, flex_basis: px(0), ..default() }).with_children(|column| {
+                    let Some(amount) = &amount else {
+                        column.spawn(ui.text("Something you have not held yet", 24.0, RUST));
+                        return;
+                    };
+                    column.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..default() }).with_children(|line| {
+                        line.spawn(ui.text(material.name(), 27.0, INK));
+                        line.spawn(ui.text(amount, 25.0, HAVE));
+                    });
+                    column.spawn(ui.text(format!("{} Found: {place}.", material.about()), 20.0, RUST));
+                });
+            });
+        }
+    });
+    paper.spawn((ui.text("New things lie around every morning. The numbers count what is in your chests.", 24.0, INK), Node { margin: px(8).top(), ..default() }));
+}
+
+fn smithy(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
+    for part in Part::ALL {
+        let gear = play.gear(part);
+        let (icon, title) = match gear {
+            Some(g) => (g.metal.name().to_lowercase(), format!("{} {}", g.metal.name(), part.name())),
+            None => ("copper".into(), format!("No {} from the forge yet", part.name())),
+        };
+        let (picture, node) = ui.tagged("gear_icons", &format!("{}_{icon}", part.id()), 2.0);
+        let picture = picture.with_color(if gear.is_some() { Color::WHITE } else { INK });
+        entry(paper, ui, (picture, node), &title, part.about(), &effect(part, gear));
     }
-    paper.spawn((ui.text("New things lie around every morning.", 24.0, INK), Node { margin: px(8).top(), ..default() }));
+    entry(paper, ui, ui.icon("pack", 3.0), "The backpack", "Press I to set it down and fold it open. Whatever lies nearby comes closer. What sticks out over the rim stays behind. R shakes it, so that things settle. The chests at the cafe and near the forge empty it.", &format!("{} things in it", play.pack.len()));
+    paper.spawn((ui.text("\"Metal only listens while it glows. Every metal has its own fire, and every fire its own wood. Watch the colour, not the clock.\"", 24.0, INK), Node { margin: px(8).top(), max_width: px(1080), ..default() }));
 }
 
 fn comfort(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
@@ -240,6 +282,6 @@ fn growing(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
     entry(paper, ui, ui.tagged("growth", "lantern_full", 2.0), "Lanterns", "They change how you do things. On the great tree they often ask for something in return.", "");
     entry(paper, ui, ui.icon("crystal", 3.0), "Changing your mind", "At the stones, press X on a bud that has grown. They keep one crystal, and you can spend the point again.", &format!("you have {}", play.materials(Material::Crystal)));
     entry(paper, ui, ui.icon("drop", 3.0), "The hot spring", "Everything teaches you a quarter more until night after a bath.", if play.bathed { "still warm" } else { "" });
-    entry(paper, ui, ui.tagged("belt_crate", "cherry", 3.0), "Belts", "With wood and copper in your bag, press R at the mill or the patio and walk to the next machine. The belt lies where you walked. Walk back over it to roll it up, press E at the machine to connect it.", &format!("{} laid", play.belts.len()));
+    entry(paper, ui, ui.tagged("belt_crate", "cherry", 3.0), "Belts", "With wood and copper at hand, press R at the mill or the patio and walk to the next machine. The belt lies where you walked. Walk back over it to roll it up, press E at the machine to connect it.", &format!("{} laid", play.belts.len()));
     entry(paper, ui, ui.tagged("belt_end", "on", 2.0), "The lever", "It stands at the start of a belt. R stops and starts it, X rolls the belt up and gives everything back. The field gets a belt once the mill can wash alone.", "");
 }

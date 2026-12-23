@@ -168,7 +168,7 @@ fn handle(
         }
         return;
     }
-    let ready = play.materials(Material::Copper) > 0 && play.cup.is_none() && !player.resting;
+    let ready = play.materials(Material::Copper) > 0 && play.cup.is_none() && player.rest.is_none() && !player.swimming;
     let line = Line::ALL.into_iter().find(|&line| ready && play.may_lay(line) && is_at(&map, player.at, starts(line)));
     say(line.map(|line| (format!("R  Roll out a belt to {}", line.towards()), CREAM)));
     if let Some(line) = line.filter(|_| turn) {

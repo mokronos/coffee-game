@@ -79,7 +79,7 @@ impl Eye {
 
     /// The middle of the free part of the screen.
     fn middle(&self) -> Vec2 {
-        if self.which == Which::Great { Vec2::new(240.0, 114.0) } else { Vec2::new(262.0, 114.0) }
+        if self.which == Which::Great { Vec2::new(240.0, 114.0) } else { Vec2::new(225.0, 114.0) }
     }
 
     fn on_screen(&self, spot: Vec2) -> Vec2 {
@@ -363,7 +363,7 @@ fn course(which: Which, way: &[usize]) -> Vec<Vec2> {
     let mut points = Vec::new();
     if tree.roots.contains(&first) && way.len() == 1 {
         let to = Vec2::from(tree.nodes[first].at);
-        let from = if which == Which::Great { to * 0.25 } else { Vec2::new(0.0, 36.0) };
+        let from = if which == Which::Great { to * 0.25 } else { to + Vec2::Y * 18.0 };
         points.extend((0..8).map(|k| from.lerp(to, k as f32 / 8.0)));
     }
     for pair in way.windows(2) {
@@ -591,8 +591,8 @@ fn write(
     let (card, mut place) = card.into_inner();
     let spot = eye.on_screen(eye.spot(eye.pick)) * 3.0;
     let beside = if spot.x < 960.0 { spot.x + 64.0 } else { spot.x - 464.0 };
-    // Far away the tree leaves room next to it.
-    let far = which == Which::Great && eye.scale() < 0.3;
+    // Trees that are seen whole leave room next to them.
+    let far = which != Which::Great || eye.scale() < 0.3;
     place.left = px(if far { 1028.0 } else { beside.clamp(12.0, 1028.0) });
     if far {
         place.top = px(180);

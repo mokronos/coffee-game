@@ -4,7 +4,7 @@ import random
 
 import numpy as np
 
-from px import Canvas, ramp
+from px import WIND, Canvas, ramp
 
 TAU = 2 * math.pi
 
@@ -44,9 +44,13 @@ def _shadow(c, cx, cy, rx, ry, alpha=80):
     c.blit(s)
 
 
+def bent(draw, frames=7):
+    """Pictures from bent all the way to the left to all the way to the right. The game picks one for the wind of the moment."""
+    return WIND, [draw(math.pi * (f / (frames - 1) - 0.5)) for f in range(frames)]
+
+
 def broadleaf(pal, seed):
-    def frame(f, n):
-        t = TAU * f / n
+    def frame(t):
         c = Canvas(72, 88)
         _shadow(c, 36, 82, 21, 5)
         t1 = Canvas(72, 88)
@@ -62,12 +66,11 @@ def broadleaf(pal, seed):
             moved.append((round(x + sway), round(y + 0.6 * math.sin(t + i * 1.9)), r))
         _canopy(c, moved, pal, seed)
         return c
-    return lambda: {"sway": (6, [frame(f, 8) for f in range(8)])}
+    return lambda: {"sway": bent(frame)}
 
 
 def pine():
-    def frame(f, n):
-        t = TAU * f / n
+    def frame(t):
         c = Canvas(56, 100)
         _shadow(c, 28, 94, 16, 4)
         tr = Canvas(56, 100)
@@ -90,12 +93,11 @@ def pine():
                     l.px(28 + x + sway, base - height + y + drop, ramp("pine", max(0.17, min(0.95, v))))
             c.blit(l.outline("pine0"))
         return c
-    return {"sway": (5, [frame(f, 8) for f in range(8)])}
+    return {"sway": bent(frame)}
 
 
 def bush():
-    def frame(f, n):
-        t = TAU * f / n
+    def frame(t):
         c = Canvas(40, 32)
         _shadow(c, 20, 28, 15, 3)
         s = math.sin(t)
@@ -103,16 +105,15 @@ def bush():
         for i, (x, y) in enumerate(((12, 15), (20, 9), (27, 16), (19, 20), (31, 21), (9, 22))):
             c.px(x + round(s), y, "bloom4"); c.px(x + 1 + round(s), y, "bloom3"); c.px(x + round(s), y + 1, "bloom2")
         return c
-    return {"sway": (5, [frame(f, 6) for f in range(6)])}
+    return {"sway": bent(frame, 5)}
 
 
 def tuft():
     out = {}
     for name, flower in (("grass", None), ("daisy", ("fffaea", "gold2")), ("poppy", ("e5735a", "5c1a2b")), ("bell", ("9d8fe0", "fbd0d6")), ("wheat", ("efcf9f", "cf9d68"))):
-        frames = []
-        for f in range(6):
+        def frame(t):
             c = Canvas(18, 18)
-            s = math.sin(TAU * f / 6)
+            s = math.sin(t)
             for i, (x, h, lean) in enumerate(((5, 7, -2), (7, 10, -1), (9, 12, 0), (11, 10, 1), (13, 7, 2))):
                 if flower and i in (0, 4):
                     h -= 2
@@ -125,16 +126,15 @@ def tuft():
                     for dx, dy in ((0, -1), (-1, 0), (1, 0), (0, 1)):
                         c.px(fx + dx, fy + dy, flower[0])
                     c.px(fx, fy, flower[1])
-            frames.append(c)
-        out[name] = (6, frames)
+            return c
+        out[name] = bent(frame, 5)
     return out
 
 
 def reeds():
-    frames = []
-    for f in range(6):
+    def frame(t):
         c = Canvas(24, 32)
-        s = math.sin(TAU * f / 6)
+        s = math.sin(t)
         for i, (x, h) in enumerate(((4, 16), (7, 23), (11, 27), (14, 20), (18, 24), (20, 14))):
             lean = (i - 2.5) * 0.6 + s * 2
             for k in range(h):
@@ -143,8 +143,8 @@ def reeds():
                 tx = x + lean
                 for k in range(6):
                     c.px(tx, 30 - h + k, "wood2"); c.px(tx + 1, 30 - h + k, "wood1")
-        frames.append(c)
-    return {"sway": (6, frames)}
+        return c
+    return {"sway": bent(frame, 5)}
 
 
 def rock():

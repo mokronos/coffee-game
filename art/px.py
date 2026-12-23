@@ -30,6 +30,8 @@ RAMPS = {  # dark -> light, hue-shifted: shadows lean purple, lights lean yellow
     "iron": ["1f1c2b", "332f42", "4c485e", "6d6a80", "9693a6"],
 }
 INK = "2b1a24"
+# instead of frames per second: moved by the wind
+WIND = 0
 
 
 @lru_cache(maxsize=None)

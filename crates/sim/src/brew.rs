@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     beans::{Form, RoastLevel, Variety},
     latte::Star,
+    pixels::noise,
     rng::Rng,
 };
 
@@ -17,9 +18,21 @@ pub struct Charge {
     /// 0 is dust, 1 is coarse grit.
     pub size: f32,
     pub spoons: f32,
+    /// 1 if every grain has the same size, less with dust among them.
+    #[serde(default = "all_even")]
+    pub even: f32,
+}
+
+fn all_even() -> f32 {
+    1.0
 }
 
 impl Charge {
+    /// How flawless the beans and the grounds are together.
+    pub fn purity(&self) -> f32 {
+        self.quality * self.even
+    }
+
     pub fn is_fruit(&self) -> bool {
         matches!(self.form, Form::Cherry | Form::Unripe)
     }
@@ -116,11 +129,17 @@ pub struct Lever {
     sway: f32,
     pace: f32,
     steady: f32,
+    /// Seconds of pressure left in the boiler.
+    pub steam: f32,
+    /// Seconds until the water finds the next way around the coffee.
+    calm: f32,
+    rng: Rng,
 }
 
 impl Lever {
-    pub fn new(charge: Charge, rng: &mut Rng) -> Self {
-        Self { charge, bar: 0.0, ml: 0.0, tilt: 1.0, tamped: None, sway: 0.0, pace: rng.range(2.2, 3.6), steady: 0.0 }
+    pub fn new(charge: Charge, steam: f32, rng: &mut Rng) -> Self {
+        let mut rng = Rng::new((rng.unit() * 1e6) as u64);
+        Self { charge, bar: 0.0, ml: 0.0, tilt: 1.0, tamped: None, sway: 0.0, pace: rng.range(2.2, 3.6), steady: 0.0, steam, calm: rng.range(1.0, 3.0), rng }
     }
 
     /// How hard the coffee holds the water back. 1 is a well filled basket of fine coffee.
@@ -142,9 +161,18 @@ impl Lever {
             return;
         }
         let hold = self.resistance();
-        let reach = (MOST_BAR + 1.5) * hold.powf(0.8).min(1.15);
+        if self.bar > 2.0 {
+            self.steam -= dt;
+        }
+        let boiler = (1.0 + self.steam / 2.5).clamp(0.15, 1.0);
+        let reach = (MOST_BAR + 1.5) * hold.powf(0.8).min(1.15) * boiler;
         let rate = if held { 1.15 } else { 0.9 };
         self.bar += ((if held { reach } else { 0.0 }) - self.bar) * rate * dt;
+        self.calm -= dt * self.bar / 9.0;
+        if self.calm < 0.0 {
+            self.calm = self.rng.range(1.2, 3.0);
+            self.bar -= self.rng.range(4.0, 9.0) * (1.0 - self.charge.even);
+        }
         self.bar = self.bar.clamp(0.0, MOST_BAR);
         let flow = 5.2 * self.bar / 9.0 / hold.max(0.12) * dt;
         let flow = flow.min(GLASS - self.ml);
@@ -326,7 +354,8 @@ impl Filter {
             let lost = (old[i] * drain * dt).min(old[i]);
             // The bed holds as much water as 80 ml before it stands high.
             self.wet[i] = (old[i] + spread - lost + kernel(i) / total * FILTER_POUR * dt * count / 80.0).max(0.0);
-            self.spent[i] += old[i].min(1.4) * dt * 0.4 * (1.0 - self.spent[i]);
+            let dust = 1.0 - 0.7 * (1.0 - self.charge.even) * noise(i as f32 % BED as f32 * 0.7, (i / BED) as f32 * 0.7);
+            self.spent[i] += old[i].min(1.4) * dt * 0.4 * dust * (1.0 - self.spent[i]);
             through += lost;
         }
         self.ml += through / count * 80.0;
@@ -513,12 +542,12 @@ mod tests {
     const DT: f32 = 1.0 / 60.0;
 
     pub fn charge(size: f32, spoons: f32) -> Charge {
-        Charge { variety: Variety::Valley, form: Form::Roasted(RoastLevel::Medium), quality: 0.8, size, spoons }
+        Charge { variety: Variety::Valley, form: Form::Roasted(RoastLevel::Medium), quality: 0.8, size, spoons, even: 1.0 }
     }
 
     /// Keeps the needle at nine bar as well as somebody can who looks at it.
     fn pull(size: f32, spoons: f32, ml: f32) -> (Brewed, f32) {
-        let mut lever = Lever::new(charge(size, spoons), &mut Rng::new(3));
+        let mut lever = Lever::new(charge(size, spoons), 40.0, &mut Rng::new(3));
         lever.tamped = Some(1.0);
         let mut time = 0.0;
         while lever.ml < ml && time < 40.0 {

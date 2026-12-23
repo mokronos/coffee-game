@@ -14,6 +14,7 @@ pub use pour::{Autopilot, Hand as PouringHand};
 
 use bevy::{prelude::*, sprite::Anchor};
 use coffee_sim::{
+    gear,
     beans::RoastLevel,
     brew::{Brewed, Charge, Cup, Extra, Extras, Filter, Lever, Milk, Pot, Pull},
     game::Upgrade,
@@ -267,7 +268,7 @@ fn act(
             if bench.lever.is_some() {
                 return deny(&mut fx, "There is already coffee in the basket.");
             }
-            bench.lever = Some(Lever::new(charge, &mut fx.dice.0));
+            bench.lever = Some(Lever::new(charge, gear::steam(play.gear(gear::Part::Boiler)), &mut fx.dice.0));
             bench.held = Held::Nothing;
             next.set(Mode::Lever);
         }

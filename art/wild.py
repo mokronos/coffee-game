@@ -2,8 +2,8 @@
 import math
 import random
 
-from nature import TAU, _canopy, _shadow, _trunk
-from px import RAMPS, Canvas, ramp
+from nature import TAU, _canopy, _shadow, _trunk, bent
+from px import RAMPS, WIND, Canvas, ramp
 
 RAMPS |= {
     "cedar": ["12282e", "1c3d38", "2c5941", "47774a", "6f9a57", "a3bf6c"],
@@ -14,12 +14,18 @@ RAMPS |= {
     "sand": ["6b4a42", "8f6650", "b58862", "d2a878", "e8c899", "f7e2ba"],
     "bark": ["2c1a22", "4c2a2a", "743f31", "9a5a3e", "bd7d53", "dba877"],
     "ash": ["3b3442", "5c5360", "847a80", "aca29f", "d3cabf"],
+    "ironleaf": ["1a1f2b", "2a3340", "3b4a52", "52665f", "75876d", "a8b487"],
+    "moonleaf": ["2c3a63", "45608f", "6b8fb8", "9cc0d8", "cfe6ee", "f7fff4"],
+    "ironbark": ["17131f", "26202f", "3a3040", "544452", "705a63", "93787a"],
+    "moonbark": ["4b4f73", "747aa0", "a0a8c6", "c9d0e2", "e8edf4", "ffffff"],
+    "ore": ["2a2030", "4a2f38", "7a4038", "a8583f", "c98260", "e8b896"],
+    "sky": ["141a38", "232d5c", "36498a", "5573b8", "8fb0e4", "d8ecff"],
     "gem": ["3a2f73", "5c4bb0", "8773da", "b5a4f3", "e2d9ff"],
 }
 
 
-def _sway(frames, draw, fps=6):
-    return {"sway": (fps, [draw(TAU * f / frames) for f in range(frames)])}
+def _sway(draw):
+    return {"sway": bent(draw)}
 
 
 def _moved(blobs, t, height, most=1.6):
@@ -46,44 +52,45 @@ def _bole(c, x, top, base, w, pal="bark", flare=5, lean=0):
 CEDAR = [(45, 14, 9), (38, 25, 11), (54, 28, 11), (46, 36, 13), (29, 43, 12), (61, 45, 12), (45, 52, 15), (23, 61, 12), (67, 63, 12), (36, 68, 13), (55, 71, 13), (45, 80, 11)]
 
 
-def _cedar(t, mark=False):
+def _cedar(t, mark=False, leaf="cedar", bark="bark"):
     c = Canvas(92, 150)
     _shadow(c, 45, 143, 25, 5)
     b = Canvas(92, 150)
-    _bole(b, 45, 58, 143, 15)
-    b.line(43, 96, 28, 84, "bark2"); b.line(43, 97, 28, 85, "bark1"); b.line(48, 102, 64, 88, "bark1")
+    _bole(b, 45, 58, 143, 15, bark)
+    b.line(43, 96, 28, 84, f"{bark}2"); b.line(43, 97, 28, 85, f"{bark}1"); b.line(48, 102, 64, 88, f"{bark}1")
     c.blit(b.outline())
     if mark:  # the forester's ribbon: this one may go
         c.rect(37, 117, 16, 4, "red2"); c.rect(37, 117, 16, 1, "red4"); c.rect(37, 120, 16, 1, "red1"); c.rect(39, 121, 3, 5, "red2"); c.rect(39, 121, 1, 5, "red3")
     for tier in (CEDAR[7:], CEDAR[3:7], CEDAR[:3]):
-        _canopy(c, _moved(tier, t, 120), "cedar", 21 + len(tier))
+        _canopy(c, _moved(tier, t, 120), leaf, 21 + len(tier))
     for x, y in ((33, 141), (57, 142), (38, 143)):
         c.rect(x, y, 4, 2, "leaf3"); c.px(x + 1, y - 1, "leaf4")
     return c
 
 
 def cedar():
-    return _sway(8, _cedar, 5)
+    return _sway(_cedar)
 
 
-def timber():
+def timber(leaf="cedar", bark="bark", wood=("wood2", "wood4", "wood5"), mark=True):
     """A tree that can be felled, what is left of it, and the part that falls."""
+    core, ring, pale = wood
     stump = Canvas(92, 150)
     _shadow(stump, 45, 143, 20, 4)
     b = Canvas(92, 150)
-    _bole(b, 45, 127, 143, 20, flare=4)
-    b.ellipse(45, 127, 9.6, 3.8, "wood4"); b.ellipse(45, 127, 7, 2.6, "wood5"); b.ellipse(45, 127, 4, 1.5, "wood4"); b.px(45, 127, "wood2")
-    b.line(38, 125, 41, 122, "wood5"); b.rect(40, 121, 2, 5, "wood4")
+    _bole(b, 45, 127, 143, 20, bark, flare=4)
+    b.ellipse(45, 127, 9.6, 3.8, ring); b.ellipse(45, 127, 7, 2.6, pale); b.ellipse(45, 127, 4, 1.5, ring); b.px(45, 127, core)
+    b.line(38, 125, 41, 122, pale); b.rect(40, 121, 2, 5, ring)
     stump.blit(b.outline())
     for i, (x, y) in enumerate(((27, 143), (62, 144), (31, 146), (67, 140), (24, 139))):
-        stump.rect(x, y, 3, 1, "wood5" if i % 2 else "wood4")
+        stump.rect(x, y, 3, 1, pale if i % 2 else ring)
     s = Canvas(92, 150)
-    s.line(62, 142, 62, 131, "wood2"); _canopy(s, [(62, 128, 4), (59, 132, 4), (65, 132, 4)], "cedar", 3)
+    s.line(62, 142, 62, 131, "wood2"); _canopy(s, [(62, 128, 4), (59, 132, 4), (65, 132, 4)], leaf, 3)
     stump.blit(s)
-    tree = _cedar(0, True)
+    tree = _cedar(0, mark, leaf, bark)
     falling = tree.copy()
     falling.a[127:] = 0
-    falling.ellipse(45, 126, 7.5, 2.4, "wood4"); falling.ellipse(45, 126, 5, 1.5, "wood5"); falling.px(45, 126, "wood2")
+    falling.ellipse(45, 126, 7.5, 2.4, ring); falling.ellipse(45, 126, 5, 1.5, pale); falling.px(45, 126, core)
     return {"timber": (1, [tree, stump, falling])}
 
 
@@ -107,20 +114,22 @@ def notches():
 
 
 def hand_tools():
-    """Axe and pickaxe, standing on the end of the handle."""
-    axe = Canvas(24, 26)
-    axe.rect(11, 5, 2, 20, "wood3"); axe.rect(11, 5, 1, 20, "wood4"); axe.rect(11, 22, 2, 3, "wood2")
-    for y, x1 in ((4, 17), (5, 18), (6, 19), (7, 19), (8, 19), (9, 18), (10, 16)):
-        axe.rect(10, y, x1 - 10, 1, "stone3" if y < 8 else "stone2"); axe.rect(x1 - 2, y, 2, 1, "stone5")
-    axe.rect(9, 5, 2, 5, "stone2")
-    pick = Canvas(24, 26)
-    pick.rect(11, 4, 2, 21, "wood3"); pick.rect(11, 4, 1, 21, "wood4"); pick.rect(11, 22, 2, 3, "wood2")
-    for x in range(2, 22):
-        y = 3 + round(((x - 11.5) / 9.5) ** 2 * 5)
-        thick = 3 if 6 < x < 17 else 2
-        pick.rect(x, y, 1, thick, "stone3"); pick.px(x, y, "stone5")
-    pick.rect(10, 2, 4, 5, "stone2"); pick.rect(10, 2, 4, 1, "stone4")
-    return {"tools": (1, [axe.outline(), pick.outline()])}
+    """Axe and pickaxe, standing on the end of the handle: the old ones of the farm, then copper, iron and star."""
+    out = []
+    for back, side, face, edge, wood in (("stone2", "stone2", "stone3", "stone5", "wood"), ("amber1", "amber2", "amber3", "amber5", "wood"), ("metal1", "metal2", "metal3", "metal5", "ironbark"), ("sky1", "sky2", "sky3", "sky5", "moonbark")):
+        axe = Canvas(24, 26)
+        axe.rect(11, 5, 2, 20, f"{wood}3"); axe.rect(11, 5, 1, 20, f"{wood}4"); axe.rect(11, 22, 2, 3, f"{wood}2")
+        for y, x1 in ((4, 17), (5, 18), (6, 19), (7, 19), (8, 19), (9, 18), (10, 16)):
+            axe.rect(10, y, x1 - 10, 1, face if y < 8 else side); axe.rect(x1 - 2, y, 2, 1, edge)
+        axe.rect(9, 5, 2, 5, back)
+        pick = Canvas(24, 26)
+        pick.rect(11, 4, 2, 21, f"{wood}3"); pick.rect(11, 4, 1, 21, f"{wood}4"); pick.rect(11, 22, 2, 3, f"{wood}2")
+        for x in range(2, 22):
+            y = 3 + round(((x - 11.5) / 9.5) ** 2 * 5)
+            pick.rect(x, y, 1, 3 if 6 < x < 17 else 2, face); pick.px(x, y, edge)
+        pick.rect(10, 2, 4, 5, side); pick.rect(10, 2, 4, 1, edge)
+        out += [axe.outline(), pick.outline()]
+    return {"tools": (1, out)}
 
 
 def soft_spot():
@@ -168,7 +177,7 @@ def willow():
         _canopy(c, _moved([(50, 17, 14), (32, 24, 13), (68, 24, 13), (18, 34, 10), (82, 34, 10), (50, 30, 15)], t, 110, 1.2), "willow", 15)
         curtain(True)
         return c
-    return _sway(10, frame, 7)
+    return _sway(frame)
 
 
 def moor_pine():
@@ -187,7 +196,7 @@ def moor_pine():
         for blobs in ([(15, 36, 6), (22, 35, 7), (28, 37, 5)], [(60, 34, 7), (69, 34, 6), (53, 35, 5)], [(24, 22, 7), (33, 19, 8), (42, 20, 7)], [(47, 23, 7), (57, 20, 8), (67, 23, 6), (52, 15, 6)]):
             _canopy(c, _moved(blobs, t, 90, 1.8), "moor", 8 + len(blobs))
         return c
-    return _sway(8, frame, 7)
+    return _sway(frame)
 
 
 def _spire(pal, width, seed, tall=108):
@@ -208,7 +217,7 @@ def _spire(pal, width, seed, tall=108):
             blobs.append((22 + rnd.uniform(-1.6, 1.6), 10 + k * (tall - 42), r))
         _canopy(c, _moved([(round(x), round(y), r) for x, y, r in blobs[::-1]], t, tall + 20, 2.2), pal, seed)
         return c
-    return lambda: _sway(8, frame)
+    return lambda: _sway(frame)
 
 
 def fruit_tree():
@@ -225,7 +234,7 @@ def fruit_tree():
             x += round(math.sin(t + i * 0.7) * (1 - y / 80))
             c.rect(x, y, 3, 3, "red2"); c.px(x, y, "red4"); c.px(x + 2, y + 2, "red1"); c.px(x + 1, y - 1, "leaf1")
         return c
-    return _sway(8, frame)
+    return _sway(frame)
 
 
 def hollow_oak():
@@ -252,7 +261,7 @@ def hollow_oak():
             for k in range(8 + i % 2 * 4):
                 c.px(x + math.sin(t + k * 0.25) * k * 0.12, 58 + k, "willow4" if k % 3 else "willow3")
         return c
-    return _sway(8, frame, 5)
+    return _sway(frame)
 
 
 def snag():
@@ -304,29 +313,33 @@ def arch():
             for k in range(long):
                 c.px(x + math.sin(t + k * 0.3) * k * 0.12, 44 + k, "leaf4" if k % 3 else "bloom4")
         return c
-    return _sway(8, frame)
+    return _sway(frame)
 
 
 def swing():
-    """An oak with a swing. The wind sits in it."""
+    """An oak with a swing. The wind sits in it, until somebody else does."""
     from nature import broadleaf
     tree = broadleaf("leaf", 1)()["sway"][1]
 
-    def frame(f):
-        t = TAU * f / 8
+    def frame(leaves, s):
         c = Canvas(96, 90)
-        c.blit(tree[f], 0, 0)
+        c.blit(leaves, 0, 0)
         b = Canvas(96, 90)
         b.line(38, 46, 82, 40, "wood2"); b.line(38, 47, 82, 41, "wood1")
         c.blit(b.outline())
-        s = 5 * math.sin(t)
+        y = 72 - round(s * s * 0.04)
         for x in (66, 77):
-            c.line(x, 42, x + s, 72, "cream2")
+            c.line(x, 42, x + s, y, "cream2")
         seat = Canvas(96, 90)
-        seat.rect(round(63 + s), 72, 18, 3, "wood4"); seat.rect(round(63 + s), 72, 18, 1, "wood5")
+        seat.rect(round(63 + s), y, 18, 3, "wood4"); seat.rect(round(63 + s), y, 18, 1, "wood5")
         c.blit(seat.outline())
         return c
-    return {"sway": (6, [frame(f) for f in range(8)])}
+    ride = [frame(tree[3], SWING * math.sin(TAU * f / 20)) for f in range(20)]
+    return {"sway": (WIND, [frame(leaves, 2 * (f / 3 - 1)) for f, leaves in enumerate(tree)]), "ride": (10, ride)}
+
+
+# how far the seat goes, see SWING in touch.rs
+SWING = 9
 
 
 def _stone(c, cx, base, w, h, tone, seed, facets=9, ink="stone0"):
@@ -433,14 +446,15 @@ def copper_rock():
     return {"stones": (1, out)}
 
 
-def ore_rock():
+def ore_rock(rock=None, spots=("amber1", "amber4", "amber5"), ramp_of="stone"):
     """Something worth breaking: whole, broken, and the two steps in between."""
+    dark, lit, bright = spots
     whole = Canvas(64, 52)
     _shadow(whole, 32, 47, 25, 4)
-    _stone(whole, 32, 47, 46, 36, _veined(17), 17, 11)
+    _stone(whole, 32, 47, 46, 36, rock or _veined(17), 17, 11)
     whole.line(30, 14, 34, 24, "stone0"); whole.line(34, 24, 30, 31, "stone0"); whole.line(34, 24, 41, 28, "stone0")
     for x, y in ((21, 25), (39, 20), (28, 36), (44, 36)):
-        whole.rect(x, y, 3, 2, "amber4"); whole.px(x, y, "amber5"); whole.px(x + 2, y + 2, "amber1")
+        whole.rect(x, y, 3, 2, lit); whole.px(x, y, bright); whole.px(x + 2, y + 2, dark)
     whole.line(47, 42, 47, 36, "gem2"); whole.line(48, 42, 49, 34, "gem3"); whole.line(50, 42, 52, 38, "gem1"); whole.px(49, 35, "gem4")
     cracked = []
     for lines in ((((22, 18), (27, 27), (22, 34)), ((45, 22), (40, 30), (44, 38))), (((14, 32), (22, 34), (28, 44)), ((30, 31), (35, 40), (33, 46)), ((41, 28), (50, 31)))):
@@ -452,10 +466,29 @@ def ore_rock():
     open_ = Canvas(64, 52)
     _shadow(open_, 32, 47, 22, 3)
     for x, w, h, s in ((19, 17, 11, 1), (44, 19, 12, 2), (31, 14, 7, 3)):
-        _stone(open_, x, 47, w, h, lambda x, y, v: ramp("stone", v * 0.95), s, 7)
+        _stone(open_, x, 47, w, h, lambda x, y, v: ramp(ramp_of, v * 0.95), s, 7)
     for x, y in ((28, 40), (36, 43), (24, 48), (51, 48)):
-        open_.rect(x, y, 3, 2, "stone4"); open_.px(x, y + 2, "stone1")
+        open_.rect(x, y, 3, 2, f"{ramp_of}4"); open_.px(x, y + 2, f"{ramp_of}1")
     return {"ore": (1, [whole, open_, *cracked])}
+
+
+def iron_rock():
+    """Rust runs down it, and grey metal looks out."""
+    rnd = random.Random(5)
+    runs = [(rnd.uniform(8, 54), rnd.uniform(1.4, 3)) for _ in range(6)]
+
+    def tone(x, y, v):
+        rust = any(abs(x - at - 1.6 * math.sin(y * 0.4 + at)) < w * min(1, (y - 12) / 18) for at, w in runs)
+        return ramp("ore", v * 0.95) if rust else ramp("iron", min(0.95, v * 1.05))
+    return ore_rock(tone, ("iron0", "metal3", "metal5"), "iron")
+
+
+def sky_rock():
+    """It came from above: blue-black glass with sparks in it."""
+    def tone(x, y, v):
+        spark = (x * 7 + y * 13) % 31 == 0
+        return "sky5" if spark and v > 0.4 else ramp("sky", v * (0.95 + 0.12 * math.sin(x * 0.3 + y * 0.5)))
+    return ore_rock(tone, ("sky0", "sky4", "sky5"), "sky")
 
 
 def crystal():
@@ -517,8 +550,8 @@ def fern():
                             c.px(x - math.sin(drop) * d, y + math.cos(drop) * d, f"{pal}2" if d > 1 else f"{pal}3"); c.px(x + math.sin(drop) * d, y - math.cos(drop) * d, f"{pal}4" if d > 1 else f"{pal}3")
                     c.px(x, y, f"{pal}4" if k > 0.35 else f"{pal}2")
             return c.outline(f"{pal}0")
-        return [frame(TAU * f / 6) for f in range(6)]
-    return {"green": (5, draw("leaf", 1)), "rust": (5, draw("amber", 2)), "dark": (5, draw("cedar", 3))}
+        return bent(frame, 5)[1]
+    return {"green": (WIND, draw("leaf", 1)), "rust": (WIND, draw("amber", 2)), "dark": (WIND, draw("cedar", 3))}
 
 
 def heather():
@@ -536,28 +569,24 @@ def heather():
                     px = x + math.sin(t + x * 0.3) * u * 1.2 + (x - 17) * u * 0.14
                     c.px(px, base - k, f"{pal}{min(5, 2 + int(u * 3.6) - (i % 3 == 0))}" if u > 0.36 else "moor2" if u > 0.15 else "moor1")
             return c.outline(f"{pal}0")
-        return [frame(TAU * f / 6) for f in range(6)]
-    return {"purple": (5, draw("heath", 1)), "violet": (5, _lavender_bush()), "pale": (5, draw("heath", 7))}
+        return bent(frame, 5)[1]
+    return {"purple": (WIND, draw("heath", 1)), "violet": bent(_lavender_bush, 5), "pale": (WIND, draw("heath", 7))}
 
 
-def _lavender_bush():
-    frames = []
-    for f in range(6):
-        t = TAU * f / 6
-        c = Canvas(34, 24)
-        _shadow(c, 17, 21, 11, 2)
-        for i in range(13):
-            x = 6 + i * 1.85
-            h = 14 - abs(i - 6) * 0.8 - (i % 2) * 2
-            for k in range(int(h)):
-                u = k / h
-                px = x + math.sin(t + i * 0.4) * u * 1.4 + (i - 6) * u * 0.35
-                if u > 0.52:
-                    c.px(px, 21 - k, "lav3" if k % 2 else "lav2"); c.px(px + 1, 21 - k, "lav2" if k % 2 else "lav1")
-                else:
-                    c.px(px, 21 - k, "willow3" if u > 0.2 else "willow1")
-        frames.append(c.outline("lav0"))
-    return frames
+def _lavender_bush(t):
+    c = Canvas(34, 24)
+    _shadow(c, 17, 21, 11, 2)
+    for i in range(13):
+        x = 6 + i * 1.85
+        h = 14 - abs(i - 6) * 0.8 - (i % 2) * 2
+        for k in range(int(h)):
+            u = k / h
+            px = x + math.sin(t + i * 0.4) * u * 1.4 + (i - 6) * u * 0.35
+            if u > 0.52:
+                c.px(px, 21 - k, "lav3" if k % 2 else "lav2"); c.px(px + 1, 21 - k, "lav2" if k % 2 else "lav1")
+            else:
+                c.px(px, 21 - k, "willow3" if u > 0.2 else "willow1")
+    return c.outline("lav0")
 
 
 def clover():
@@ -1015,9 +1044,8 @@ def easel():
 
 
 def hammock():
-    frames = []
-    for f in range(8):
-        s = round(1.6 * math.sin(TAU * f / 8))
+    def frame(t):
+        s = round(1.4 * math.sin(t))
         c = Canvas(96, 60)
         _shadow(c, 48, 55, 26, 3)
         b = Canvas(96, 60)
@@ -1032,8 +1060,8 @@ def hammock():
             for j in range(8 if abs(k) < 0.85 else 5):
                 b.px(x, y + j - 4, ("teal3", "cream4", "red3")[(x // 4) % 3] if j else "cream4")
         c.blit(b.outline())
-        frames.append(c)
-    return {"sway": (6, frames)}
+        return c
+    return _sway(frame)
 
 
 def birdhouse():
@@ -1064,7 +1092,9 @@ def angler():
 
 
 WILD = {
-    "cedar": cedar, "timber": timber, "notches": notches, "hand_tools": hand_tools, "soft_spot": soft_spot, "willow": willow, "moor_pine": moor_pine, "poplar": _spire("birch", 10, 11), "cypress": _spire("pine", 8.5, 14, 112), "fruit_tree": fruit_tree,
+    "cedar": cedar, "timber": timber, "iron_rock": iron_rock, "sky_rock": sky_rock,
+    "ironbark": lambda: timber("ironleaf", "ironbark", ("bark1", "bark3", "bark4"), False), "moonwood": lambda: timber("moonleaf", "moonbark", ("sky3", "sky4", "sky5"), False),
+    "notches": notches, "hand_tools": hand_tools, "soft_spot": soft_spot, "willow": willow, "moor_pine": moor_pine, "poplar": _spire("birch", 10, 11), "cypress": _spire("pine", 8.5, 14, 112), "fruit_tree": fruit_tree,
     "hollow_oak": hollow_oak, "snag": snag, "arch": arch, "swing": swing, "boulder": boulder, "slab": slab, "copper_rock": copper_rock, "ore_rock": ore_rock, "crystal": crystal, "cairn": cairn,
     "fern": fern, "heather": heather, "clover": clover, "giant_log": giant_log, "trunk_bridge": trunk_bridge, "cart": cart, "stone_lantern": stone_lantern, "fairy_ring": fairy_ring, "picnic": picnic,
     "beehives": beehives, "campfire": campfire, "tent": tent, "sawbuck": sawbuck, "axe_stump": axe_stump, "light_shaft": light_shaft, "mine_mouth": mine_mouth, "minecart": minecart, "crane": crane,

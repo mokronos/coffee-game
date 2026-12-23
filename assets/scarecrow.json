@@ -8,7 +8,7 @@
     "w": 44,
     "h": 60
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "scarecrow 1.aseprite",
@@ -18,7 +18,7 @@
     "w": 44,
     "h": 60
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "scarecrow 2.aseprite",
@@ -28,7 +28,7 @@
     "w": 44,
     "h": 60
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "scarecrow 3.aseprite",
@@ -38,7 +38,7 @@
     "w": 44,
     "h": 60
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "scarecrow 4.aseprite",
@@ -48,7 +48,7 @@
     "w": 44,
     "h": 60
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "scarecrow 5.aseprite",
@@ -58,7 +58,7 @@
     "w": 44,
     "h": 60
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "scarecrow 6.aseprite",
@@ -68,23 +68,13 @@
     "w": 44,
     "h": 60
    },
-   "duration": 167
-  },
-  {
-   "filename": "scarecrow 7.aseprite",
-   "frame": {
-    "x": 308,
-    "y": 0,
-    "w": 44,
-    "h": 60
-   },
-   "duration": 167
+   "duration": 0
   }
  ],
  "meta": {
   "image": "scarecrow.png",
   "size": {
-   "w": 352,
+   "w": 308,
    "h": 60
   },
   "scale": "1",
@@ -92,7 +82,7 @@
    {
     "name": "sway",
     "from": 0,
-    "to": 7,
+    "to": 6,
     "direction": "forward"
    }
   ]

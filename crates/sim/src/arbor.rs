@@ -4,8 +4,9 @@
 use std::{collections::BTreeSet, f32::consts::PI};
 
 use crate::{
+    figures::{Shape, form, parts},
     rng::Rng,
-    skills::{Tree, Which},
+    skills::{Skill, Tree, Which},
 };
 
 type Point = (f32, f32);
@@ -50,7 +51,7 @@ impl Painting {
 fn bounds(which: Which) -> (f32, f32, f32, f32) {
     match which {
         Which::Great => (-590.0, -590.0, 590.0, 590.0),
-        Which::Of(_) => (-190.0, -215.0, 190.0, 75.0),
+        Which::Of(_) => (-160.0, -215.0, 160.0, 78.0),
     }
 }
 
@@ -58,7 +59,7 @@ fn bounds(which: Which) -> (f32, f32, f32, f32) {
 fn bend(tree: &Tree, (a, b): (usize, usize)) -> Point {
     let (p, q) = (tree.nodes[a].at, tree.nodes[b].at);
     let (dx, dy) = (q.0 - p.0, q.1 - p.1);
-    let side = if (a * 7 + b * 13) % 5 < 2 { -1.0 } else { 1.0 } * (0.08 + 0.05 * ((a * 3 + b) % 4) as f32);
+    let side = tree.curl * if (a * 7 + b * 13) % 5 < 2 { -1.0 } else { 1.0 } * (0.08 + 0.05 * ((a * 3 + b) % 4) as f32);
     ((p.0 + q.0) / 2.0 - dy * side, (p.1 + q.1) / 2.0 + dx * side)
 }
 
@@ -106,6 +107,11 @@ fn depths(tree: &Tree) -> Vec<usize> {
 
 fn limbs(which: Which, taken: &BTreeSet<u16>) -> Vec<Limb> {
     let tree = which.tree();
+    if which != Which::Great {
+        let warm = |i: usize| taken.contains(&tree.nodes[i].id) as u8 as f32;
+        let thread = |&(a, b): &(usize, usize)| Limb { from: tree.nodes[a].at, over: bend(tree, (a, b)), to: tree.nodes[b].at, thick: (1.7, 1.7), warm: (warm(a), warm(b)), leaves: false };
+        return tree.twigs.iter().map(thread).collect();
+    }
     let depth = depths(tree);
     let warm = |i: usize| taken.contains(&tree.nodes[i].id) as u8 as f32;
     let thick = |d: usize| (7.4 - 1.05 * d as f32).max(1.7);
@@ -123,10 +129,7 @@ fn limbs(which: Which, taken: &BTreeSet<u16>) -> Vec<Limb> {
         .collect();
     for &root in &tree.roots {
         let at = tree.nodes[root].at;
-        limbs.push(match which {
-            Which::Great => Limb { from: (0.0, 0.0), over: (at.0 * 0.5 - at.1 * 0.16, at.1 * 0.5 + at.0 * 0.16), to: at, thick: (15.0, 7.2), warm: (1.0, warm(root)), leaves: false },
-            Which::Of(_) => Limb { from: (3.0, 48.0), over: (-6.0, 24.0), to: at, thick: (8.0, 5.6), warm: (0.6, warm(root)), leaves: false },
-        });
+        limbs.push(Limb { from: (0.0, 0.0), over: (at.0 * 0.5 - at.1 * 0.16, at.1 * 0.5 + at.0 * 0.16), to: at, thick: (15.0, 7.2), warm: (1.0, warm(root)), leaves: false });
     }
     limbs
 }
@@ -165,6 +168,12 @@ pub fn paint(which: Which, taken: &BTreeSet<u16>, scale: f32) -> Painting {
     let on = |(x, y): Point| ((x - left) * scale, (y - top) * scale);
     if which == Which::Great {
         star_map(&mut picture, scale);
+    }
+    if let Which::Of(skill) = which {
+        if form(skill).grounded {
+            mound(&mut picture, on((0.0, 60.0)));
+        }
+        figure(&mut picture, skill, taken, scale);
     }
     let limbs = limbs(which, taken);
     let nothing = Bark { off: 9.0, side: (0.0, 0.0), along: 0.0, warm: 0.0 };
@@ -207,6 +216,12 @@ pub fn paint(which: Which, taken: &BTreeSet<u16>, scale: f32) -> Painting {
                 let across = here.side.0 - here.side.1;
                 let ridge = ((across * 5.0 + (here.along * 0.21).sin() * 1.4).sin() > 0.72) as u8 as f32;
                 let tone = light - 0.17 * ridge + 0.14 * (grain(x / 2, y) - 0.5);
+                // The threads of a figure are starlight, not wood.
+                if which != Which::Great {
+                    let t = (here.warm > dither(x, y)) as u8 as f32;
+                    picture.put(x, y, blend(STARLIGHT, [0xff, 0xf3, 0xc0], t), 0.75 + 0.25 * t);
+                    continue;
+                }
                 let step = ((tone * 5.0) as i32).clamp(0, 4) as usize;
                 let t = if here.warm > 0.0 && here.warm < 1.0 { (here.warm > dither(x, y)) as u8 as f32 } else { here.warm };
                 picture.put(x, y, blend(DUSK_WOOD[step], WARM_WOOD[step], t), 1.0);
@@ -224,9 +239,6 @@ pub fn paint(which: Which, taken: &BTreeSet<u16>, scale: f32) -> Painting {
             }
         }
     }
-    if which != Which::Great {
-        mound(&mut picture, on((0.0, 60.0)));
-    }
     leaves(&mut picture, tree, &limbs, scale, on);
     if which == Which::Great {
         heart(&mut picture, on((0.0, 0.0)), scale);
@@ -235,6 +247,122 @@ pub fn paint(which: Which, taken: &BTreeSet<u16>, scale: f32) -> Painting {
         dots(&mut picture, tree, taken, scale, on);
     }
     picture
+}
+
+/// A closed line through the points without corners.
+fn soften(points: &[Point], closed: bool) -> Vec<Point> {
+    let n = points.len() as i32;
+    let get = |i: i32| points[if closed { i.rem_euclid(n) } else { i.clamp(0, n - 1) } as usize];
+    let ends = if closed { n } else { n - 1 };
+    (0..ends)
+        .flat_map(|i| {
+            let (a, b, c, d) = (get(i - 1), get(i), get(i + 1), get(i + 2));
+            (0..8).map(move |s| {
+                let t = s as f32 / 8.0;
+                let curve = |a: f32, b: f32, c: f32, d: f32| 0.5 * (2.0 * b + (c - a) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t * t + (3.0 * b - a - 3.0 * c + d) * t * t * t);
+                (curve(a.0, b.0, c.0, d.0), curve(a.1, b.1, c.1, d.1))
+            })
+        })
+        .chain((!closed).then(|| get(n - 1)))
+        .collect()
+}
+
+fn is_inside(outline: &[Point], (x, y): Point) -> bool {
+    let mut inside = false;
+    let mut last = outline[outline.len() - 1];
+    for &p in outline {
+        if (p.1 > y) != (last.1 > y) && x < (last.0 - p.0) * (y - p.1) / (last.1 - p.1) + p.0 {
+            inside = !inside;
+        }
+        last = p;
+    }
+    inside
+}
+
+/// Which pixels a shape covers.
+fn cover(shape: &Shape, width: usize, height: usize, at: impl Fn(usize, usize) -> Point) -> Vec<bool> {
+    let outline = match shape {
+        Shape::Blob(points) => soften(points, true),
+        Shape::Stroke(points, ..) => soften(points, false),
+        Shape::Poly(points) => points.clone(),
+        Shape::Disc((x, y), rx, ry) => vec![(x - rx, y - ry), (x + rx, y + ry)],
+        Shape::Ring((x, y), r, w) => vec![(x - r - w, y - r - w), (x + r + w, y + r + w)],
+    };
+    let room = if let Shape::Stroke(_, a, b) = shape { a.max(*b) } else { 0.0 };
+    let (low, high) = outline.iter().fold(((f32::MAX, f32::MAX), (f32::MIN, f32::MIN)), |(low, high), p| ((low.0.min(p.0), low.1.min(p.1)), (high.0.max(p.0), high.1.max(p.1))));
+    let mut mask = vec![false; width * height];
+    for y in 0..height {
+        for x in 0..width {
+            let p = at(x, y);
+            if p.0 < low.0 - room || p.0 > high.0 + room || p.1 < low.1 - room || p.1 > high.1 + room {
+                continue;
+            }
+            mask[y * width + x] = match shape {
+                Shape::Blob(_) | Shape::Poly(_) => is_inside(&outline, p),
+                Shape::Disc(c, rx, ry) => ((p.0 - c.0) / rx).hypot((p.1 - c.1) / ry) <= 1.0,
+                Shape::Ring(c, r, w) => ((p.0 - c.0).hypot(p.1 - c.1) - r).abs() <= *w,
+                Shape::Stroke(_, from, to) => outline.windows(2).enumerate().any(|(i, s)| {
+                    let (dx, dy) = (s[1].0 - s[0].0, s[1].1 - s[0].1);
+                    let t = (((p.0 - s[0].0) * dx + (p.1 - s[0].1) * dy) / (dx * dx + dy * dy).max(1e-6)).clamp(0.0, 1.0);
+                    let wide = from + (to - from) * (i as f32 + t) / (outline.len() - 1) as f32;
+                    (p.0 - s[0].0 - dx * t).hypot(p.1 - s[0].1 - dy * t) <= wide
+                }),
+            };
+        }
+    }
+    mask
+}
+
+/// The picture of a craft: a shadow in the night sky that takes on its colours around everything that has grown.
+fn figure(picture: &mut Painting, skill: Skill, taken: &BTreeSet<u16>, scale: f32) {
+    const SHADE: [Rgb; 4] = [[0x18, 0x24, 0x40], [0x25, 0x35, 0x57], [0x34, 0x48, 0x6d], [0x4e, 0x67, 0x8c]];
+    let (width, height, origin) = (picture.width, picture.height, picture.origin);
+    let at = |x: usize, y: usize| ((x as f32 + 0.5 - origin.0) / scale, (y as f32 + 0.5 - origin.1) / scale);
+    let nodes = &Which::Of(skill).tree().nodes;
+    let grown: Vec<(Point, f32)> = nodes.iter().map(|n| (n.at, taken.contains(&n.id) as u8 as f32)).collect();
+    let mut painted: Vec<Option<(usize, usize)>> = vec![None; width * height];
+    let parts = parts(skill);
+    for (n, part) in parts.iter().enumerate() {
+        let mask = cover(&part.shape, width, height, at);
+        let has = |x: i32, y: i32| x >= 0 && y >= 0 && x < width as i32 && y < height as i32 && mask[y as usize * width + x as usize];
+        let bevel = (4.0 * scale).round().max(1.0) as i32;
+        for y in 0..height as i32 {
+            for x in 0..width as i32 {
+                if !has(x, y) {
+                    continue;
+                }
+                // Light comes from the top left.
+                let tone = match () {
+                    _ if !has(x + bevel, y + bevel) || !has(x, y + bevel / 2 + 1) => 0,
+                    _ if !has(x - bevel / 2, y - bevel / 2) => 3,
+                    _ if !has(x - 3 * bevel, y - 3 * bevel) || grain(x / 2, y / 2) > 0.97 => 2,
+                    _ if !has(x + 3 * bevel, y + 3 * bevel) => (dither(x, y) > 0.5) as usize,
+                    _ => 1 + (dither(x, y) > 0.72) as usize,
+                };
+                painted[y as usize * width + x as usize] = Some((n, tone));
+            }
+        }
+    }
+    for y in 0..height as i32 {
+        for x in 0..width as i32 {
+            let get = |x: i32, y: i32| if x >= 0 && y >= 0 && x < width as i32 && y < height as i32 { painted[y as usize * width + x as usize] } else { None };
+            let Some((n, tone)) = get(x, y) else {
+                if scale > 0.4 && [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|(dx, dy)| get(x + dx, y + dy).is_some()) {
+                    picture.put(x, y, EDGE, 0.9);
+                }
+                continue;
+            };
+            let p = at(x as usize, y as usize);
+            let (lit, all) = grown.iter().fold((0.0, 1e-9), |(lit, all), &(q, warm)| {
+                let near = (-((p.0 - q.0).powi(2) + (p.1 - q.1).powi(2)) / 700.0).exp();
+                (lit + near * warm, all + near)
+            });
+            let color = if lit / all > 0.12 + 0.76 * dither(x, y) { parts[n].ramp[tone] } else { SHADE[tone] };
+            // Overlapping parts are kept apart by a dark line.
+            let seam = get(x + 1, y).is_some_and(|(m, _)| m > n) || get(x, y + 1).is_some_and(|(m, _)| m > n) || get(x - 1, y).is_some_and(|(m, _)| m > n) || get(x, y - 1).is_some_and(|(m, _)| m > n);
+            picture.put(x, y, if seam && scale > 0.4 { blend(color, EDGE, 0.45) } else { color }, 1.0);
+        }
+    }
 }
 
 /// Faint circles with marks, as on an old map of the stars.
@@ -324,7 +452,7 @@ fn leaf(picture: &mut Painting, (x, y): Point, angle: f32, long: f32, warm: bool
     }
 }
 
-/// The small hill that a sapling stands on.
+/// The small hill that something grows on.
 fn mound(picture: &mut Painting, (cx, cy): Point) {
     const GRASS: [Rgb; 3] = [[0x24, 0x4c, 0x42], [0x38, 0x6a, 0x4a], [0x68, 0x95, 0x54]];
     const SOIL: [Rgb; 2] = [[0x2c, 0x23, 0x33], [0x45, 0x31, 0x3a]];

@@ -8,7 +8,7 @@
     "w": 148,
     "h": 116
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "arch 1.aseprite",
@@ -18,7 +18,7 @@
     "w": 148,
     "h": 116
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "arch 2.aseprite",
@@ -28,7 +28,7 @@
     "w": 148,
     "h": 116
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "arch 3.aseprite",
@@ -38,7 +38,7 @@
     "w": 148,
     "h": 116
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "arch 4.aseprite",
@@ -48,7 +48,7 @@
     "w": 148,
     "h": 116
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "arch 5.aseprite",
@@ -58,7 +58,7 @@
     "w": 148,
     "h": 116
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "arch 6.aseprite",
@@ -68,23 +68,13 @@
     "w": 148,
     "h": 116
    },
-   "duration": 167
-  },
-  {
-   "filename": "arch 7.aseprite",
-   "frame": {
-    "x": 1036,
-    "y": 0,
-    "w": 148,
-    "h": 116
-   },
-   "duration": 167
+   "duration": 0
   }
  ],
  "meta": {
   "image": "arch.png",
   "size": {
-   "w": 1184,
+   "w": 1036,
    "h": 116
   },
   "scale": "1",
@@ -92,7 +82,7 @@
    {
     "name": "sway",
     "from": 0,
-    "to": 7,
+    "to": 6,
     "direction": "forward"
    }
   ]

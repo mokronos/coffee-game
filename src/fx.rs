@@ -30,6 +30,9 @@ pub enum Puff {
     Chip,
     Shard,
     Gem,
+    Petal,
+    /// One drop from wet clothes.
+    Drip,
 }
 
 #[derive(Component)]
@@ -106,6 +109,8 @@ impl Fx<'_, '_> {
             Puff::Chip => (&[0xf0c98a, 0xd9a05c, 0x9c6643], 2.0, 48.0, 62.0, 280.0, 0.7),
             Puff::Shard => (&[0xb9b4bd, 0x7b778c, 0xe08a3c], 2.0, 52.0, 66.0, 300.0, 0.7),
             Puff::Gem => (&[0xc9b2ff, 0xf3ecff, 0x9a7be0], 1.0, 6.0, 14.0, 10.0, 0.8),
+            Puff::Petal => (&[0xf0a3bb, 0xfbd0d6, 0xfff0ee], 2.0, 46.0, 14.0, 26.0, 2.2),
+            Puff::Drip => (&[0x5cb0c4, 0x93d3d6], 1.0, 7.0, 4.0, 200.0, 0.5),
             Puff::Ember => (&[0xf58a25, 0xffd34d, 0xd9431f], 2.0, 20.0, 60.0, 40.0, 0.7),
         };
         let dice = &mut self.dice.0;

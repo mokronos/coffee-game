@@ -1,6 +1,6 @@
 //! Axe and pickaxe: swing back, let go at the right moment, and walk to where it gives way.
 
-use crate::rng::Rng;
+use crate::{material::Material, rng::Rng};
 
 /// Seconds until the tool is all the way back, for somebody without a streak.
 const DRAW: f32 = 0.55;
@@ -10,7 +10,6 @@ const STILL: f32 = 0.14;
 const STEADY: f32 = 0.08;
 const STREAK_PACE: f32 = 0.09;
 const LONGEST_STREAK: u32 = 5;
-const HEALTH: f32 = 16.0;
 /// Blows on the same soft spot until it moves.
 const SOFT_FOR: u32 = 2;
 /// How likely a rock hides a crystal on any day.
@@ -78,6 +77,35 @@ pub enum Side {
 /// The soft spot stays where it can be seen.
 const VISIBLE: [Side; 3] = [Side::Front, Side::Left, Side::Right];
 
+/// What a tree or a rock does to a blade.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Grain {
+    pub health: f32,
+    /// Taken off the force of every blow. What is left goes in.
+    pub hardness: f32,
+    /// How much of a cut closes again every second.
+    pub healing: f32,
+}
+
+impl Grain {
+    pub fn of(material: Material) -> Self {
+        let (health, hardness, healing) = match material {
+            Material::Ironbark | Material::Iron => (26.0, 5.4, 0.9),
+            Material::Moonwood | Material::Skystone => (40.0, 12.0, 1.8),
+            _ => (16.0, 0.0, 0.0),
+        };
+        Self { health, hardness, healing }
+    }
+}
+
+/// How a blow landed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Hit {
+    pub soft: bool,
+    /// The blade jumped back and left nothing.
+    pub bounced: bool,
+}
+
 /// A tree or a rock that is being worked on.
 #[derive(Clone, Debug)]
 pub struct Block {
@@ -86,6 +114,7 @@ pub struct Block {
     pub cuts: [u32; 4],
     pub streak: u32,
     pub crystal: bool,
+    grain: Grain,
     health: f32,
     on_soft: u32,
     blows: u32,
@@ -95,13 +124,20 @@ pub struct Block {
 }
 
 impl Block {
-    pub fn new(seed: u64, crystal: bool) -> Self {
+    pub fn new(seed: u64, grain: Grain, crystal: bool) -> Self {
         let mut rng = Rng::new(seed);
-        Self { soft: rng.choose(&VISIBLE), cuts: [0; 4], streak: 0, crystal, health: HEALTH, on_soft: 0, blows: 0, doubles: 0, last: Blow::Plain, rng }
+        Self { soft: rng.choose(&VISIBLE), cuts: [0; 4], streak: 0, crystal, grain, health: grain.health, on_soft: 0, blows: 0, doubles: 0, last: Blow::Plain, rng }
     }
 
-    /// Takes a blow and says whether it hit the soft spot.
-    pub fn strike(&mut self, arm: &Arm, from: Side, strength: f32) -> bool {
+    /// Sap and pressure close what is left open.
+    pub fn rest(&mut self, dt: f32) {
+        self.health = (self.health + self.grain.healing * dt).min(self.grain.health);
+        if self.damage() == 0.0 {
+            self.cuts = [0; 4];
+        }
+    }
+
+    pub fn strike(&mut self, arm: &Arm, from: Side, edge: f32) -> Hit {
         let blow = arm.blow();
         let soft = from == self.soft && blow != Blow::Glancing;
         let force = match blow {
@@ -109,10 +145,11 @@ impl Block {
             Blow::Plain => 2.2 - 0.7 * arm.tired(),
             Blow::Double => 4.0,
         };
-        self.health -= force * (1.0 + strength) * if soft { 1.4 } else { 1.0 };
+        let bite = force * edge * if soft { 1.4 } else { 1.0 } - self.grain.hardness;
+        self.health -= bite.max(0.0);
         self.last = blow;
         self.blows += 1;
-        self.cuts[from as usize] += 1;
+        self.cuts[from as usize] += (bite > 0.0) as u32;
         if blow == Blow::Double {
             self.streak += 1;
             self.doubles += 1;
@@ -127,12 +164,12 @@ impl Block {
                 self.soft = self.rng.choose(&others);
             }
         }
-        soft
+        Hit { soft, bounced: bite <= 0.0 }
     }
 
     /// From 0 for untouched to 1 for done.
     pub fn damage(&self) -> f32 {
-        (1.0 - self.health / HEALTH).clamp(0.0, 1.0)
+        (1.0 - self.health / self.grain.health).clamp(0.0, 1.0)
     }
 
     pub fn is_done(&self) -> bool {
@@ -144,7 +181,7 @@ impl Block {
         self.doubles as f32 / self.blows.max(1) as f32
     }
 
-    /// Stone, copper and crystal. A crystal only stays whole if the last blow was a clean one, or the hands are soft.
+    /// Stone, ore and crystal. A crystal only stays whole if the last blow was a clean one, or the hands are soft.
     pub fn ore(&self, gentle: bool) -> (u32, u32, u32) {
         let whole = self.crystal && (gentle || self.last == Blow::Double);
         (2, 1 + (2.0 * self.score()).round() as u32, whole as u32)
@@ -167,10 +204,10 @@ mod tests {
     }
 
     fn blows(seconds: f32, follow: bool) -> u32 {
-        let mut block = Block::new(5, false);
+        let mut block = Block::new(5, Grain::of(Material::Wood), false);
         while !block.is_done() {
             let from = if follow { block.soft } else { Side::Behind };
-            block.strike(&swing(0, seconds), from, 0.0);
+            block.strike(&swing(0, seconds), from, 1.0);
         }
         block.blows
     }
@@ -186,21 +223,50 @@ mod tests {
     #[test]
     fn a_streak_is_faster_and_a_miss_ends_it() {
         assert_eq!((swing(5, 0.42).blow(), swing(0, 0.42).blow()), (Blow::Double, Blow::Glancing));
-        let mut block = Block::new(1, false);
-        block.strike(&swing(0, 0.6), Side::Front, 0.0);
+        let mut block = Block::new(1, Grain::of(Material::Wood), false);
+        block.strike(&swing(0, 0.6), Side::Front, 1.0);
         assert_eq!(block.streak, 1);
-        block.strike(&swing(1, 0.1), Side::Front, 0.0);
+        block.strike(&swing(1, 0.1), Side::Front, 1.0);
         assert_eq!(block.streak, 0);
     }
 
     #[test]
     fn a_crystal_needs_a_clean_last_blow() {
-        let mut block = Block::new(1, true);
-        block.strike(&swing(0, 0.6), Side::Front, 9.0);
+        let mut block = Block::new(1, Grain::of(Material::Copper), true);
+        block.strike(&swing(0, 0.6), Side::Front, 10.0);
         assert_eq!(block.ore(false), (2, 3, 1));
-        block.strike(&swing(0, 0.9), Side::Front, 9.0);
+        block.strike(&swing(0, 0.9), Side::Front, 10.0);
         assert_eq!((block.ore(false).2, block.ore(true).2), (0, 1));
         let found = (0..1000).filter(|&day| has_crystal(3, day)).count();
         assert!((280..420).contains(&found), "{found}");
+    }
+
+    /// Blows until it gives in, by somebody who needs `pace` seconds for each and always walks to the soft spot.
+    fn work(material: Material, edge: f32, seconds: f32) -> Option<u32> {
+        let mut block = Block::new(9, Grain::of(material), false);
+        for blows in 1..200 {
+            let arm = swing(block.streak, seconds / (1.0 + STREAK_PACE * block.streak.min(LONGEST_STREAK) as f32));
+            let from = block.soft;
+            block.strike(&arm, from, edge);
+            if block.is_done() {
+                return Some(blows);
+            }
+            block.rest(seconds + 0.4);
+        }
+        None
+    }
+
+    #[test]
+    fn hard_things_defeat_a_weak_tool_even_in_perfect_hands() {
+        use crate::gear::{Gear, Metal, edge};
+        let [old, copper, iron, star] = [None, Some(Metal::Copper), Some(Metal::Iron), Some(Metal::Star)].map(|metal| edge(metal.map(|metal| Gear { metal, quality: 0.8 })));
+        let (clean, late) = (0.6, 0.8);
+        assert_eq!(work(Material::Ironbark, old, clean), None);
+        assert_eq!(work(Material::Moonwood, copper, clean), None);
+        let hard = [copper, iron, star].map(|edge| work(Material::Ironbark, edge, clean).unwrap());
+        assert!(hard[0] > hard[1] && hard[1] >= hard[2] && hard[0] < 12, "{hard:?}");
+        assert!((4..30).contains(&work(Material::Moonwood, iron, clean).unwrap()));
+        assert!(work(Material::Moonwood, iron, late).is_none() && work(Material::Moonwood, star, late).is_some());
+        assert_eq!(work(Material::Wood, star, clean), Some(1));
     }
 }

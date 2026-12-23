@@ -168,7 +168,7 @@ SOLID = {  # half width, depth of the footprint behind the feet. Bushes, reeds a
     "chalkboard": (6, 3), "house_blue": (48, 44), "house_green": (48, 44), "house_red": (48, 44), "fountain": (34, 20), "workshop": (68, 12), "workbench": (30, 12),
     "woodpile": (24, 8), "kiln": (30, 24), "potters_wheel": (18, 12), "pot_shelf": (30, 8), "scarecrow": (3, 3), "hay": (14, 9), "coop": (26, 20), "mailbox": (3, 3),
     "veg_bed": (28, 16), "standing_stone": (7, 5), "stump": (7, 5), "log": (19, 5), "bench": (18, 5), "notice_board": (22, 6),
-    "cedar": (9, 6), "timber": (10, 7), "willow": (7, 5), "moor_pine": (4, 4), "poplar": (4, 4), "cypress": (4, 4), "fruit_tree": (4, 4), "hollow_oak": (19, 9), "snag": (4, 4), "swing": (5, 5),
+    "cedar": (9, 6), "timber": (10, 7), "ironbark": (10, 7), "moonwood": (10, 7), "iron_rock": (21, 9), "sky_rock": (21, 9), "forge": (40, 16), "store_chest": (15, 8), "willow": (7, 5), "moor_pine": (4, 4), "poplar": (4, 4), "cypress": (4, 4), "fruit_tree": (4, 4), "hollow_oak": (19, 9), "snag": (4, 4), "swing": (5, 5),
     "boulder": (18, 9), "slab": (17, 8), "copper_rock": (14, 7), "ore_rock": (21, 9), "crystal": (13, 7), "cairn": (9, 6), "giant_log": (52, 12), "cart": (26, 9), "stone_lantern": (6, 5),
     "beehives": (31, 6), "campfire": (16, 8), "tent": (36, 26), "sawbuck": (28, 7), "axe_stump": (7, 5), "minecart": (19, 7), "crane": (20, 7), "shrine": (15, 8), "easel": (11, 5), "birdhouse": (2, 3),
 }
@@ -326,6 +326,7 @@ def layout(solid):
     prop("scale", cx - 84, cy - 8, "tip", sort=cy + 15.5, upgrade="PreciseGrinder")
     for i in range(12):
         prop("wares", cx + (13 if i < 6 else 27) + 12 * i, cy - 32, frame=(i * 7) % 24, sort=cy + 1)
+    prop("store_chest", 1566, 866, frame=0); spot("Store", 1566, 866, to=(1566, 876))
     prop("notice_board", 1086, 896, frame=0); spot("Board", 1086, 896, to=(1086, 908))
     prop("cafe_corner", 1550, 1034, "idle"); spot("Cat", 1568, 1026, to=(1562, 1042))
     prop("sign", 1610, 916, "market"); prop("sign", 1146, 950, "field"); prop("sign", 1420, 1076, "river"); prop("sign", 1546, 476, "forest"); prop("sign", 654, 470, "forest")
@@ -369,10 +370,11 @@ def layout(solid):
         prop("ruin", x, y, frame=kind)
     # carpenter's clearing
     prop("workshop", 2270, 1360, frame=0); prop("workbench", 2262, 1382, frame=0); spot("Workbench", 2262, 1382, to=(2262, 1394))
-    prop("woodpile", 2380, 1352, frame=0); prop("woodpile", 2390, 1374, frame=0); prop("woodpile", 2164, 1366, frame=0); prop("log", 2400, 1430, frame=0); prop("log", 2140, 1452, frame=0)
+    prop("woodpile", 2380, 1352, frame=0); prop("woodpile", 2390, 1374, frame=0); prop("woodpile", 2164, 1366, frame=0); prop("log", 2140, 1452, frame=0)
     for x, y in ((2430, 1330), (2450, 1396), (2100, 1330), (2360, 1480), (2090, 1470)):
         prop("stump", x, y, frame=0)
-    prop("lantern", 2190, 1440, "glow"); prop("lantern", 2340, 1440, "glow"); prop("sign", 2070, 1384, "wood")
+    prop("lantern", 2190, 1440, "glow"); prop("lantern", 2316, 1450, "glow"); prop("sign", 2070, 1384, "wood")
+    prop("forge", 2376, 1446, "cold"); spot("Forge", 2376, 1446, to=(2376, 1458)); prop("store_chest", 2176, 1412, frame=0); spot("Store", 2176, 1412, 1, to=(2176, 1422))
     prop("lantern", 1730, 1430, "glow"); prop("lantern", 1908, 1430, "glow"); prop("sign", 1660, 1456, "clay")
     # orchard in rows
     for r in range(4):
@@ -410,7 +412,10 @@ def layout(solid):
 def far_places(bench, solid):
     # the timber: trees to fell, and the camp in the middle
     for i, (x, y) in enumerate(((1060, 2240), (930, 2200), (1270, 2160), (1360, 2494), (1510, 2284), (1620, 2274), (1450, 2500), (1140, 2100), (1010, 2130), (1390, 2150), (1580, 2170), (1130, 2480), (1010, 2400), (1540, 2430))):
-        prop("timber", x, y, frame=0); spot("Tree", x, y, i, to=(x, y + 10))
+        prop("timber", x, y, frame=0); spot("Tree", x, y, i, to=(x, y + 10), item="wood")
+    # harder ones: ironbark deep in the timber, moonwood up in the fog
+    for i, (sheet, x, y) in enumerate((("ironbark", 870, 2350), ("ironbark", 900, 2470), ("ironbark", 1250, 2520), ("ironbark", 1650, 2466), ("ironbark", 1690, 2110), ("moonwood", 120, 110), ("moonwood", 640, 60), ("moonwood", 1480, 80)), 14):
+        prop(sheet, x, y, frame=0); spot("Tree", x, y, i, to=(x, y + 10), item=sheet)
     prop("tent", 1298, 2228); prop("campfire", 1316, 2338, "fire"); prop("sawbuck", 1396, 2268); prop("axe_stump", 1222, 2264); prop("log", 1262, 2350, frame=0); prop("log", 1368, 2352, frame=0)
     prop("woodpile", 1186, 2310, frame=0); prop("woodpile", 1194, 2330, frame=0); prop("crate", 1176, 2262, frame=2); prop("lantern", 1414, 2300, "glow"); prop("lantern", 1188, 2354, "glow")
     prop("giant_log", 970, 2016); prop("giant_log", 1620, 2390)
@@ -422,7 +427,10 @@ def far_places(bench, solid):
     # the quarry: a mine in the wall, rails to the loading place, a crane over the pit
     prop("mine_mouth", 2196, 2118, solid=False); prop("minecart", 2300, 2188, frame=0); prop("minecart", 2352, 2188, frame=1); prop("crane", 2126, 2350, "lift")
     for i, (x, y) in enumerate(((2080, 2180), (2130, 2140), (2400, 2140), (2230, 2372), (2370, 2346), (2070, 2400), (2010, 2300), (2160, 2470), (2300, 2450), (2440, 2300), (2130, 2260))):
-        prop("ore_rock", x, y, frame=0); spot("Rock", x, y, i, to=(x, y + 10))
+        prop("ore_rock", x, y, frame=0); spot("Rock", x, y, i, to=(x, y + 10), item="copper")
+    # iron further in, and what fell from the sky onto the moor
+    for i, (sheet, x, y) in enumerate((("iron_rock", 2190, 2230), ("iron_rock", 2360, 2236), ("iron_rock", 2060, 2350), ("iron_rock", 2232, 2440), ("iron_rock", 2340, 2466), ("sky_rock", 330, 2070), ("sky_rock", 640, 2450), ("sky_rock", 120, 2330)), 11):
+        prop(sheet, x, y, frame=0); spot("Rock", x, y, i, to=(x, y + 10), item={"iron_rock": "iron", "sky_rock": "skystone"}[sheet])
     for x, y in ((2196, 2392), (2408, 2378), (2290, 2136), (2084, 2300)):
         prop("crystal", x, y, "glint")
     prop("crate", 2408, 2206, frame=3); prop("barrel", 2424, 2198); prop("lantern", 2436, 2222, "glow"); prop("lantern", 2046, 2236, "glow"); prop("lantern", 2236, 2282, "glow")
@@ -897,8 +905,8 @@ def clear_ways(ground):
     return list(tight_gaps(collision(ground)))
 
 
-def rows(grid, path, field):
-    """One letter per cell: # wall, : dirt, = stone, _ wood, . grass."""
+def rows(grid, water, path, field):
+    """One letter per cell: # wall, ~ water to swim in, : dirt, = stone, _ wood, . grass."""
     out = np.full(grid.shape, ".")
     middle = (slice(CELL // 2, None, CELL), slice(CELL // 2, None, CELL))
     out[(path < 0)[middle] | (field < 0)[middle]] = ":"
@@ -906,6 +914,7 @@ def rows(grid, path, field):
         for x0, y0, x1, y1 in areas:
             out[y0 // CELL:y1 // CELL, x0 // CELL:x1 // CELL] = letter
     out[grid] = "#"
+    out[grid & (water < 0)[middle] & ~collision(np.zeros_like(grid))] = "~"
     return ["".join(row) for row in out]
 
 
@@ -955,7 +964,7 @@ if __name__ == "__main__":
     lights += [[p["x"], p["y"] - shine[p["sheet"]][0], shine[p["sheet"]][1]] for p in props if p["sheet"] in shine]
     lights += [[p["x"] + (19 if p["sheet"] != "house_green" else -19), p["y"] - 30, 36] for p in props if p["sheet"].startswith("house")]
     (ROOT / "assets" / "world.json").write_text(json.dumps({
-        "width": W, "height": H, "cell": CELL, "walls": rows(grid, path, field),
+        "width": W, "height": H, "cell": CELL, "walls": rows(grid, water, path, field),
         "props": props, "spots": spots, "lights": lights, "critters": critters,
         "areas": [{"name": n, "ambience": a, "rect": r} for n, a, *r in AREAS]}, separators=(",", ":")))
     print(len(props), "props", len(spots), "spots", len(lights), "lights")

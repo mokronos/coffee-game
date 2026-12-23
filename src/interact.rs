@@ -6,23 +6,27 @@ use coffee_sim::{
     decor::GROUNDS,
     farm::Bed,
     game::BEDTIME,
+    gear::Part,
     material::Material,
+    pack::follows,
+    pastimes::Thing,
     skills::Which,
 };
 
 use crate::{
     Mode, Play,
-    anim::Sheets,
     belts::Rolling,
     controls::{Control, Controls},
     fx::{Fx, Puff},
     games::Job,
     guests::{Guest, Phase, Request},
-    player::{Facing, Player},
+    player::{Facing, Player, Rest},
     talk::{Face, Talk},
     tools::Tools,
+    touch,
+    sky::Critter,
     ui::{bean_icon, seed_icon},
-    world::{BUBBLE_LAYER, Map, Shows, Spot, SpotKind, place},
+    world::{Map, Shows, Spot, SpotKind},
 };
 
 const REACH: f32 = 21.0;
@@ -53,16 +57,42 @@ pub enum Action {
     Build,
     Board,
     Rest,
+    /// Getting up again.
+    Rise,
     Lanterns,
     Fell(usize),
     OpenRock(usize),
     Bathe,
     /// Learning at the six stones.
     Learn,
+    Forge,
+    /// Emptying the pack into a chest.
+    Unload,
+    Pack,
+    /// Something in the valley, just for fun.
+    Touch(usize),
+    /// A seat at the cafe.
+    Chair(usize),
+    Stroke(Entity),
+    Swim(Vec2),
+    Dive,
     Guest(Entity, Request),
 }
 
 impl Action {
+    /// What the player gets used to by doing this.
+    pub fn habit(self, label: &str) -> String {
+        match self {
+            Self::Touch(_) => label.into(),
+            _ => format!("{self:?}").split(|c: char| !c.is_alphanumeric()).next().unwrap_or_default().into(),
+        }
+    }
+
+    /// Things on the ground.
+    fn stoops(self) -> bool {
+        matches!(self, Self::Plant(..) | Self::Gather(..) | Self::Search(_) | Self::Stroke(_) | Self::Unload)
+    }
+
     /// Quick chores repeat while E is held.
     fn repeats(self) -> bool {
         matches!(self, Self::Plant(..) | Self::Water(_) | Self::Rake(_) | Self::Collect(_) | Self::Spread(_))
@@ -73,7 +103,7 @@ impl Action {
         match self {
             Self::Plant(..) | Self::Water(_) | Self::Collect(_) | Self::Spread(_) => 0.34,
             Self::Rake(_) => 0.6,
-            Self::Gather(..) | Self::Search(_) => 0.4,
+            Self::Gather(..) | Self::Search(_) | Self::Unload | Self::Stroke(_) => 0.44,
             Self::LightKiln | Self::OpenKiln => 0.3,
             _ => 0.0,
         }
@@ -85,7 +115,13 @@ impl Action {
 pub struct Offer {
     pub action: Option<Action>,
     pub label: String,
-    at: Vec2,
+    /// Said instead of the label while it is new.
+    pub hint: Option<&'static str>,
+    pub at: Vec2,
+    /// How high the prompt floats above it.
+    pub height: f32,
+    /// Only shown to somebody who stands still.
+    pub quiet: bool,
 }
 
 #[derive(Resource)]
@@ -94,16 +130,11 @@ pub struct Seed(pub Variety);
 #[derive(Resource, Default)]
 pub struct Swing(Option<(Action, Vec2, f32)>);
 
-#[derive(Component)]
-struct Marker;
-
 pub fn plugin(app: &mut App) {
     app.init_resource::<Offer>()
         .init_resource::<Swing>()
         .insert_resource(Seed(Variety::Valley))
-        .add_systems(PostStartup, |mut commands: Commands, sheets: Res<Sheets>| _ = commands.spawn((Marker, sheets.looping("marker", "bob"), Transform::default())))
-        .add_systems(Update, (offer, begin, finish, explain, shortcuts).chain().run_if(in_state(Mode::World)))
-        .add_systems(Update, point);
+        .add_systems(Update, (offer, begin, finish, scoop, explain, shortcuts).chain().run_if(in_state(Mode::World)));
 }
 
 fn chore(play: &Play, seed: &mut Seed, spot: &Spot) -> Option<(Action, String)> {
@@ -114,7 +145,7 @@ fn chore(play: &Play, seed: &mut Seed, spot: &Spot) -> Option<(Action, String)> 
         SpotKind::Plot => {
             let plot = play.plots.get(i)?;
             if plot.is_ripe() {
-                return say(Action::Pick(i), "Pick cherries");
+                return say(Action::Pick(i), "Pick");
             }
             if plot.is_thirsty() {
                 return say(Action::Water(i), "Water");
@@ -124,47 +155,67 @@ fn chore(play: &Play, seed: &mut Seed, spot: &Spot) -> Option<(Action, String)> 
                     seed.0 = Variety::ALL.into_iter().find(|&v| play.seeds(v) > 0)?;
                 }
                 let others = Variety::ALL.iter().filter(|&&v| play.seeds(v) > 0).count() > 1;
-                let hint = if others { "    Q: other seed" } else { "" };
-                return Some((Action::Plant(i, seed.0), format!("Plant {} seed{hint}", seed.0.name())));
+                let hint = if others { "  (Q: other)" } else { "" };
+                return Some((Action::Plant(i, seed.0), format!("Plant {}{hint}", seed.0.name())));
             }
             None
         }
-        SpotKind::Wild if play.wild[i] == 0 => say(Action::PickWild(i), "Pick wild cherries"),
-        SpotKind::Wash if has(Form::Cherry) => say(Action::Wash, "Wash cherries"),
+        SpotKind::Wild if play.wild[i] == 0 => say(Action::PickWild(i), "Pick"),
+        SpotKind::Wash if has(Form::Cherry) => say(Action::Wash, "Wash"),
         SpotKind::Bed => {
             let bed: &Bed = play.beds.get(i)?;
             match bed.beans {
-                None if has(Form::Washed) => say(Action::Spread(i), "Spread beans to dry"),
-                Some(_) if bed.is_dry() => say(Action::Collect(i), "Collect dry beans"),
-                Some(_) if bed.wants_turning() => say(Action::Rake(i), "Turn the beans"),
+                None if has(Form::Washed) => say(Action::Spread(i), "Spread"),
+                Some(_) if bed.is_dry() => say(Action::Collect(i), "Collect"),
+                Some(_) if bed.wants_turning() => say(Action::Rake(i), "Turn"),
                 _ => None,
             }
         }
-        SpotKind::Roast if has(Form::Green) => say(Action::Roast, "Roast beans"),
+        SpotKind::Roast if has(Form::Green) => say(Action::Roast, "Roast"),
         SpotKind::Brew if play.cup.is_none() => say(Action::Brew, "Make coffee"),
-        SpotKind::Page if play.is_hidden(i) => say(Action::Search(i), "Reach into the bush"),
-        SpotKind::Sign => say(Action::Sign, if play.open { "Close the cafe" } else { "Open the cafe" }),
-        SpotKind::Market => say(Action::Market, "Shop at the market"),
-        SpotKind::Home if play.can_sleep() => say(Action::Sleep, "Go to bed"),
-        SpotKind::Home => say(Action::TooEarly, "Go to bed"),
+        SpotKind::Page if play.is_hidden(i) => say(Action::Search(i), "Reach in"),
+        SpotKind::Sign => say(Action::Sign, if play.open { "Close" } else { "Open" }),
+        SpotKind::Market => say(Action::Market, "Shop"),
+        SpotKind::Home if play.can_sleep() => say(Action::Sleep, "Sleep"),
+        SpotKind::Home => say(Action::TooEarly, "Sleep"),
         SpotKind::Forage => {
             let item = spot.item.filter(|&item| play.is_lying_there(i, item))?;
-            let verb = if matches!(item, Material::Clay | Material::Kaolin) { "Dig up" } else { "Pick up" };
-            Some((Action::Gather(i, item), format!("{verb} {}", item.name().to_lowercase())))
+            say(Action::Gather(i, item), if matches!(item, Material::Clay | Material::Kaolin) { "Dig" } else { "Pick up" })
         }
         SpotKind::Wheel => say(Action::Throw, "Make a cup"),
-        SpotKind::Kiln if play.kiln.is_finished() => say(Action::OpenKiln, "Open the kiln"),
-        SpotKind::Kiln if !play.kiln.pots.is_empty() && play.kiln.hours_left.is_none() => say(Action::LightKiln, "Light the kiln (2 wood)"),
-        SpotKind::Workbench => say(Action::Build, "Build furniture"),
-        SpotKind::Board => say(Action::Board, "Read the notice board"),
-        SpotKind::Bench => say(Action::Rest, "Sit down and let time pass"),
+        SpotKind::Kiln if play.kiln.is_finished() => say(Action::OpenKiln, "Open"),
+        SpotKind::Kiln if !play.kiln.pots.is_empty() && play.kiln.hours_left.is_none() => say(Action::LightKiln, "Light, for 2 wood"),
+        SpotKind::Workbench => say(Action::Build, "Build"),
+        SpotKind::Board => say(Action::Board, "Read"),
+        SpotKind::Bench => say(Action::Rest, "Rest"),
         SpotKind::Stones if play.can_light_lanterns() && play.hour >= 18.0 => say(Action::Lanterns, "Call the lanterns"),
-        SpotKind::Stones => say(Action::Learn, "Listen to the stones"),
-        SpotKind::Tree if play.cup.is_none() && play.can_fell(i) => say(Action::Fell(i), "Hold, and let go on the glint"),
-        SpotKind::Rock if play.cup.is_none() && play.can_open(i) => say(Action::OpenRock(i), "Hold, and let go on the glint"),
-        SpotKind::Spring => say(Action::Bathe, "Slip into the hot spring"),
-        SpotKind::Cat => say(Action::Pet, "Pet the cat"),
+        SpotKind::Stones => say(Action::Learn, "Listen"),
+        SpotKind::Tree if play.cup.is_none() && play.can_fell(i) => say(Action::Fell(i), "Chop"),
+        SpotKind::Rock if play.cup.is_none() && play.can_open(i) => say(Action::OpenRock(i), "Mine"),
+        SpotKind::Spring => say(Action::Bathe, "Bathe"),
+        SpotKind::Forge => say(Action::Forge, "Forge"),
+        SpotKind::Store if play.is_laden() => say(Action::Unload, "Unload"),
+        SpotKind::Cat => say(Action::Pet, "Pet"),
         _ => None,
+    }
+}
+
+/// What a new thing needs to be explained with.
+fn hint(action: Action) -> Option<&'static str> {
+    match action {
+        Action::Fell(_) | Action::OpenRock(_) => Some("Hold, and let go on the glint"),
+        Action::Rest => Some("Rest, and let time pass"),
+        _ => None,
+    }
+}
+
+/// Where the prompt belongs: at small things themselves, or above whoever stands at a big one.
+fn float(spot: &Spot) -> (Vec2, f32) {
+    match spot.kind {
+        SpotKind::Forage | SpotKind::Cat => (spot.at(), 26.0),
+        SpotKind::Plot | SpotKind::Page | SpotKind::Wild | SpotKind::Bench | SpotKind::Store => (spot.at(), 44.0),
+        SpotKind::Tree | SpotKind::Rock => (spot.at(), 58.0),
+        _ => (spot.stand(), 44.0),
     }
 }
 
@@ -180,6 +231,7 @@ fn offer(
     controls: Res<Controls>,
     player: Single<&Player>,
     guests: Query<(Entity, &Guest)>,
+    critters: Query<(Entity, &Critter)>,
     rolling: Res<Rolling>,
     mut seed: ResMut<Seed>,
     mut offer: ResMut<Offer>,
@@ -196,9 +248,12 @@ fn offer(
     if rolling.0.is_some() {
         return;
     }
-    if player.resting {
-        offer.action = Some(Action::Rest);
-        offer.label = "Get up".into();
+    if player.rest.is_some() {
+        *offer = Offer { action: Some(Action::Rise), label: "Get up".into(), at: player.at, height: 44.0 + player.rest.map_or(0.0, |rest| rest.height), quiet: !play.is_new_to("Rise"), ..default() };
+        return;
+    }
+    if player.swimming {
+        *offer = touch::offer(&map, &play, &player, ahead, &guests, &critters).filter(|_| player.under <= 0.0).unwrap_or_default();
         return;
     }
     for spot in &map.spots {
@@ -211,7 +266,8 @@ fn offer(
             && let Some((action, label)) = chore(&play, &mut seed, spot)
         {
             best = distance;
-            *offer = Offer { action: Some(action), label, at: spot.at() };
+            let (at, height) = float(spot);
+            *offer = Offer { action: Some(action), label, hint: hint(action), at, height, quiet: matches!(action, Action::TooEarly) };
         }
     }
     for (entity, guest) in &guests {
@@ -222,19 +278,23 @@ fn offer(
             && let Some((request, label)) = guest.request(&play)
         {
             best = distance;
-            *offer = Offer { action: Some(Action::Guest(entity, request)), label, at: guest.at - Vec2::Y * 8.0 };
+            *offer = Offer { action: Some(Action::Guest(entity, request)), label, at: guest.at.with_y(guest.at.y.max(player.at.y)), height: -10.0, ..default() };
         }
+    }
+    if offer.action.is_none()
+        && let Some(i) = play.nearest(player.at.into(), REACH)
+    {
+        let loose = &play.loose[i];
+        *offer = Offer { action: Some(Action::Pack), label: "Pack".into(), at: Vec2::new(loose.x, loose.y), height: 26.0, ..default() };
+    }
+    if offer.action.is_none()
+        && let Some(quiet) = touch::offer(&map, &play, &player, ahead, &guests, &critters)
+    {
+        *offer = quiet;
     }
 }
 
-fn point(mode: Res<State<Mode>>, offer: Res<Offer>, marker: Single<(&mut Transform, &mut Visibility), With<Marker>>) {
-    let (mut transform, mut visibility) = marker.into_inner();
-    let shown = offer.action.is_some() && *mode == Mode::World && !matches!(offer.action, Some(Action::Guest(..) | Action::Rest | Action::Fell(_) | Action::OpenRock(_)));
-    visibility.set_if_neq(if shown { Visibility::Inherited } else { Visibility::Hidden });
-    transform.translation = place(offer.at) + Vec3::new(0.0, 34.0, BUBBLE_LAYER);
-}
-
-fn begin(controls: Res<Controls>, offer: Res<Offer>, mut swing: ResMut<Swing>, mut player: Single<&mut Player>) {
+fn begin(controls: Res<Controls>, offer: Res<Offer>, mut play: ResMut<Play>, mut swing: ResMut<Swing>, mut player: Single<&mut Player>) {
     // Axe and pickaxe follow the button, see tools.rs.
     let Some(action) = offer.action.filter(|a| swing.0.is_none() && !matches!(a, Action::Fell(_) | Action::OpenRock(_))) else { return };
     if !(controls.just_pressed(Control::Use) || (controls.pressed(Control::Use) && action.repeats())) {
@@ -242,11 +302,13 @@ fn begin(controls: Res<Controls>, offer: Res<Offer>, mut swing: ResMut<Swing>, m
     }
     if action.effort() > 0.0 {
         player.busy = action.effort();
+        player.stoops = action.stoops();
         let towards = offer.at - Vec2::Y * 4.0 - player.at;
         if towards.length() > 7.0 {
             player.facing = Facing::towards(towards);
         }
     }
+    play.get_used_to(&action.habit(&offer.label));
     swing.0 = Some((action, offer.at, action.effort() * 0.55));
 }
 
@@ -258,6 +320,7 @@ fn finish(
     mut requests: MessageWriter<Asked>,
     mut player: Single<&mut Player>,
     things: Query<(Entity, &Shows)>,
+    mut critters: Query<&mut Critter>,
     map: Res<Map>,
     mut fx: Fx,
 ) {
@@ -366,8 +429,8 @@ fn finish(
             };
             fx.sounds.play(sound);
             fx.puff(puff, at, 4.0, 12);
-            fx.icon(at, item.id());
             fx.text(at, format!("+{amount} {}", item.name().to_lowercase()), gold);
+            play.find(item, amount, at.into());
         }
         Action::Search(i) => {
             let Some(recipe) = play.search(i) else { return };
@@ -408,12 +471,26 @@ fn finish(
         Action::Board => next.set(Mode::Board),
         Action::Rest => {
             fx.sounds.play("sit");
-            if player.resting {
-                player.stand_up();
-            } else {
-                player.sit(at);
+            player.settle(at + Vec2::Y, Rest { pose: "sit", height: 5.0, flies: true });
+        }
+        Action::Rise => player.stand_up(),
+        Action::Touch(i) if map.things[i].thing == Thing::Lantern => fx.commands.run_system_cached_with(touch::light, (i, at)),
+        Action::Touch(i) => touch::touch(&mut fx, &mut play, &map, &mut player, i, at),
+        Action::Chair(i) => {
+            fx.sounds.play("sit");
+            if let Some(seat) = map.seats.get(i) {
+                player.settle(*seat, Rest { pose: "sit", height: 0.0, flies: false });
             }
         }
+        Action::Stroke(entity) => {
+            if let Ok(mut hen) = critters.get_mut(entity) {
+                hen.enjoy();
+                fx.sounds.play_at("chicken", 0.5, 0.8);
+                fx.icon(hen.at + Vec2::Y * 10.0, "heart");
+            }
+        }
+        Action::Swim(at) => touch::jump_in(&mut fx, &mut play, &mut player, at),
+        Action::Dive => touch::dive(&mut fx, &mut player),
         Action::Lanterns => next.set(Mode::Story),
         Action::Fell(_) | Action::OpenRock(_) => {}
         Action::Bathe => {
@@ -424,10 +501,42 @@ fn finish(
             }
             fx.sounds.play("splash");
             fx.puff(Puff::Steam, at, 10.0, 16);
-            player.sit(at);
+            play.bather.soak();
+            player.settle(at + Vec2::Y, Rest { pose: "float", height: 0.0, flies: true });
         }
         Action::Learn => next.set(Mode::Skills),
+        Action::Forge => next.set(Mode::Smithy),
+        Action::Pack => next.set(Mode::Pack),
+        Action::Unload => {
+            let out = play.unload();
+            fx.sounds.play("kiln_open");
+            fx.puff(Puff::Dust, at, 8.0, 10);
+            for (n, material) in Material::ALL.into_iter().filter(|m| out.contains(m)).enumerate() {
+                let at = at + Vec2::new(n as f32 % 4.0 * 30.0 - 45.0, (n / 4) as f32 * 36.0);
+                fx.icon(at, material.id());
+                fx.text(at + Vec2::Y * 26.0, format!("+{}", out.iter().filter(|m| **m == material).count()), gold);
+            }
+        }
         Action::Guest(entity, request) => _ = requests.write(Asked(entity, request)),
+    }
+}
+
+/// The best frame takes up whatever its owner walks past.
+fn scoop(mut play: ResMut<Play>, player: Single<&Player>, tools: Res<Tools>, mut refused: Local<Option<(Material, usize)>>, mut fx: Fx) {
+    if tools.is_busy() || !follows(play.gear(Part::Frame)) {
+        return;
+    }
+    let Some(i) = play.nearest(player.at.into(), REACH) else { return };
+    let what = play.loose[i].what;
+    let load = (what, play.pack.len());
+    if *refused == Some(load) {
+        return;
+    }
+    if play.pick_up(i) {
+        fx.sounds.play("pickup");
+        fx.icon(player.at, what.id());
+    } else {
+        *refused = Some(load);
     }
 }
 
@@ -452,6 +561,7 @@ fn explain(mut commands: Commands, mut play: ResMut<Play>, map: Res<Map>, swing:
         };
         (id, bean_icon(b), name, text)
     });
+    let heavy = play.loose.first().map(|_| ("pack", "pack".to_string(), "Too big for a pocket", format!("Flowers, berries and crystals fit into your pockets. Logs, stones and clay have to go into the backpack. Press I to set it down next to them and pack it with your own hands. The chest at your cafe takes everything, and so does the one near the forge, {} of the cafe. You can use what is in the chests at every workbench.", way(SpotKind::Forge))));
     let finds = Material::ALL.into_iter().filter(|&m| play.materials(m) > 0).map(|m| (m.id(), m.id().to_string(), m.name(), match m {
         Material::Copper => format!("{} Stand at the mill or at the patio and press R to roll one out. It lies where you walk.", m.about()),
         _ => m.about().to_string(),
@@ -460,7 +570,7 @@ fn explain(mut commands: Commands, mut play: ResMut<Play>, map: Res<Map>, swing:
     let stored = play.storage.first().map(|_| ("furniture", "hammer".to_string(), "A piece of furniture", "It is in your store room. Stand at your cafe and press B to put it up, move things around or change their colour.".to_string()));
     let seed = play.seeds.iter().find(|(id, n)| **id > 0 && **n > 0).map(|(id, _)| ("seed", seed_icon(Variety::ALL[*id as usize]), "A new kind of seed", "Plant it on a free plot in the field and water it every day. Q switches between your seeds.".to_string()));
     let grown = Which::all().any(|w| play.skills.points(w) > 0).then(|| ("points", "wish".to_string(), "Something has grown", format!("Everything you do teaches you something. Press K to look at your trees and let a bud grow. There is a small tree for every craft, and a great one for everything together. The great one only listens at the six stones, {} of your cafe.", way(SpotKind::Stones))));
-    let Some((id, icon, name, text)) = beans.chain(finds).chain(cup).chain(stored).chain(seed).chain(grown).find(|(id, ..)| !play.knows(id)) else { return };
+    let Some((id, icon, name, text)) = beans.chain(heavy).chain(finds).chain(cup).chain(stored).chain(seed).chain(grown).find(|(id, ..)| !play.knows(id)) else { return };
     commands.insert_resource(Talk { face: Face::Thing(icon), name: name.into(), role: "something new".into(), hearts: None, page: None, text });
     play.learn(id);
     next.set(Mode::Talk);
@@ -480,6 +590,8 @@ pub fn shortcuts(controls: Res<Controls>, player: Single<&Player>, swing: Res<Sw
         next.set(Mode::Chart);
     } else if controls.just_pressed(Control::Skills) {
         next.set(Mode::Skills);
+    } else if controls.just_pressed(Control::Pack) {
+        next.set(Mode::Pack);
     } else if controls.just_pressed(Control::Build) {
         let (x0, y0, x1, y1) = GROUNDS;
         if Rect::new(x0 as f32, y0 as f32, x1 as f32, y1 as f32).inflate(30.0).contains(player.at) {

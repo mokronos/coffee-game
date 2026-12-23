@@ -16,6 +16,17 @@ const DASH: f32 = 350.0;
 const DASH_SECONDS: f32 = 0.17;
 const DASH_REST: f32 = 0.45;
 const GHOST_SECONDS: f32 = 0.028;
+const SWIM: f32 = 46.0;
+const SWIM_FAST: f32 = 66.0;
+/// How far two steps go. The feet move with the ground, however fast it passes.
+const WALK_CYCLE: f32 = 50.0;
+const RUN_CYCLE: f32 = 72.0;
+/// Frames of the walking animations, see STEPS in art/people.py.
+const STEPS: usize = 12;
+/// Slower than this is standing, faster than this is running.
+const STANDING: f32 = 12.0;
+const RUNNING: f32 = 105.0;
+const HOP_SECONDS: f32 = 0.2;
 /// How fast time flies on a bench.
 const REST: f32 = 4.5;
 const BODY: (f32, f32) = (4.0, 3.0);
@@ -49,6 +60,15 @@ impl Facing {
     }
 }
 
+/// Sitting, leaning or lying somewhere.
+#[derive(Clone, Copy, PartialEq)]
+pub struct Rest {
+    pub pose: &'static str,
+    pub height: f32,
+    /// Time passes faster.
+    pub flies: bool,
+}
+
 #[derive(Component)]
 pub struct Player {
     pub at: Vec2,
@@ -58,28 +78,47 @@ pub struct Player {
     dash_left: f32,
     dash_rest: f32,
     ghost: f32,
+    /// Goes from 0 to 1 with every two steps.
     stride: f32,
     /// Seconds left of a work animation.
     pub busy: f32,
+    /// The work is down on the ground.
+    pub stoops: bool,
     pub cheer: f32,
     /// A frame of the work animation, for swings that follow the button.
     pub pose: Option<usize>,
-    /// Sitting on a bench while time flies.
-    pub resting: bool,
+    pub rest: Option<Rest>,
+    /// Where to stand after getting up, and where the last swim began.
+    pub back: Vec2,
+    pub swimming: bool,
+    /// Seconds left under water.
+    pub under: f32,
+    /// Moves the picture, with y pointing up.
+    pub offset: Vec2,
+    /// Where a hop started, how high it goes and how much of it is left.
+    hop: (Vec2, f32, f32),
 }
 
 impl Player {
-    pub fn sit(&mut self, at: Vec2) {
-        self.resting = true;
+    pub fn settle(&mut self, at: Vec2, rest: Rest) {
+        self.back = self.at;
+        self.hop(at, 5.0);
+        self.rest = Some(rest);
+        self.velocity = Vec2::ZERO;
         self.facing = Facing::Down;
-        self.at = at + Vec2::Y;
     }
 
     pub fn stand_up(&mut self) {
-        if self.resting {
-            self.resting = false;
-            self.at.y += 8.0;
+        if self.rest.take().is_some() {
+            self.hop(self.back, 5.0);
         }
+    }
+
+    /// Jumps to a place in a small arc.
+    pub fn hop(&mut self, to: Vec2, height: f32) {
+        self.back = self.at;
+        self.hop = (self.at, height, 1.0);
+        self.at = to;
     }
 }
 
@@ -116,10 +155,7 @@ pub fn plugin(app: &mut App) {
         .add_systems(PostStartup, spawn)
         .add_systems(Update, (walk.run_if(in_state(Mode::World)), look, follow).chain())
         .add_systems(Update, rest)
-        .add_systems(OnExit(Mode::World), |mut player: Single<&mut Player>| {
-            player.velocity = Vec2::ZERO;
-            player.stand_up();
-        });
+        .add_systems(OnExit(Mode::World), |mut player: Single<&mut Player>| player.velocity = Vec2::ZERO);
 }
 
 fn spawn(mut commands: Commands, sheets: Res<Sheets>, map: Res<Map>, mut focus: ResMut<Focus>) {
@@ -136,9 +172,15 @@ fn spawn(mut commands: Commands, sheets: Res<Sheets>, map: Res<Map>, mut focus: 
             ghost: 0.0,
             stride: 0.0,
             busy: 0.0,
+            stoops: false,
             cheer: 0.0,
             pose: None,
-            resting: false,
+            rest: None,
+            back: at,
+            swimming: false,
+            under: 0.0,
+            offset: Vec2::ZERO,
+            hop: (at, 0.0, 0.0),
         },
         sheets.looping("player", "idle"),
         Transform::from_translation(place(at)),
@@ -149,7 +191,7 @@ fn walk(
     controls: Res<Controls>,
     time: Res<Time>,
     map: Res<Map>,
-    play: Res<Play>,
+    mut play: ResMut<Play>,
     player: Single<(Entity, &mut Player, &Sprite, &Transform)>,
     mut fx: Fx,
 ) {
@@ -158,17 +200,19 @@ fn walk(
     player.busy -= dt;
     player.cheer -= dt;
     player.dash_rest -= dt;
+    player.under -= dt;
+    player.hop.2 -= dt / HOP_SECONDS;
     let axis = |neg, pos| controls.pressed(pos) as i8 as f32 - controls.pressed(neg) as i8 as f32;
     let input = Vec2::new(axis(Control::Left, Control::Right), axis(Control::Up, Control::Down)).normalize_or_zero();
     let sprinting = controls.pressed(Control::Sprint);
-    if player.resting {
+    if player.rest.is_some() {
         player.velocity = Vec2::ZERO;
         if input != Vec2::ZERO {
             player.stand_up();
         }
         return;
     }
-    let working = player.busy > 0.0 || player.pose.is_some();
+    let working = player.busy > 0.0 || player.pose.is_some() || player.under > 0.0;
 
     if input != Vec2::ZERO && !working {
         player.cheer = 0.0;
@@ -178,7 +222,7 @@ fn walk(
             player.facing = Facing::towards(input);
         }
     }
-    if controls.just_pressed(Control::Space) && player.dash_rest <= 0.0 && !working && play.cup.is_none() && !play.knows_how(Perk::LightFeet) {
+    if controls.just_pressed(Control::Space) && player.dash_rest <= 0.0 && !working && play.cup.is_none() && !player.swimming && !play.knows_how(Perk::LightFeet) {
         player.dash = if input == Vec2::ZERO { player.facing.vector() } else { input };
         player.dash_left = DASH_SECONDS;
         player.dash_rest = DASH_SECONDS + DASH_REST;
@@ -201,9 +245,19 @@ fn walk(
         }
     } else {
         let light = if play.knows_how(Perk::LightFeet) { 0.25 } else { 0.0 };
-        let speed = if sprinting { SPRINT } else { WALK } * (1.0 + light + play.stat(Stat::Walk));
+        let speed = match (player.swimming, sprinting) {
+            (false, false) => WALK,
+            (false, true) => SPRINT,
+            (true, false) => SWIM,
+            (true, true) => SWIM_FAST,
+        } * (1.0 + light + play.stat(Stat::Walk));
         let target = if working { Vec2::ZERO } else { input * speed };
-        let grip = if target == Vec2::ZERO { 16.0 } else { 11.0 };
+        let grip = match (player.swimming, target == Vec2::ZERO) {
+            (true, true) => 2.2,
+            (true, false) => 4.0,
+            (false, true) => 16.0,
+            (false, false) => 11.0,
+        };
         let velocity = player.velocity;
         player.velocity += (target - velocity) * (1.0 - (-grip * dt).exp());
     }
@@ -213,23 +267,49 @@ fn walk(
     for _ in 0..parts as usize {
         for axis in [Vec2::X, Vec2::Y] {
             let to = player.at + step * axis / parts;
-            if !map.grid.blocks(to.into(), BODY.0, BODY.1) {
+            let blocked = if player.swimming { map.grid.blocks_swimmer(to.into(), BODY.0) } else { map.grid.blocks(to.into(), BODY.0, BODY.1) };
+            if !blocked {
                 player.at = to;
             } else {
                 player.velocity *= Vec2::ONE - axis;
-                slide_around_corner(&map, &mut player, input, axis, dt);
+                if !player.swimming {
+                    slide_around_corner(&map, &mut player, input, axis, dt);
+                }
             }
         }
     }
 
-    player.stride += player.velocity.length() * dt;
-    if player.stride > 25.0 {
-        player.stride = 0.0;
-        fx.sounds.play_at(map.footstep(player.at), 0.5, 0.92 + 0.16 * fx.dice.0.unit());
-        if player.velocity.length() > 105.0 && player.dash_left <= 0.0 {
-            let heel = player.at - player.velocity.normalize() * 5.0;
-            fx.puff(Puff::Dust, heel, 1.0, 2);
+    if player.swimming && !map.grid.blocks(player.at.into(), BODY.0, BODY.1) {
+        player.swimming = false;
+        player.under = 0.0;
+        play.get_used_to("Swim");
+        fx.sounds.play_at("splash", 0.5, 1.2);
+        fx.puff(Puff::Water, player.at, 6.0, 14);
+        fx.squash(entity);
+    }
+    let speed = player.velocity.length();
+    if speed < STANDING {
+        player.stride = 0.1;
+        return;
+    }
+    let before = player.stride;
+    player.stride += speed * dt / if speed > RUNNING { RUN_CYCLE } else { WALK_CYCLE };
+    // A foot comes down at the start and in the middle.
+    if (before * 2.0).floor() != (player.stride * 2.0).floor() {
+        if player.swimming {
+            fx.sounds.play_at("splash", 0.16, 1.5 + 0.3 * fx.dice.0.unit());
+            fx.puff(Puff::Water, player.at, 1.0, 3);
+        } else if player.dash_left <= 0.0 {
+            fx.sounds.play_at(map.footstep(player.at), 0.5, 0.92 + 0.16 * fx.dice.0.unit());
+            if play.bather.is_dripping() {
+                fx.sounds.play_at("sink", 0.12, 1.5 + 0.4 * fx.dice.0.unit());
+            }
+            if speed > RUNNING {
+                let heel = player.at - player.velocity.normalize() * 5.0;
+                fx.puff(Puff::Dust, heel, 1.0, 2);
+            }
         }
+        player.stride %= 1.0;
     }
 }
 
@@ -251,34 +331,44 @@ fn slide_around_corner(map: &Map, player: &mut Player, input: Vec2, axis: Vec2, 
 }
 
 fn rest(mode: Res<State<Mode>>, player: Single<&Player>, mut time: ResMut<Time<Virtual>>, mut was: Local<bool>) {
-    let resting = player.resting && **mode == Mode::World;
+    let resting = player.rest.is_some_and(|rest| rest.flies) && **mode == Mode::World;
     if *was != resting {
         *was = resting;
         time.set_relative_speed(if resting { REST } else { 1.0 });
     }
 }
 
-fn look(play: Res<Play>, mode: Res<State<Mode>>, window: Single<&Window>, player: Single<(&Player, &mut Animation, &mut Transform)>) {
-    let (player, mut animation, mut transform) = player.into_inner();
+fn look(play: Res<Play>, mode: Res<State<Mode>>, window: Single<&Window>, player: Single<(&Player, &mut Animation, &mut Transform, &mut Sprite)>) {
+    let (player, mut animation, mut transform, mut sprite) = player.into_inner();
     let speed = player.velocity.length();
     let facing = player.facing;
-    let tag = match () {
-        _ if player.resting => "sit",
-        _ if player.cheer > 0.0 => "cheer",
-        _ if player.busy > 0.0 => facing.of(["work_down", "work_up", "work_left", "work_right"]),
-        _ if player.dash_left > 0.0 => facing.of(["dash_down", "dash_up", "dash_left", "dash_right"]),
-        _ if play.cup.is_some() && speed > 12.0 => facing.of(["carry_down", "carry_up", "carry_left", "carry_right"]),
-        _ if play.cup.is_some() => "carry_idle",
-        _ if speed > 105.0 => facing.of(["run_down", "run_up", "run_left", "run_right"]),
-        _ if speed > 12.0 => facing.of(["walk_down", "walk_up", "walk_left", "walk_right"]),
-        _ => facing.of(["idle", "idle_up", "idle_left", "idle_right"]),
-    };
-    match player.pose {
-        Some(frame) => animation.hold(facing.of(["work_down", "work_up", "work_left", "work_right"]), frame),
-        None => animation.play(tag),
+    let moves = speed > STANDING && *mode == Mode::World;
+    let steps = |animation: &mut Animation, tags| animation.hold(facing.of(tags), (player.stride.fract() * STEPS as f32) as usize);
+    match () {
+        _ if player.swimming && moves => animation.play(facing.of(["swim_down", "swim_up", "swim_left", "swim_right"])),
+        _ if player.swimming => animation.play("float"),
+        _ if player.rest.is_some() => animation.play(player.rest.map_or("sit", |rest| rest.pose)),
+        _ if player.cheer > 0.0 => animation.play("cheer"),
+        _ if player.pose.is_some() => animation.hold(facing.of(["work_down", "work_up", "work_left", "work_right"]), player.pose.unwrap_or(0)),
+        _ if player.busy > 0.0 && player.stoops => animation.play(facing.of(["crouch_down", "crouch_up", "crouch_left", "crouch_right"])),
+        _ if player.busy > 0.0 => animation.play(facing.of(["work_down", "work_up", "work_left", "work_right"])),
+        _ if player.dash_left > 0.0 => animation.play(facing.of(["dash_down", "dash_up", "dash_left", "dash_right"])),
+        _ if play.cup.is_some() && moves => steps(&mut animation, ["carry_down", "carry_up", "carry_left", "carry_right"]),
+        _ if play.cup.is_some() => animation.play("carry_idle"),
+        _ if moves && speed > RUNNING => steps(&mut animation, ["run_down", "run_up", "run_left", "run_right"]),
+        _ if moves => steps(&mut animation, ["walk_down", "walk_up", "walk_left", "walk_right"]),
+        _ => animation.play(facing.of(["idle", "idle_up", "idle_left", "idle_right"])),
     }
-    animation.speed = if speed > 12.0 && *mode == Mode::World { (speed / WALK).clamp(0.7, 1.35) } else { 1.0 };
-    transform.translation = snapped(place(player.at), &window);
+    animation.speed = if player.rest.is_some_and(|rest| rest.flies) { 1.0 / REST } else { 1.0 };
+    let wet = play.bather.wet;
+    sprite.color = Color::srgba(1.0 - 0.16 * wet, 1.0 - 0.06 * wet, 1.0, if player.under > 0.0 { 0.0 } else { 1.0 });
+    let left = player.hop.2.clamp(0.0, 1.0);
+    let (from, height, _) = player.hop;
+    let arc = height * 4.0 * left * (1.0 - left);
+    let at = player.at.lerp(from, left);
+    let up = player.offset.y + arc + player.rest.map_or(0.0, |rest| rest.height) * (1.0 - left);
+    let stands = place(player.at);
+    transform.translation = snapped(Vec3::new(at.x + player.offset.x, up - at.y, stands.z), &window);
 }
 
 /// Rounds to whole screen pixels, which keeps pixel art crisp while it moves smoothly.

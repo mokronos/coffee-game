@@ -2,9 +2,10 @@
 
 use bevy::{platform::collections::HashMap, prelude::*, sprite::Anchor};
 use coffee_sim::{
+    gear::{Part, edge},
     material::Material,
     skills::{Perk, Stat},
-    swing::{Arm, Block, Blow, Side, has_crystal},
+    swing::{Arm, Block, Blow, Grain, Hit, Side, has_crystal},
 };
 
 use crate::{
@@ -14,7 +15,7 @@ use crate::{
     fx::{Fading, Fx, Puff},
     interact::{Action, Offer},
     player::{Facing, Player},
-    world::{BUBBLE_LAYER, Map, Shows, SpotKind, place},
+    world::{BUBBLE_LAYER, Map, Shows, Spot, SpotKind, place},
 };
 
 const GOLD: Color = Color::srgb(1.0, 0.9, 0.54);
@@ -44,10 +45,26 @@ impl Job {
         }
     }
 
-    fn at(self, map: &Map) -> Vec2 {
+    fn spot(self, map: &Map) -> &Spot {
         match self {
-            Self::Tree(i) => map.spot(SpotKind::Tree, i).at(),
-            Self::Rock(i) => map.spot(SpotKind::Rock, i).at(),
+            Self::Tree(i) => map.spot(SpotKind::Tree, i),
+            Self::Rock(i) => map.spot(SpotKind::Rock, i),
+        }
+    }
+
+    fn at(self, map: &Map) -> Vec2 {
+        self.spot(map).at()
+    }
+
+    /// What it is made of.
+    fn material(self, map: &Map) -> Material {
+        self.spot(map).item.expect("the map says what trees and rocks are made of")
+    }
+
+    fn tool(self) -> Part {
+        match self {
+            Self::Tree(_) => Part::Axe,
+            Self::Rock(_) => Part::Pick,
         }
     }
 
@@ -78,7 +95,7 @@ enum Phase {
     Rest,
     Raise(Job, Arm),
     /// Coming down, once or twice.
-    Strike { job: Job, arm: Arm, time: f32, blows: u32, landed: bool },
+    Strike { job: Job, arm: Arm, time: f32, blows: u32, landed: bool, bounced: bool },
 }
 
 #[derive(Resource, Default)]
@@ -200,8 +217,11 @@ fn work(
     let near = offer.action.and_then(Job::of);
     if let Some(job) = near {
         let day = tools.day;
-        tools.blocks.entry(job).or_insert_with(|| Block::new((fx.dice.0.unit() * 1e6) as u64, matches!(job, Job::Rock(i) if has_crystal(i, day))));
+        tools.blocks.entry(job).or_insert_with(|| Block::new((fx.dice.0.unit() * 1e6) as u64, Grain::of(job.material(&map)), matches!(job, Job::Rock(i) if has_crystal(i, day))));
     }
+    tools.blocks.values_mut().for_each(|block| block.rest(dt));
+    let healed = |n: &Notch| tools.blocks.get(&Job::Tree(n.0)).is_some_and(|block| block.damage() == 0.0);
+    notches.iter().filter(|(_, n)| healed(n)).for_each(|(entity, _)| fx.commands.entity(entity).despawn());
     let held = controls.pressed(Control::Use) || mouse.pressed(MouseButton::Left);
     tools.fresh |= !held;
     player.pose = None;
@@ -226,10 +246,10 @@ fn work(
             tools.angle = SHOULDER + (BACK - SHOULDER) * (1.0 - (1.0 - arm.drawn()).powi(2)) - 45.0 * arm.tired() + shiver;
             player.pose = Some(0);
             if !held {
-                tools.phase = Phase::Strike { job: *job, arm: *arm, time: 0.0, blows: if arm.blow() == Blow::Double { 2 } else { 1 }, landed: false };
+                tools.phase = Phase::Strike { job: *job, arm: *arm, time: 0.0, blows: if arm.blow() == Blow::Double { 2 } else { 1 }, landed: false, bounced: false };
             }
         }
-        Phase::Strike { job, arm, time, blows, landed } => {
+        Phase::Strike { job, arm, time, blows, landed, bounced } => {
             *time += dt;
             let job = *job;
             player.pose = Some(if *landed { 2 } else { 1 });
@@ -247,20 +267,24 @@ fn work(
                     };
                     // The second blow is already counted in the first one.
                     let double = arm.blow() == Blow::Double;
-                    let soft = if double && *blows == 0 { false } else { block.strike(arm, from, play.stat(Stat::Strength)) };
+                    let mut soft = false;
+                    if !double || *blows == 1 {
+                        let hit = block.strike(arm, from, edge(play.gear(job.tool())) * (1.0 + play.stat(Stat::Strength)));
+                        (*bounced, soft) = (hit.bounced, hit.soft);
+                    }
                     let last = *blows == 0;
                     let (streak, done) = (block.streak, block.is_done());
-                    land(&mut fx, job, job.at(&map), from, double, soft);
+                    land(&mut fx, job, job.at(&map), from, double, Hit { soft, bounced: *bounced });
                     let entity = things.iter().find(|(_, s)| **s == job.shows()).map(|(entity, _)| entity);
                     if let Some(entity) = entity {
                         let lean = match from { Side::Left => -1.0, Side::Right => 1.0, _ => 0.5 };
                         fx.commands.entity(entity).insert(Wobble { age: 0.0, lean });
-                        if let Job::Tree(i) = job && from != Side::Behind && !(done && last) {
+                        if let Job::Tree(i) = job && from != Side::Behind && !*bounced && !(done && last) {
                             notches.iter().filter(|(_, n)| n.0 == i && n.1 == from).for_each(|(old, _)| fx.commands.entity(old).despawn());
                             notch(&mut fx, i, job.at(&map), from, block.cuts[from as usize] > 2);
                         }
                     }
-                    if double && last && !done {
+                    if double && last && !done && !*bounced {
                         fx.text(player.at, if streak > 1 { format!("x{streak}") } else { "Double!".into() }, GOLD);
                     }
                     if done && last {
@@ -273,8 +297,9 @@ fn work(
                     (*time, *landed) = (0.0, false);
                 }
             } else {
-                tools.angle = LANDED + (SHOULDER - LANDED) * (*time / RECOVER).min(1.0);
-                if *time > RECOVER {
+                let (up, seconds) = if *bounced { (BACK, 2.6 * RECOVER) } else { (SHOULDER, RECOVER) };
+                tools.angle = LANDED + (up - LANDED) * (1.0 - (1.0 - (*time / seconds).min(1.0)).powi(2));
+                if *time > seconds {
                     tools.phase = Phase::Rest;
                 }
             }
@@ -282,9 +307,15 @@ fn work(
     }
 }
 
-fn land(fx: &mut Fx, job: Job, at: Vec2, from: Side, double: bool, soft: bool) {
+fn land(fx: &mut Fx, job: Job, at: Vec2, from: Side, double: bool, hit: Hit) {
     let point = job.point(from);
     let chips = at + Vec2::X * point.x + Vec2::Y;
+    if hit.bounced {
+        fx.sounds.play("bounce");
+        fx.puff(Puff::Spark, chips, point.y, 5);
+        fx.shake.0 = fx.shake.0.max(0.4);
+        return;
+    }
     let (sound, puff) = match job {
         Job::Tree(_) => ("axe_hit", Puff::Chip),
         Job::Rock(_) => ("pick_hit", Puff::Shard),
@@ -294,7 +325,7 @@ fn land(fx: &mut Fx, job: Job, at: Vec2, from: Side, double: bool, soft: bool) {
     if let Job::Tree(_) = job {
         fx.puff(Puff::Leaf, at, 90.0, if double { 7 } else { 3 });
     }
-    if soft {
+    if hit.soft {
         fx.puff(Puff::Spark, chips, point.y, 12);
     }
     fx.shake.0 = fx.shake.0.max(if double { 0.36 } else { 0.2 });
@@ -313,10 +344,15 @@ fn notch(fx: &mut Fx, tree: usize, at: Vec2, from: Side, deep: bool) {
 
 fn finish(fx: &mut Fx, play: &mut Play, tools: &mut Tools, map: &Map, job: Job, from: Side, notches: &Query<(Entity, &Notch)>) {
     let Some(block) = tools.blocks.remove(&job) else { return };
+    play.get_used_to(match job {
+        Job::Tree(_) => "Fell",
+        Job::Rock(_) => "OpenRock",
+    });
     let at = job.at(map);
     match job {
         Job::Tree(i) => {
-            let haul = play.fell(i, block.score());
+            let material = job.material(map);
+            let haul = play.fell(i, material, block.score());
             let way = match from {
                 Side::Left => 1.0,
                 Side::Right => -1.0,
@@ -324,7 +360,7 @@ fn finish(fx: &mut Fx, play: &mut Play, tools: &mut Tools, map: &Map, job: Job, 
                 _ => -1.0,
             };
             notches.iter().filter(|(_, n)| n.0 == i).for_each(|(entity, _)| fx.commands.entity(entity).try_despawn());
-            let crown = fx.sheets.still("timber", 2);
+            let crown = fx.sheets.still(if material == Material::Wood { "timber" } else { material.id() }, 2);
             let pivot = Anchor(Vec2::new(45.5 / 92.0 - 0.5, CUT / 150.0 - 0.5));
             let transform = Transform::from_translation(place(at) + Vec3::new(-0.5, CUT, 0.06));
             fx.commands.spawn((Falling { at, way, angle: 0.03, speed: 0.0, down: 0.0, haul }, crown, pivot, transform));
@@ -333,7 +369,7 @@ fn finish(fx: &mut Fx, play: &mut Play, tools: &mut Tools, map: &Map, job: Job, 
         }
         Job::Rock(i) => {
             let ore = block.ore(play.knows_how(Perk::SoftStrike));
-            let haul = play.open_rock(i, ore, block.score());
+            let haul = play.open_rock(i, job.material(map), ore, block.score());
             fx.sounds.play("rock_break");
             fx.puff(Puff::Shard, at, 14.0, 34);
             fx.puff(Puff::Dust, at, 6.0, 16);
@@ -341,17 +377,17 @@ fn finish(fx: &mut Fx, play: &mut Play, tools: &mut Tools, map: &Map, job: Job, 
             if block.crystal && haul.iter().all(|h| h.0 != Material::Crystal) {
                 fx.text(at - Vec2::Y * 14.0, "The crystal broke", Color::srgb_u8(0xd9, 0xc8, 0xff));
             }
-            give(fx, at, &haul, |n| n as f32 * 44.0 - 22.0);
+            give(fx, play, at, &haul, |n| n as f32 * 44.0 - 22.0);
             tools.settling = 1.1;
         }
     }
 }
 
-fn give(fx: &mut Fx, at: Vec2, haul: &[(Material, u32)], x: impl Fn(usize) -> f32) {
+fn give(fx: &mut Fx, play: &mut Play, at: Vec2, haul: &[(Material, u32)], x: impl Fn(usize) -> f32) {
     fx.sounds.play("pickup");
     for (n, (material, amount)) in haul.iter().enumerate() {
         let at = at + Vec2::new(x(n), 0.0);
-        fx.icon(at, material.id());
+        play.find(*material, *amount, at.into());
         fx.text(at + Vec2::Y * 12.0, format!("+{amount} {}", material.name().to_lowercase()), GOLD);
     }
 }
@@ -367,7 +403,7 @@ fn wobble(mut commands: Commands, time: Res<Time>, mut shaken: Query<(Entity, &m
     }
 }
 
-fn fall(time: Res<Time>, mut trees: Query<(Entity, &mut Falling, &mut Transform)>, mut fx: Fx) {
+fn fall(time: Res<Time>, mut play: ResMut<Play>, mut trees: Query<(Entity, &mut Falling, &mut Transform)>, mut fx: Fx) {
     let dt = time.delta_secs();
     for (entity, mut tree, mut transform) in &mut trees {
         if tree.down > 0.0 {
@@ -390,7 +426,7 @@ fn fall(time: Res<Time>, mut trees: Query<(Entity, &mut Falling, &mut Transform)
                 fx.puff(Puff::Dust, at, 2.0, 5);
             }
             let way = tree.way;
-            give(&mut fx, tree.at, &tree.haul, |n| way * (40.0 + 44.0 * n as f32));
+            give(&mut fx, &mut play, tree.at, &tree.haul, |n| way * (40.0 + 44.0 * n as f32));
         }
         transform.rotation = Quat::from_rotation_z(-tree.way * tree.angle);
     }
@@ -430,6 +466,7 @@ fn mark(mode: Res<State<Mode>>, offer: Res<Offer>, tools: Res<Tools>, map: Res<M
 fn hold(
     time: Res<Time>,
     mode: Res<State<Mode>>,
+    play: Res<Play>,
     offer: Res<Offer>,
     mut tools: ResMut<Tools>,
     sheets: Res<Sheets>,
@@ -450,7 +487,8 @@ fn hold(
     visibility.set_if_neq(Visibility::Inherited);
     let left = player.facing == Facing::Left;
     let glints = matches!(&tools.phase, Phase::Raise(_, arm) if arm.glints());
-    *sprite = sheets.still("hand_tools", matches!(job, Job::Rock(_)) as usize);
+    let tier = play.gear(job.tool()).map_or(0, |g| g.metal as usize + 1);
+    *sprite = sheets.still("hand_tools", 2 * tier + matches!(job, Job::Rock(_)) as usize);
     sprite.flip_x = left;
     sprite.color = if glints { Color::srgb(2.6, 2.4, 1.8) } else { Color::WHITE };
     let way = if left { -1.0 } else { 1.0 };

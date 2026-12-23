@@ -7,7 +7,6 @@ use crate::{
     Mode, Play,
     chart::Minimap,
     guests::{Guest, Phase},
-    interact::Offer,
     games::CLOSE,
     player::Player,
     settings::Settings,
@@ -31,10 +30,9 @@ struct Clock;
 struct ClockIcon;
 #[derive(Component)]
 struct Coins;
+/// The keys, until they are known.
 #[derive(Component)]
-struct Prompt;
-#[derive(Component)]
-struct PromptPanel;
+struct Keys;
 #[derive(Component)]
 struct Advice;
 #[derive(Component)]
@@ -54,6 +52,8 @@ struct Unspent;
 
 const BANNER_SECONDS: f32 = 3.2;
 const FIRST_SECONDS: f32 = 5.0;
+/// For so many days the keys are written on the screen.
+const KEY_DAYS: u32 = 3;
 
 pub fn plugin(app: &mut App) {
     app.init_resource::<Goal>().add_systems(PostStartup, build).add_systems(Update, (aim, show, unspent, bags, tickets, announce.run_if(in_state(Mode::World)), hide));
@@ -85,14 +85,12 @@ fn build(mut commands: Commands, ui: Ui) {
         Node { position_type: PositionType::Absolute, top: px(14), left: px(0), width: percent(100), justify_content: JustifyContent::Center, column_gap: px(8), ..default() },
     ));
     commands.spawn((Hud, AdvicePanel, Node { position_type: PositionType::Absolute, top: px(92), left: px(18), max_width: px(440), padding: UiRect::axes(px(14), px(6)), ..default() }, BackgroundColor(SHADE), children![(Advice, ui.text("", 25.0, CREAM))]));
-    commands.spawn((Hud, Node { position_type: PositionType::Absolute, bottom: px(26), width: percent(100), justify_content: JustifyContent::Center, ..default() })).with_children(|row| {
-        row.spawn((PromptPanel, ui.frame(false), Node { padding: UiRect::axes(px(30), px(16)), ..default() })).with_child((Prompt, ui.text("", 32.0, CREAM)));
-    });
     commands.spawn((
         Hud,
+        Keys,
         Node { position_type: PositionType::Absolute, bottom: px(14), left: px(18), padding: UiRect::axes(px(12), px(4)), ..default() },
         BackgroundColor(SHADE),
-        children![ui.text("E use    J notebook    K skills    M map    B furnish    Esc menu", 22.0, SOFT)],
+        children![ui.text("E use    I backpack    J notebook    K skills    M map    B furnish    Esc menu", 22.0, SOFT)],
     ));
     commands.spawn((Hud, Node { position_type: PositionType::Absolute, top: px(150), width: percent(100), flex_direction: FlexDirection::Column, align_items: AlignItems::Center, ..default() })).with_children(|column| {
         column.spawn((Banner::default(), ui.text("", 54.0, Color::NONE), TextShadow { offset: Vec2::splat(4.0), color: Color::NONE }));
@@ -101,10 +99,10 @@ fn build(mut commands: Commands, ui: Ui) {
     });
 }
 
-fn hide(mode: Res<State<Mode>>, goal: Res<Goal>, mut parts: Query<(&mut Visibility, Has<Tickets>, Has<AdvicePanel>), Or<(With<Hud>, With<Minimap>)>>) {
+fn hide(mode: Res<State<Mode>>, play: Res<Play>, goal: Res<Goal>, mut parts: Query<(&mut Visibility, Has<Tickets>, Has<AdvicePanel>, Has<Keys>), Or<(With<Hud>, With<Minimap>)>>) {
     let working = **mode == Mode::Bench || CLOSE.contains(&mode);
-    for (mut visibility, tickets, advice) in &mut parts {
-        let visible = **mode == Mode::World && !(advice && goal.text.is_empty()) || tickets && working;
+    for (mut visibility, tickets, advice, keys) in &mut parts {
+        let visible = **mode == Mode::World && !(advice && goal.text.is_empty()) && !(keys && play.day > KEY_DAYS) || tickets && working;
         visibility.set_if_neq(if visible { Visibility::Inherited } else { Visibility::Hidden });
     }
 }
@@ -179,12 +177,10 @@ type Label<'w, 's, T> = Single<'w, 's, &'static mut Text, (With<T>, Without<Hud>
 
 fn show(
     play: Res<Play>,
-    offer: Res<Offer>,
     goal: Res<Goal>,
     ui: Ui,
-    mut texts: ParamSet<(Label<Clock>, Label<Coins>, Label<Prompt>, Label<Advice>)>,
+    mut texts: ParamSet<(Label<Clock>, Label<Coins>, Label<Advice>)>,
     mut icon: Single<&mut ImageNode, With<ClockIcon>>,
-    mut prompt: Single<&mut Visibility, With<PromptPanel>>,
     mut rolling: Local<f32>,
 ) {
     // The clock jumps in steps of ten minutes, which reads calmer.
@@ -198,9 +194,7 @@ fn show(
         *rolling = coins;
     }
     set_text(&mut texts.p1(), format!("{}", rolling.round()));
-    set_text(&mut texts.p2(), format!("E   {}", offer.label));
-    set_text(&mut texts.p3(), goal.text);
-    prompt.set_if_neq(if offer.action.is_some() { Visibility::Inherited } else { Visibility::Hidden });
+    set_text(&mut texts.p2(), goal.text);
     let wanted = ui.sheets.atlas("icons", if (6.0..19.0).contains(&play.hour) { "sun" } else { "moon" }).index;
     if let Some(atlas) = &mut icon.texture_atlas
         && atlas.index != wanted
@@ -214,7 +208,7 @@ fn bags(mut commands: Commands, play: Res<Play>, ui: Ui, bags: Single<Entity, Wi
     rows.extend(Variety::ALL.into_iter().filter(|&v| play.seeds(v) > 0).map(|v| (seed_icon(v), play.seeds(v).to_string())));
     rows.push(("charm".into(), format!("{:.0}", play.charm())));
     rows.extend(play.pantry.iter().map(|b| (bean_icon(b), format!("{}", b.amount))));
-    rows.extend(Material::ALL.into_iter().filter(|&m| play.materials(m) > 0).map(|m| (m.id().to_string(), play.materials(m).to_string())));
+    rows.extend(Material::ALL.into_iter().filter(|&m| play.carried(m) > 0).map(|m| (m.id().to_string(), play.carried(m).to_string())));
     if last.as_ref() == Some(&rows) {
         return;
     }

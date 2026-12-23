@@ -29,6 +29,29 @@ Decisions made by the player whose game this is. Check new work against them.
 - Upgrades make sense and are creative, never overpowered. Even with everything taken nothing is certain or free.
 - Pace, from a simulated sum over normal days: great tree level 3 on the first day, 10 after about five, 20 after two weeks, 40 after six weeks. A small tree is full after two weeks (brewing) to five (mining, washing).
 
+## Getting better things
+- No gates in words. Nothing ever says that a skill or a tool is too low. Hard things are hard in themselves: with the first tools they practically cannot be done, even by perfect hands, and the player finds out alone what is missing.
+- The player makes the better tools and machine parts at the forge, by hammering a glowing bar along a chalk line. Every metal has its own fire, and every fire its own wood, so that trees and ores pull each other along:
+
+| Step | What you have | What it opens |
+|---|---|---|
+| 1 | Old axe and pickaxe | Ordinary trees, copper rocks |
+| 2 | Copper, forged over a wood fire | A copper axe gets through ironbark, slowly |
+| 3 | Ironbark, which burns hot enough for iron | Iron tools, burrs, drum, boiler, pack frame |
+| 4 | Iron tools | Moonwood in the cloud forest, skystone on the moor |
+| 5 | Moonwood, which burns white | Star metal |
+
+- Hard trees and rocks close their cuts again. Too little force is lost for good, not merely slow.
+- The same goes for coffee. The most demanding drinks forgive nothing: poor beans, uneven grounds or too little steam show in the cup, and good hands do not make up for it.
+- Every part changes a simulation (how even the grounds are, how the drum spreads heat, how long the steam lasts) instead of adding a bonus to a score.
+
+## Carrying things
+- Nothing flies into an invisible bag. Logs, stones, ore and clay lie on the ground until they are packed. Only small things go into the pockets.
+- The backpack is set down and folds open. You lay things in by hand, they tumble and wedge, and what sticks out stays behind.
+- Better frames make it bigger and smoother: iron swings things in on a key, star picks them up while you walk.
+- The chests at the cafe and near the forge take everything. Workbenches use what is in them.
+- Still invisible: beans, cherries, milk, seeds and cups. Baskets and sacks for them are the next step.
+
 ## Belts (an experiment)
 - You lay a belt by walking: pick up the roll at a machine, and it rolls out behind you until you connect it to the next one. It costs wood and copper by length, and all of it comes back.
 - Belts lie on the ground, can be walked over, and carry what you really own in visible crates.
@@ -36,6 +59,14 @@ Decisions made by the player whose game this is. Check new work against them.
 
 ## Places
 - New areas are part of the one valley. They begin with a transition (the ground changes, the light, the sounds) and have their own trees and stones.
+
+## A world that answers
+- What looks usable is usable: sit on stumps and logs, lean on trees, swing, doze, ring, shake, light and put out, pet. Small finds and lines reward trying things, once.
+- The river can be swum in and dived in. Clothes get wet, drip and dry again, faster at a fire. It costs nothing.
+- What can be done shows as a small key right at the thing, never as a banner. Its words go away once they are familiar, and come back when you stand still for a moment. Things that are only for fun wait until you stop walking.
+- Each of the twelve small skill trees is a figure of its craft, like the constellations in Skyrim, with as many nodes as the figure needs. It takes on colour as it grows.
+- Bodies move as one piece: the hips carry the chest, feet stay where they touch the ground, and steps follow the real speed.
+- Wind is calm. Gusts wander across the valley, and plants lean with them instead of shaking on their own clocks.
 
 ## Guidance
 - The arrow to the next step is off by default and stays an option.

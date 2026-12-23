@@ -92,9 +92,9 @@ struct Firefly {
 }
 /// Wanders around its home in short trips.
 #[derive(Component)]
-struct Critter {
+pub struct Critter {
     home: Vec2,
-    at: Vec2,
+    pub at: Vec2,
     to: Vec2,
     rest: f32,
     kind: Kind,
@@ -104,6 +104,18 @@ enum Kind {
     Hen,
     Duck,
     Bird,
+}
+
+impl Critter {
+    pub fn is_tame(&self) -> bool {
+        self.kind == Kind::Hen
+    }
+
+    /// Stays where it is for a while.
+    pub fn enjoy(&mut self) {
+        self.rest = 5.0;
+        self.to = self.at;
+    }
 }
 
 pub fn plugin(app: &mut App) {
@@ -258,7 +270,14 @@ fn wander(
     let dt = time.delta_secs();
     for (mut critter, mut transform, mut animation, mut sprite) in &mut critters {
         let kind = critter.kind;
-        let scared = kind != Kind::Duck && player.at.distance(critter.at) < if kind == Kind::Bird { 34.0 } else { 16.0 };
+        // Whoever comes slowly may come close.
+        let reach = match (kind, player.velocity.length()) {
+            (Kind::Bird, speed) if speed > 95.0 => 40.0,
+            (Kind::Bird, speed) if speed > 20.0 => 22.0,
+            (Kind::Hen, speed) if speed > 95.0 => 18.0,
+            _ => 0.0,
+        };
+        let scared = player.at.distance(critter.at) < reach;
         critter.rest -= dt;
         if (critter.rest <= 0.0 || scared) && critter.to.distance(critter.at) < 1.0 {
             let away = if scared { (critter.at - player.at).normalize_or(Vec2::X) * 46.0 } else { Vec2::ZERO };

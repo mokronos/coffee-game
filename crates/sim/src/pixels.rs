@@ -56,3 +56,7 @@ pub fn noise(x: f32, y: f32) -> f32 {
     let row = |dy| at(0, dy) * (1.0 - u) + at(1, dy) * u;
     row(0) * (1.0 - v) + row(1) * v
 }
+
+pub fn blend(a: Tone, b: Tone, t: f32) -> Tone {
+    std::array::from_fn(|i| (a[i] as f32 + (b[i] as f32 - a[i] as f32) * t.clamp(0.0, 1.0)) as u8)
+}

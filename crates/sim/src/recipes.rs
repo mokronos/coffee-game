@@ -27,6 +27,8 @@ pub enum Drink {
     GreenLantern,
     ForestFog,
     LanternCoffee,
+    StillWater,
+    BlackHoney,
     /// Something without a name.
     House,
 }
@@ -90,6 +92,8 @@ pub struct Recipe {
     pub brewer: Brewer,
     pub wants: &'static [Want],
     pub worth: f32,
+    /// How clearly every flaw of the beans and the grounds comes through. Milk and spices hide a lot.
+    pub fuss: f32,
 }
 
 use Extra::*;
@@ -101,7 +105,7 @@ const fn espresso_and(more: Want, another: Want) -> [Want; 5] {
     [ESPRESSO[0], ESPRESSO[1], ESPRESSO[2], more, another]
 }
 
-pub const RECIPES: [Recipe; 18] = [
+pub const RECIPES: [Recipe; 20] = [
     Recipe {
         drink: Drink::Espresso,
         name: "Espresso",
@@ -113,6 +117,7 @@ pub const RECIPES: [Recipe; 18] = [
         brewer: Brewer::Machine,
         wants: &ESPRESSO,
         worth: 8.0,
+        fuss: 0.05,
     },
     Recipe {
         drink: Drink::Latte,
@@ -125,6 +130,7 @@ pub const RECIPES: [Recipe; 18] = [
         brewer: Brewer::Machine,
         wants: &espresso_and(About(Milk, 95.0, 160.0, 35.0), About(Foam, 0.18, 0.4, 0.14)),
         worth: 12.0,
+        fuss: 0.0,
     },
     Recipe {
         drink: Drink::Cappuccino,
@@ -137,6 +143,7 @@ pub const RECIPES: [Recipe; 18] = [
         brewer: Brewer::Machine,
         wants: &espresso_and(About(Milk, 80.0, 160.0, 35.0), About(Foam, 0.5, 0.78, 0.14)),
         worth: 13.0,
+        fuss: 0.0,
     },
     Recipe {
         drink: Drink::Cortado,
@@ -149,6 +156,7 @@ pub const RECIPES: [Recipe; 18] = [
         brewer: Brewer::Machine,
         wants: &espresso_and(About(Milk, 26.0, 52.0, 18.0), About(Foam, 0.0, 0.18, 0.14)),
         worth: 12.0,
+        fuss: 0.1,
     },
     Recipe {
         drink: Drink::Ristretto,
@@ -161,6 +169,7 @@ pub const RECIPES: [Recipe; 18] = [
         brewer: Brewer::Machine,
         wants: &[About(Size, 0.0, 0.22, 0.25), About(Spoons, 2.0, 3.2, 1.0), About(Coffee, 13.0, 23.0, 7.0)],
         worth: 10.0,
+        fuss: 0.2,
     },
     Recipe {
         drink: Drink::Americano,
@@ -173,6 +182,7 @@ pub const RECIPES: [Recipe; 18] = [
         brewer: Brewer::Machine,
         wants: &[ESPRESSO[0], ESPRESSO[1], ESPRESSO[2], Add(Water, 2, 3)],
         worth: 10.0,
+        fuss: 0.0,
     },
     Recipe {
         drink: Drink::SandCoffee,
@@ -185,6 +195,7 @@ pub const RECIPES: [Recipe; 18] = [
         brewer: Brewer::Pot,
         wants: &[About(Size, 0.0, 0.1, 0.22), About(Spoons, 0.7, 1.5, 0.9), About(Coffee, 45.0, 85.0, 30.0), About(Rises, 3.0, 3.0, 2.2), About(Boiled, 0.0, 0.8, 4.0), Add(Sugar, 0, 2)],
         worth: 13.0,
+        fuss: 0.1,
     },
     Recipe {
         drink: Drink::HandDrip,
@@ -197,6 +208,7 @@ pub const RECIPES: [Recipe; 18] = [
         brewer: Brewer::Filter,
         wants: &[About(Size, 0.37, 0.63, 0.25), About(Spoons, 1.9, 2.8, 1.1), About(Coffee, 135.0, 180.0, 45.0)],
         worth: 14.0,
+        fuss: 0.12,
     },
     Recipe {
         drink: Drink::IcedPhin,
@@ -209,6 +221,7 @@ pub const RECIPES: [Recipe; 18] = [
         brewer: Brewer::Filter,
         wants: &[First(SweetMilk), Add(SweetMilk, 1, 2), About(Size, 0.4, 0.75, 0.22), About(Spoons, 2.7, 3.9, 1.0), About(Coffee, 40.0, 85.0, 30.0), Add(Ice, 2, 4)],
         worth: 15.0,
+        fuss: 0.0,
     },
     Recipe {
         drink: Drink::PulledCoffee,
@@ -221,6 +234,7 @@ pub const RECIPES: [Recipe; 18] = [
         brewer: Brewer::Filter,
         wants: &[About(Size, 0.6, 1.0, 0.25), About(Spoons, 3.0, 5.0, 1.0), About(Coffee, 80.0, 145.0, 35.0), Add(SweetMilk, 1, 2), About(Froth, 0.55, 1.0, 0.45)],
         worth: 15.0,
+        fuss: 0.0,
     },
     Recipe {
         drink: Drink::CafeDeOlla,
@@ -233,6 +247,7 @@ pub const RECIPES: [Recipe; 18] = [
         brewer: Brewer::Pot,
         wants: &[About(Size, 0.75, 1.0, 0.25), About(Spoons, 1.8, 3.3, 1.0), About(Coffee, 120.0, 180.0, 40.0), Add(Cinnamon, 1, 2), Add(Sugar, 2, 3), About(Boiled, 3.0, 9.0, 4.0)],
         worth: 14.0,
+        fuss: 0.0,
     },
     Recipe {
         drink: Drink::Buna,
@@ -245,6 +260,7 @@ pub const RECIPES: [Recipe; 18] = [
         brewer: Brewer::Pot,
         wants: &[From(Variety::Cloud), About(Size, 0.37, 0.7, 0.2), About(Spoons, 1.8, 3.3, 1.0), About(Coffee, 100.0, 180.0, 40.0), About(Boiled, 0.6, 3.0, 2.5)],
         worth: 15.0,
+        fuss: 0.2,
     },
     Recipe {
         drink: Drink::Qishr,
@@ -257,6 +273,7 @@ pub const RECIPES: [Recipe; 18] = [
         brewer: Brewer::Pot,
         wants: &[Fruit(Form::Cherry), About(Coffee, 95.0, 180.0, 40.0), Add(Cinnamon, 1, 2), Add(Sugar, 0, 1), About(Boiled, 3.0, 11.0, 4.0)],
         worth: 13.0,
+        fuss: 0.0,
     },
     Recipe {
         drink: Drink::Shakerato,
@@ -269,6 +286,7 @@ pub const RECIPES: [Recipe; 18] = [
         brewer: Brewer::Machine,
         wants: &[ESPRESSO[0], ESPRESSO[1], ESPRESSO[2], Add(Sugar, 1, 2), Add(Ice, 2, 4), About(Froth, 0.55, 1.0, 0.45)],
         worth: 15.0,
+        fuss: 0.1,
     },
     Recipe {
         drink: Drink::Bombon,
@@ -281,6 +299,7 @@ pub const RECIPES: [Recipe; 18] = [
         brewer: Brewer::Machine,
         wants: &[First(SweetMilk), Add(SweetMilk, 1, 2), ESPRESSO[0], ESPRESSO[1], ESPRESSO[2]],
         worth: 13.0,
+        fuss: 0.0,
     },
     Recipe {
         drink: Drink::GreenLantern,
@@ -293,6 +312,7 @@ pub const RECIPES: [Recipe; 18] = [
         brewer: Brewer::Pot,
         wants: &[Fruit(Form::Unripe), About(Coffee, 95.0, 180.0, 40.0), Add(Flower, 1, 2), About(Steeped, 6.0, 16.0, 5.0), About(Boiled, 0.0, 0.3, 1.5)],
         worth: 20.0,
+        fuss: 0.0,
     },
     Recipe {
         drink: Drink::ForestFog,
@@ -305,6 +325,7 @@ pub const RECIPES: [Recipe; 18] = [
         brewer: Brewer::Filter,
         wants: &[From(Variety::Cloud), Add(Glowcap, 1, 2), About(Size, 0.37, 0.63, 0.25), About(Spoons, 1.7, 3.2, 1.0), About(Coffee, 75.0, 140.0, 35.0), About(Milk, 25.0, 90.0, 20.0), About(Foam, 0.45, 0.9, 0.2)],
         worth: 21.0,
+        fuss: 0.15,
     },
     Recipe {
         drink: Drink::LanternCoffee,
@@ -328,10 +349,42 @@ pub const RECIPES: [Recipe; 18] = [
             About(Boiled, 0.0, 0.8, 4.0),
         ],
         worth: 28.0,
+        fuss: 0.3,
+    },
+    Recipe {
+        drink: Drink::StillWater,
+        name: "Still water",
+        icon: "still_water",
+        origin: "Kyoto, or a dream of it",
+        source: Source::Friend("wren", 3),
+        told: "I drank it once and have tried to paint it ever since. You could see the bottom of the cup. You could see the bottom of everything. I don't think it can be made. Here.",
+        page: Page::Words("The wild one from the fog, hardly roasted at all.\nMore than for the garden, three spoons and a half, and as coarse as that. A small glass.\n\nIt hides nothing. One speck of dust and it is a puddle. One bad bean and it is a puddle that knows it."),
+        brewer: Brewer::Filter,
+        wants: &[From(Variety::Cloud), Roast(RoastLevel::Light), About(Size, 0.37, 0.63, 0.2), About(Spoons, 3.2, 4.0, 0.7), About(Coffee, 95.0, 130.0, 30.0)],
+        worth: 46.0,
+        fuss: 1.0,
+    },
+    Recipe {
+        drink: Drink::BlackHoney,
+        name: "Black honey",
+        icon: "black_honey",
+        origin: "Nobody admits it",
+        source: Source::Friend("marlo", 3),
+        told: "Ship's engineer made it. On the ship's boiler. Four spoons of dust, and it still ran, slow as honey. No kitchen machine holds out that long. His did.",
+        page: Page::Words("Dust. Four spoons. Pressed flat.\nThen push, and keep pushing. It comes in a thread. Do not stop when it gets heavy.\nA third of a glass.\nNeeds a boiler with long breath."),
+        brewer: Brewer::Machine,
+        wants: &[About(Size, 0.0, 0.13, 0.12), About(Spoons, 3.5, 4.6, 0.6), About(Coffee, 26.0, 40.0, 9.0)],
+        worth: 38.0,
+        fuss: 0.6,
     },
 ];
 
 impl Recipe {
+    /// What is left of a cup when its flaws come through.
+    fn shows(&self, purity: f32) -> f32 {
+        purity.clamp(0.0, 1.0).powf(3.0 * self.fuss)
+    }
+
     pub fn pieces(&self) -> u8 {
         if let Source::Hidden(pieces) = self.source { pieces } else { 1 }
     }
@@ -421,7 +474,11 @@ impl Cup {
     pub fn name(&self) -> (Drink, f32) {
         let best = RECIPES.iter().filter_map(|r| Some((r, self.likeness(r)?))).max_by(|a, b| a.1.total_cmp(&b.1));
         let care = self.care();
-        best.map_or((Drink::House, 0.45 * care), |(recipe, likeness)| (recipe.drink, likeness * (0.4 + 0.6 * care)))
+        best.map_or((Drink::House, 0.45 * care), |(recipe, likeness)| (recipe.drink, likeness * (0.4 + 0.6 * care) * recipe.shows(self.purity())))
+    }
+
+    fn purity(&self) -> f32 {
+        self.coffee.map_or(0.0, |c| c.charge.purity())
     }
 
     fn care(&self) -> f32 {
@@ -469,6 +526,14 @@ impl Cup {
                 Brewer::Filter => "Half of the coffee never met the water.",
             }));
         }
+        let clear = recipe.shows(self.purity());
+        if clear < 0.8 {
+            notes.push((clear, if coffee.charge.even < coffee.charge.quality {
+                "Cloudy. There is dust among the grounds, and this coffee hides nothing."
+            } else {
+                "The beans have small flaws, and this coffee hides nothing."
+            }));
+        }
         if self.milk > 8.0 && self.milk_care < 0.6 {
             notes.push((self.milk_care, "The milk is coarse, or not quite warm, or too hot."));
         }
@@ -489,7 +554,7 @@ mod tests {
     /// A cup made exactly as the recipe wants it.
     fn ideal(recipe: &Recipe) -> Cup {
         let mut cup = Cup { milk_care: 1.0, ..Default::default() };
-        let mut charge = Charge { variety: Variety::Valley, form: Form::Roasted(RoastLevel::Medium), quality: 1.0, size: 0.0, spoons: 2.0 };
+        let mut charge = Charge { variety: Variety::Valley, form: Form::Roasted(RoastLevel::Medium), quality: 1.0, size: 0.0, spoons: 2.0, even: 1.0 };
         let mut brewed = Brewed { charge, brewer: recipe.brewer, ml: 0.0, care: 1.0, rises: 0, boiled: 0.0, steeped: 0.0, extras: Extras::default() };
         for want in recipe.wants {
             match *want {
@@ -550,5 +615,18 @@ mod tests {
         let mut stirred = ideal(Drink::Bombon.recipe().unwrap());
         (stirred.first, stirred.extras) = (stirred.extras, stirred.first);
         assert_eq!(stirred.name().0, Drink::House);
+    }
+
+    #[test]
+    fn a_simple_coffee_forgives_flaws_that_ruin_a_demanding_one() {
+        let flawed = |drink: Drink, quality, even| {
+            let mut cup = ideal(drink.recipe().unwrap());
+            let charge = &mut cup.coffee.as_mut().unwrap().charge;
+            (charge.quality, charge.even) = (quality, even);
+            cup.name().1
+        };
+        assert!(flawed(Drink::Latte, 0.6, 0.7) > 0.95);
+        assert!(flawed(Drink::StillWater, 0.75, 0.68) < 0.2);
+        assert!(flawed(Drink::StillWater, 0.96, 0.98) > 0.8);
     }
 }

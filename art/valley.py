@@ -2,15 +2,14 @@
 import math
 import random
 
-from nature import _canopy, _shadow
+from nature import _canopy, _shadow, bent
 from px import Canvas, ramp, steam
 from town import GLOW, TAU, _beam, _planks, _shingles, _window
 
 
 def birch_tree():
     """White bark, airy crown."""
-    def frame(f, n):
-        t = TAU * f / n
+    def frame(t):
         c = Canvas(64, 96)
         _shadow(c, 32, 90, 16, 4)
         tr = Canvas(64, 96)
@@ -29,7 +28,7 @@ def birch_tree():
         moved = [(round(x + rnd.randint(-1, 1) + math.sin(t + i * 0.8) * (1.8 - y / 50)), round(y + 0.6 * math.sin(t + i * 1.7)), r) for i, (x, y, r) in enumerate(blobs)]
         _canopy(c, moved, "birch", 12)
         return c
-    return {"sway": (6, [frame(f, 8) for f in range(8)])}
+    return {"sway": bent(frame)}
 
 
 def stump():
@@ -346,11 +345,10 @@ def pot_shelf():
 
 
 def scarecrow():
-    frames = []
-    for f in range(8):
+    def frame(t):
         c = Canvas(44, 60)
         _shadow(c, 22, 56, 9, 2.5)
-        s = math.sin(TAU * f / 8)
+        s = math.sin(t)
         b = Canvas(44, 60)
         b.rect(21, 26, 3, 30, "wood2"); b.rect(5, 25, 34, 3, "wood3")
         for y in range(23, 42):
@@ -365,8 +363,8 @@ def scarecrow():
         b.rect(9, 11, 27, 2, "gold1"); b.rect(15, 5, 14, 6, "gold2"); b.rect(15, 10, 14, 1, "red2")
         c.blit(b.outline())
         c.px(19, 16, "ink"); c.px(25, 16, "ink"); c.rect(19, 19, 7, 1, "wood1"); c.px(20, 20, "wood1"); c.px(24, 20, "wood1"); c.rect(17, 18, 1, 1, "red4"); c.rect(27, 18, 1, 1, "red4")
-        frames.append(c)
-    return {"sway": (6, frames)}
+        return c
+    return {"sway": bent(frame)}
 
 
 def hay():

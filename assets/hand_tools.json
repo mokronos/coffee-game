@@ -19,12 +19,72 @@
     "h": 26
    },
    "duration": 1000
+  },
+  {
+   "filename": "hand_tools 2.aseprite",
+   "frame": {
+    "x": 48,
+    "y": 0,
+    "w": 24,
+    "h": 26
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "hand_tools 3.aseprite",
+   "frame": {
+    "x": 72,
+    "y": 0,
+    "w": 24,
+    "h": 26
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "hand_tools 4.aseprite",
+   "frame": {
+    "x": 96,
+    "y": 0,
+    "w": 24,
+    "h": 26
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "hand_tools 5.aseprite",
+   "frame": {
+    "x": 120,
+    "y": 0,
+    "w": 24,
+    "h": 26
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "hand_tools 6.aseprite",
+   "frame": {
+    "x": 144,
+    "y": 0,
+    "w": 24,
+    "h": 26
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "hand_tools 7.aseprite",
+   "frame": {
+    "x": 168,
+    "y": 0,
+    "w": 24,
+    "h": 26
+   },
+   "duration": 1000
   }
  ],
  "meta": {
   "image": "hand_tools.png",
   "size": {
-   "w": 48,
+   "w": 192,
    "h": 26
   },
   "scale": "1",
@@ -32,7 +92,7 @@
    {
     "name": "tools",
     "from": 0,
-    "to": 1,
+    "to": 7,
     "direction": "forward"
    }
   ]

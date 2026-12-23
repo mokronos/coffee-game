@@ -6,17 +6,21 @@ use coffee_sim::{
     guide::Place,
     map::Grid,
     material::Material,
+    pack::Loose,
+    pastimes::Thing,
 };
 use serde::Deserialize;
 
 use crate::{
     Mode, Play,
     anim::{Animation, Sheets, picture},
-    fx::{Fx, Puff},
+    fx::{Fx, Puff, Squash},
+    games::Smithing,
     player::Player,
     sky::Lamp,
     sound::{Loops, Mood},
     tools::Tools,
+    touch::Placed,
 };
 
 #[derive(Deserialize)]
@@ -96,6 +100,9 @@ pub enum SpotKind {
     Rock,
     /// The hot spring.
     Spring,
+    Forge,
+    /// A chest that takes whatever is in the pack.
+    Store,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -129,6 +136,8 @@ pub struct Map {
     pub spots: Vec<Spot>,
     pub areas: Vec<Area<'static>>,
     pub critters: Vec<(&'static str, f32, f32)>,
+    /// Everything that can be touched just for fun.
+    pub things: Vec<Placed>,
     /// Seats at the tables that stand in the cafe right now.
     pub seats: Vec<Vec2>,
     rows: Vec<&'static str>,
@@ -163,6 +172,7 @@ impl Map {
             Place::Wheel => (SpotKind::Wheel, 0),
             Place::Kiln => (SpotKind::Kiln, 0),
             Place::Workbench => (SpotKind::Workbench, 0),
+            Place::Forge => (SpotKind::Forge, 0),
             Place::Stones => (SpotKind::Stones, 0),
         };
         self.spot(kind, index).stand()
@@ -206,6 +216,7 @@ pub enum Shows {
     Sign,
     Find(usize, Material),
     Kiln,
+    Forge,
     Stone(usize),
     /// A handmade cup on the wall.
     Cup(usize),
@@ -251,7 +262,7 @@ pub fn place(at: Vec2) -> Vec3 {
 }
 
 pub fn plugin(app: &mut App) {
-    app.add_systems(Startup, build).add_systems(Update, (show_state, thin_canopies, crawl, hum, rustle)).add_systems(Update, furnish.run_if(resource_changed::<Play>));
+    app.add_systems(Startup, build).add_systems(Update, (show_state, thin_canopies, crawl, hum, rustle, strew)).add_systems(Update, furnish.run_if(resource_changed::<Play>));
 }
 
 fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) {
@@ -263,6 +274,7 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) 
         counts[kind] += 1;
         counts[kind] - 1
     };
+    let mut things = Vec::new();
     for (i, prop) in world.props.iter().enumerate() {
         let at = Vec2::new(prop.x, prop.y);
         let mut transform = Transform::from_translation(place(at));
@@ -275,6 +287,9 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) 
             Some(tag) => commands.spawn((sheets.looping_from(prop.sheet, tag, i as f32 * 0.37), transform)),
             None => commands.spawn((sheets.still(prop.sheet, prop.frame.unwrap_or(0)), Anchor::BOTTOM_CENTER, transform)),
         };
+        if let Some(thing) = Thing::of(prop.sheet) {
+            things.push(Placed { thing, at, entity: entity.id(), tag: prop.tag.unwrap_or("") });
+        }
         if let Some(upgrade) = prop.upgrade {
             entity.insert(Shows::Owned(upgrade));
         }
@@ -296,14 +311,15 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) 
             "standing_stone" => _ = entity.insert(Shows::Stone(next(5))),
             "rake_beetle" => _ = entity.insert(Shows::Beetle),
             "kiln" => _ = entity.insert(Shows::Kiln),
+            "forge" => _ = entity.insert(Shows::Forge),
             "bush" => _ = entity.insert(Shrub { at, inside: false }),
             "chalkboard" => _ = entity.insert(Shows::Sign),
             "water_mill" => _ = entity.insert(Station::Mill),
             "roaster" => _ = entity.insert(Station::Roaster),
             "grinder" => _ = entity.insert(Station::Grinder),
             "espresso_machine" => _ = entity.insert(Station::Espresso),
-            "ore_rock" => _ = entity.insert(Shows::Ore(next(6))),
-            "timber" => _ = entity.insert((Shows::Timber(next(7)), Canopy { at, size: sheets.size("timber") })),
+            "ore_rock" | "iron_rock" | "sky_rock" => _ = entity.insert(Shows::Ore(next(6))),
+            "timber" | "ironbark" | "moonwood" => _ = entity.insert((Shows::Timber(next(7)), Canopy { at, size: sheets.size(prop.sheet) })),
             "light_shaft" => _ = entity.insert(Shows::Sunbeam),
             "oak" | "birch" | "birch_tree" | "maple" | "blossom" | "pine" | "cedar" | "willow" | "moor_pine" | "poplar" | "cypress" | "fruit_tree" | "hollow_oak" | "arch" | "swing" | "crane" => {
                 entity.insert(Canopy { at, size: sheets.size(prop.sheet) });
@@ -311,7 +327,7 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) 
             _ => {}
         }
     }
-    for spot in &world.spots {
+    for spot in world.spots.iter().filter(|s| s.kind == SpotKind::Forage) {
         if let Some(item) = spot.item {
             let transform = Transform::from_translation(place(spot.at()));
             commands.spawn((Shows::Find(spot.index, item), sheets.looping_from("forage", item.id(), spot.index as f32 * 0.4), transform));
@@ -333,6 +349,7 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) 
         spots: world.spots,
         areas: world.areas,
         critters: world.critters,
+        things,
         seats: Vec::new(),
         rows: world.walls,
     });
@@ -401,6 +418,7 @@ fn show_state(
     tools: Res<Tools>,
     mode: Res<State<Mode>>,
     time: Res<Time>,
+    smithing: Option<Res<Smithing>>,
     mut commands: Commands,
     mut things: Query<(Entity, &Shows, &mut Sprite, &mut Visibility, Option<&mut Animation>, Option<&Lamp>)>,
 ) {
@@ -444,6 +462,11 @@ fn show_state(
                     animation.play(if play.kiln.is_burning() { "fire" } else { "cold" });
                 }
             }
+            Shows::Forge => {
+                if let Some(mut animation) = animation {
+                    animation.play(if smithing.as_ref().is_some_and(|s| s.day == play.day) { "fire" } else { "cold" });
+                }
+            }
             Shows::Stone(i) => {
                 let lit = i < play.granted.len();
                 if let Some(mut animation) = animation {
@@ -481,6 +504,25 @@ fn show_state(
             atlas.index = frame;
         }
     }
+}
+
+/// What waits on the ground until somebody packs it.
+fn strew(mut commands: Commands, play: Res<Play>, sheets: Res<Sheets>, mut shown: Local<Vec<(Loose, Entity)>>) {
+    if shown.iter().map(|(l, _)| l).eq(&play.loose) {
+        return;
+    }
+    let mut old = std::mem::take(&mut *shown);
+    for &loose in &play.loose {
+        let entity = match old.iter().position(|(l, _)| *l == loose) {
+            Some(i) => old.swap_remove(i).1,
+            None => {
+                let transform = Transform::from_translation(place(Vec2::new(loose.x, loose.y)));
+                commands.spawn((sheets.tagged("pack_things", loose.what.id()), Anchor(Vec2::new(0.0, -0.25)), transform, Squash::default())).id()
+            }
+        };
+        shown.push((loose, entity));
+    }
+    old.into_iter().for_each(|(_, entity)| commands.entity(entity).despawn());
 }
 
 /// The rake beetle walks up and down along the beds.

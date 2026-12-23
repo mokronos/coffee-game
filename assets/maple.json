@@ -8,7 +8,7 @@
     "w": 72,
     "h": 88
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "maple 1.aseprite",
@@ -18,7 +18,7 @@
     "w": 72,
     "h": 88
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "maple 2.aseprite",
@@ -28,7 +28,7 @@
     "w": 72,
     "h": 88
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "maple 3.aseprite",
@@ -38,7 +38,7 @@
     "w": 72,
     "h": 88
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "maple 4.aseprite",
@@ -48,7 +48,7 @@
     "w": 72,
     "h": 88
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "maple 5.aseprite",
@@ -58,7 +58,7 @@
     "w": 72,
     "h": 88
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "maple 6.aseprite",
@@ -68,23 +68,13 @@
     "w": 72,
     "h": 88
    },
-   "duration": 167
-  },
-  {
-   "filename": "maple 7.aseprite",
-   "frame": {
-    "x": 504,
-    "y": 0,
-    "w": 72,
-    "h": 88
-   },
-   "duration": 167
+   "duration": 0
   }
  ],
  "meta": {
   "image": "maple.png",
   "size": {
-   "w": 576,
+   "w": 504,
    "h": 88
   },
   "scale": "1",
@@ -92,7 +82,7 @@
    {
     "name": "sway",
     "from": 0,
-    "to": 7,
+    "to": 6,
     "direction": "forward"
    }
   ]

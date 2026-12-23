@@ -98,7 +98,7 @@ fn point(
     pointer: Single<(&mut Transform, &mut Visibility, &mut Sprite), With<Pointer>>,
 ) {
     let (mut transform, mut visibility, mut sprite) = pointer.into_inner();
-    let way = goal.at.map(|at| at - player.at).filter(|way| way.length() > 95.0 && **mode == Mode::World && !player.resting);
+    let way = goal.at.map(|at| at - player.at).filter(|way| way.length() > 95.0 && **mode == Mode::World && player.rest.is_none());
     visibility.set_if_neq(if way.is_some() { Visibility::Inherited } else { Visibility::Hidden });
     let Some(way) = way else { return };
     let eighth = std::f32::consts::FRAC_PI_4;

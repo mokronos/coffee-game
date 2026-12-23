@@ -565,12 +565,34 @@ def rock_break(r):
     return sequence(1.0, (0, thud(r, 74, 0.07, 0.4), 1.4), (0, burst(r, 0.3, 300, 2400, 0.002, 0.05, 0.7)), (0.03, rubble, 0.7))
 
 
+def bounce(r):
+    """A blade that finds nothing to bite."""
+    steel = modes(r, 0.7, [2080, 2870, 4120, 1310], [1, 0.6, 0.25, 0.5], [0.16, 0.1, 0.05, 0.08])
+    return sequence(0.8, (0, knock(r, 300, 0.02, 0.8), 0.7), (0, steel, 0.5), (0.05, modes(r, 0.4, [2110, 2900], [1, 0.5], [0.08, 0.05]), 0.18))
+
+
+def anvil(r):
+    ring = modes(r, 0.8, [940, 1720, 2650, 3480], [1, 0.55, 0.3, 0.12], [0.16, 0.11, 0.06, 0.03])
+    return sequence(0.9, (0, thud(r, 105, 0.04), 1.0), (0, ring, 0.32), (0, knock(r, 190, 0.03, 0.8), 0.6), (0.11, modes(r, 0.4, [960, 1750], [1, 0.4], [0.08, 0.05]), 0.07))
+
+
+def anvil_cold(r):
+    ring = modes(r, 1.2, [1480, 2230, 3310, 4400], [1, 0.7, 0.4, 0.2], [0.34, 0.24, 0.12, 0.05])
+    return sequence(1.3, (0, knock(r, 260, 0.02, 0.8), 0.6), (0, ring, 0.5), (0.0, burst(r, 0.03, 1500, 4500, 0.0005, 0.005), 0.4))
+
+
+def quench(r):
+    hiss = sweep(r, glide([(0, 1900), (0.4, 1500), (1.6, 700)], 1.6), 0.8) * bump(samples(1.6), 0.08, 0.6)
+    boiling = grains(r, 1.4, 45, lambda: burst(r, 0.03, 400, 1500, 0.002, 0.008), lambda x: (1 - x) ** 1.4)
+    return sequence(1.8, (0, thud(r, 130, 0.05), 0.7), (0.03, hiss, 0.8), (0.05, boiling, 0.35))
+
+
 EFFECTS = {f.__name__: f for f in (
     step_grass, step_stone, step_wood, step_dirt, dash, water_pour, plant, dig, pickup, pop, pick_bad, wash_bean, crack, tamp,
     rake, spread, success, dull, coin, doorbell, sip, purr, chicken, bird_flap, ui_move, ui_yes, ui_no, page, kiln_light,
     kiln_open, saw, hammer_good, hammer_bad, place, lift, sign_flip, sleep, wake, quest, wish, sit, splash, machine,
     drip, foam_rise, boil_over, lever, ice, sugar, spice, squirt, dial, cup_down, pour_out, sink, rustle, paper_found, discover,
-    axe_hit, pick_hit, glint, tree_creak, tree_fall, rock_break)}
+    axe_hit, pick_hit, glint, tree_creak, tree_fall, rock_break, bounce, anvil, anvil_cold, quench)}
 EFFECTS |= {f"star{i + 1}": star(midi, 3 if i == 4 else 0) for i, midi in enumerate((74, 76, 78, 81, 86))}
 EFFECTS |= {"talk_low": talk(155, 0.9), "talk_mid": talk(235, 1.05), "talk_high": talk(345, 1.2)}
 LOOPS = {f.__name__: f for f in (grind, brew, milk, roast_fire, mill_wheel, wheel_spin, kettle_pour, pull_pour, boil, steam_wand)}

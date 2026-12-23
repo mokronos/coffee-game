@@ -1,11 +1,15 @@
 """Everyone in the valley, drawn from one rig: parts are ASCII, looks are palettes plus extras."""
 import math
 
+import numpy as np
+
 from px import Canvas
-from sprites import ARM, HEAD_BLINK, HEAD_DOWN, HEAD_SIDE, HEAD_UP, K, LEG, LEG_SIDE, TORSO_DOWN, TORSO_SIDE, TORSO_UP
+from sprites import HEAD_BLINK, HEAD_DOWN, HEAD_SIDE, HEAD_UP, K, TORSO_DOWN, TORSO_SIDE, TORSO_UP
 
 TAU = 2 * math.pi
 W, H = 32, 40
+# the row under the soles, and the one where the water starts for a swimmer
+FLOOR, SURFACE = 37, 34
 HAIR = {
     "auburn": None, "black": ("1c1a2b", "2c2a40", "45425f", "6a6788"), "brown": ("32201f", "4f3129", "704738", "94654a"),
     "blond": ("8a5a2c", "c08a3a", "e6b95a", "f8e08c"), "grey": ("5b5a70", "85849a", "b2b1c0", "dddce4"), "white": ("8d8ba2", "bab9c8", "dedde6", "fafafa"),
@@ -135,126 +139,293 @@ def _coat(c, look, view, x, y, stride):
     c.blit(p.outline())
 
 
-def person(look, view, stride=0.0, lift=(0, 0), bob=0, lean=0, blink=False, arms=None, sit=False):
-    """stride -1..1 swings the limbs; lift raises the left and right foot; arms overrides (left dy, right dy, forward)."""
-    key = _key(look)
+HANG = ((0, 0), (0, 0))
+STAND = ((0, 0), (0, 0))
+
+
+def _limb(path, width, fill, shade, tip=None):
+    """A tube of cloth along the path, darker on its right side, with something else at its end."""
     c = Canvas(W, H)
-    c.ellipse(15.5, 37.5, 7.6, 2, "2b1a24")
-    c.a[c.a[:, :, 3] > 0, 3] = 80
-    y = 8 + bob
-    hop = min(0, bob + 1) if arms else 0
-    if view in ("down", "up"):
-        if not sit:
-            for side, x, up in ((1, 11, lift[0]), (-1, 16, lift[1])):
-                c.ascii(x, 33 - up + hop, LEG, key, flip=side < 0)
-        else:
-            c.ascii(11, 31, LEG, key); c.ascii(16, 31, LEG, key, flip=True)
-        left, right = (-round(2 * stride), round(2 * stride)) if arms is None else arms[:2]
-        c.ascii(10, 18 + y, TORSO_DOWN if view == "down" else TORSO_UP, key) if look.get("coat") else None
-        _coat(c, look, view, 10, 18 + y, stride) if look.get("coat") else None
-        c.ascii(8, 18 + y + left, ARM, key); c.ascii(20, 18 + y + right, ARM, key, flip=True)
-        c.ascii(10, 18 + y, TORSO_DOWN if view == "down" else TORSO_UP, key) if not look.get("coat") else None
-        c.ascii(9, 4 + y + (1 if lean else 0), {"down": HEAD_BLINK if blink else HEAD_DOWN, "up": HEAD_UP}[view], key)
-        _extras(c, look, view, 9, 4 + y + (1 if lean else 0), key)
-    else:
-        for s, up in ((-stride, lift[1]), (stride, lift[0])):
-            c.ascii(13 + round(4 * s), 33 - up, LEG_SIDE, key)
-        if lean > 2:  # a deep lunge needs hips between the trailing leg and the body
-            c.rect(12, 31 + bob // 2, 5 + lean, 3, key["n"]); c.rect(11, 34 + bob // 2, 5 + lean, 1, "ink")
-        fx = lean
-        back, front = (13 + round(4 * stride), 13 - round(4 * stride)) if arms is None else (13 + arms[2], 13 + arms[2])
-        dy = 0 if arms is None else arms[0]
-        if arms is None:
-            c.ascii(back + fx, 19 + y, ARM, key)
-        c.ascii(10 + fx, 18 + y, TORSO_SIDE, key)
-        _coat(c, look, view, 10 + fx, 18 + y, stride) if look.get("coat") else None
-        c.ascii(front + fx, 19 + y + dy, ARM, key)
-        c.ascii(8 + round(fx * 1.6), 4 + y, HEAD_SIDE, key)
-        _extras(c, look, view, 8 + round(fx * 1.6), 4 + y, key)
+    for (x0, y0), (x1, y1) in zip(path, path[1:]):
+        steps = max(1, math.ceil(2 * max(abs(x1 - x0), abs(y1 - y0))))
+        for i in range(steps + 1):
+            c.rect(round(x0 + (x1 - x0) * i / steps), round(y0 + (y1 - y0) * i / steps), width, 2, fill)
+    filled = c.a[:, :, 3] > 0
+    for y, x in zip(*np.nonzero(filled)):
+        if x + 1 >= W or not filled[y, x + 1]:
+            c.px(x, y, shade)
+    if tip:
+        x, y = (round(v) for v in path[-1])
+        c.rect(x, y + (path[-1][1] >= path[0][1]), 2, 1, tip[0]); c.px(x + 1, y + (path[-1][1] >= path[0][1]), tip[1])
     return c
 
 
-def _cycle(look, view, n, swing, hop, lean=0):
+def _knee(hip, ankle, bone):
+    """Where a leg bends: always forwards, which is to the right."""
+    dx, dy = ankle[0] - hip[0], ankle[1] - hip[1]
+    far = max(0.01, math.hypot(dx, dy))
+    out = math.sqrt(max(0, bone * bone - far * far / 4))
+    return (hip[0] + dx / 2 + out * dy / far, hip[1] + dy / 2 - out * dx / far)
+
+
+def _leg_side(x, hip, fwd, up, key, far):
+    cloth, shade = (key["N"], key["N"]) if far else (key["n"], key["N"])
+    ankle = (x + fwd, FLOOR - 3 - up)
+    c = _limb([(x, hip), _knee((x, hip), ankle, 3.3), ankle], 3, cloth, shade)
+    toe, sole = round(ankle[0]), round(FLOOR - 1 - up)
+    tips = up > 1 and fwd < 0  # the heel comes up first
+    c.rect(toe, sole - (2 if tips else 1), 3, 2, key["O"]); c.rect(toe + 1, sole - 1, 3, 1, key["O"]); c.rect(toe + (1 if tips else 0), sole, 3 if tips else 4, 1, key["o"])
+    return c.outline()
+
+
+def _leg_front(x, hip, near, up, key):
+    """near is 1 for the foot in front and -1 for the one behind, as seen by the viewer."""
+    c = Canvas(W, H)
+    sole = FLOOR - 1 + round(0.8 * near - up)
+    boot = 3 if near > 0.4 else 2
+    c.rect(x, hip, 3, max(1, sole - boot + 1 - hip), key["n"]); c.rect(x + 2, hip, 1, max(1, sole - boot + 1 - hip), key["N"])
+    c.rect(x, sole - boot + 1, 3, boot, key["O"]); c.rect(x, sole, 3, 1, key["o"])
+    return c.outline()
+
+
+def _sheared(rows, lean):
+    """Leans the upper body forward without moving the hips."""
+    wide = len(rows[0]) + lean
     out = []
-    for f in range(n):
-        a = TAU * f / n
-        lift = (round(max(0, math.cos(a)) * hop), round(max(0, -math.cos(a)) * hop))
-        out.append(person(look, view, math.sin(a) * swing, lift, -round(abs(math.cos(a)) * (1 if hop < 3 else 1.6)), lean))
+    for j, row in enumerate(rows):
+        shift = round(lean * (1 - j / (len(rows) - 1)))
+        out.append("." * shift + row + "." * (wide - len(row) - shift))
     return out
 
 
-def _walks(look, n=8):
-    side = _cycle(look, "side", n, 0.8, 2)
-    return {
-        "walk_down": (11, _cycle(look, "down", n, 1, 2)), "walk_up": (11, _cycle(look, "up", n, 1, 2)),
-        "walk_right": (11, side), "walk_left": (11, [f.flip() for f in side]),
-    }
+def person(look, view, legs=STAND, bob=0, nod=0, lean=0, sway=0, blink=False, arms=HANG, over=False, bend=0, sit=None, folded=False, afloat=None):
+    """One frame. The feet stay where legs puts them, as (forward, up) for the left and right one, and the body sinks by bob.
+
+    arms are how far the hands are from hanging down, over draws them in front of the body, bend bends the elbows.
+    sit swings the dangling feet, folded crosses the arms, afloat is the phase of the ripples around a swimmer."""
+    key = _key(look)
+    c = Canvas(W, H)
+    if afloat is None and not sit:
+        c.ellipse(15.5, FLOOR + 0.5, 7.6, 2, "2b1a24")
+        c.a[c.a[:, :, 3] > 0, 3] = 80
+    top = 24 + bob + (4 if sit else 0)
+    hip = top + 7
+    side = view == "side"
+    skin = (key["S"], key["s"])
+    head = (8 + round(lean * 1.4), top - 14 + nod) if side else (9 + sway, top - 14 + nod)
+    if side:
+        shoulder = (14 + lean, top + 2)
+        hands = [(shoulder[0] + dx, shoulder[1] + 3 + dy) for dx, dy in arms]
+
+        def arm(i, dark):
+            (x0, y0), (x1, y1) = shoulder, hands[i]
+            elbow = ((x0 + x1) / 2 - bend, (y0 + y1) / 2 + bend)
+            return _limb([shoulder, elbow, hands[i]], 2, key["u" if dark else "t"], key["u"], skin).outline()
+        if afloat is None:
+            c.blit(arm(1, True)) if not over else None
+            c.blit(_leg_side(14, hip, *legs[1], key, True)); c.blit(_leg_side(14, hip, *legs[0], key, False))
+        c.ascii(10, top, _sheared(TORSO_SIDE, lean), key)
+        _coat(c, look, view, 10, top, legs[0][0] / 3) if look.get("coat") else None
+        c.blit(arm(0, False)) if afloat is None else None
+    else:
+        front = 1 if view == "down" else -1
+        c.blit(_body_legs(hip, legs, front, key)) if not sit and afloat is None else None
+
+        def arm(i):
+            (dx, dy), x = arms[i], (9, 21)[i] + sway
+            return _limb([(x, top + 1), (x + dx, max(top - 7, top + 3 + dy))], 2, key["t"], key["u"], skin).outline()
+        torso = TORSO_DOWN if view == "down" else TORSO_UP
+        if look.get("coat"):
+            c.ascii(10 + sway, top, torso, key); _coat(c, look, view, 10 + sway, top, legs[0][0] / 3)
+        if (not over and not folded) or look.get("coat"):
+            c.blit(arm(0)); c.blit(arm(1))
+        c.ascii(10 + sway, top, torso, key) if not look.get("coat") else None
+        if over and not look.get("coat"):
+            c.blit(arm(0)); c.blit(arm(1))
+        if folded:
+            p = Canvas(W, H)
+            p.rect(10, top + 1, 2, 3, key["t"]); p.rect(20, top + 1, 2, 3, key["u"]); p.rect(10, top + 3, 12, 2, key["t"]); p.rect(11, top + 4, 11, 1, key["u"]); p.rect(12, top + 3, 2, 1, skin[0]); p.rect(18, top + 4, 2, 1, skin[1])
+            c.blit(p.outline())
+        if sit:
+            for x, kick in ((12, sit[0]), (17, sit[1])):
+                p = Canvas(W, H)
+                p.rect(x, hip - 2, 3, 2, _dark(key["n"], 1.25) if len(key["n"]) == 6 else "blue2"); p.rect(x, hip, 3, 2 - kick, key["n"]); p.rect(x + 2, hip, 1, 2 - kick, key["N"])
+                p.rect(x, hip + 1 - kick, 3, 2, key["O"]); p.rect(x, hip + 2 - kick, 3, 1, key["o"])
+                c.blit(p.outline())
+    c.ascii(*head, HEAD_SIDE if side else HEAD_UP if view == "up" else HEAD_BLINK if blink else HEAD_DOWN, key)
+    _extras(c, look, view, *head, key)
+    if afloat is not None:
+        _water(c, afloat, 14 + lean if side else 15)
+    return c
 
 
-def _idle(look):
-    frames = [person(look, "down", bob=b) for b in (0, 0, 0, 1, 1, 1)] * 2
-    frames[7] = person(look, "down", blink=True)
-    return frames
+def _body_legs(hip, legs, front, key):
+    c = Canvas(W, H)
+    order = sorted(zip((12, 17), legs), key=lambda leg: front * leg[1][0])
+    c.rect(15, hip, 2, 2, key["N"])
+    for x, (fwd, up) in order:
+        c.blit(_leg_front(x, hip, front * max(-1, min(1, fwd / 4)), up, key))
+    c.rect(15, hip, 2, 1, key["N"])
+    return c
 
 
-def _holding(frame, view, tool):
-    """Draw a tool on top of a finished frame."""
-    t = Canvas(W, H)
-    x = 23 if view != "left" else 3
-    if tool == "cup":
-        t.rect(13, 27, 6, 5, "cream4"); t.rect(13, 27, 6, 1, "coffee3"); t.rect(12, 32, 8, 1, "cream2"); t.px(19, 29, "cream2"); t.rect(17, 28, 2, 4, "cream2")
-    return frame.blit(t.outline())
+def _water(c, t, x):
+    """Hides what is under water and draws the rings around the shoulders."""
+    c.a[SURFACE:] = 0
+    for ring in range(2):
+        k = (t + ring / 2) % 1
+        rx, ry = 8 + 6 * k, 2 + 1.8 * k
+        for i in range(40):
+            a = TAU * i / 40
+            px, py = x + rx * math.cos(a), SURFACE - 1 + ry * math.sin(a)
+            if math.sin(a) > -0.15 and (i + ring) % 5:
+                c.px(px, py, "water5" if k < 0.5 else "water4", int(230 * (1 - k)))
+    for px in range(x - 6, x + 8):
+        if c.a[SURFACE - 1, min(W - 1, px), 3] > 0:
+            c.px(px, SURFACE - 1, "water4")
+
+
+def _gait(phase, stride, hop, stance):
+    """Forward and up of one foot: on the ground it moves back evenly, then it swings to the front."""
+    phase %= 1
+    if phase < stance:
+        return stride * (1 - 2 * phase / stance), 0
+    k = (phase - stance) / (1 - stance)
+    return stride * (2 * (k * k * (3 - 2 * k)) - 1), hop * math.sin(math.pi * k ** 0.75)
+
+
+def _walking(look, view, n, stride=4.2, hop=2, stance=0.55, lean=0, swing=1.0, bend=0, flight=False, hands=None):
+    """hands keeps the arms still, for somebody who carries something."""
+    def height(phase):
+        # walking is lowest with both feet on the ground, running with one foot under the body
+        wave = math.cos(2 * TAU * phase)
+        return round(-0.4 - 1.2 * wave) if flight else round(-0.5 + 0.55 * wave)
+    out = []
+    for f in range(n):
+        phase = f / n
+        legs = tuple(_gait(phase + p, stride, hop, stance) for p in (0, 0.5))
+        a = math.cos(TAU * phase) * swing
+        if hands:
+            arms = hands
+        elif view == "side":
+            arms = tuple((4.2 * math.sin(k * 0.75) + bend * 0.8, 3 * math.cos(k * 0.75) - 3 - bend) for k in (-a, a))
+        else:
+            front = 1 if view == "down" else -1
+            arms = ((max(0, -a) * 1.2, -1.2 * a * front), (min(0, -a) * 1.2, 1.2 * a * front))
+        bob = height(phase)
+        out.append(person(look, view, legs, bob, height(phase - 0.08) - bob, lean, 0, arms=arms, bend=bend / 2, over=bool(hands)))
+    return out
+
+
+def _both(name, fps, side):
+    return {f"{name}_right": (fps, side), f"{name}_left": (fps, [f.flip() for f in side])}
+
+
+STEPS = 12
+
+
+def _walks(look):
+    return {"walk_down": (16, _walking(look, "down", STEPS)), "walk_up": (16, _walking(look, "up", STEPS)), **_both("walk", 16, _walking(look, "side", STEPS))}
+
+
+BREATH = (0, 0, 0, 0, 1, 1, 1, 1)
+
+
+def _idle(look, view="down", blinks=(13,), n=24):
+    """The chest sinks first and the head follows."""
+    return [person(look, view, bob=BREATH[f % 8], nod=BREATH[(f - 1) % 8] - BREATH[f % 8], arms=((0, -BREATH[(f - 1) % 8]),) * 2, blink=f in blinks) for f in range(n)]
+
+
+def _cup(frame, x, y):
+    cup = Canvas(W, H)
+    cup.rect(x, y, 4, 3, "cream4"); cup.rect(x, y, 4, 1, "coffee3"); cup.rect(x + 3, y + 1, 1, 2, "cream2")
+    return frame.blit(cup.outline())
 
 
 PLAYER = {}
 
 
+def _crouching(look, view):
+    """Down to the ground, take it, and up again."""
+    out = []
+    for depth in (1, 3, 4, 4, 2):
+        k = depth / 4
+        if view == "side":
+            out.append(person(look, view, ((1.5 * k, 0), (-1.5 * k, 0)), depth, 0, round(2 * k), arms=((4 * k, 2 * k), (5 * k, 2 * k))))
+        else:
+            inner = 2 * k
+            out.append(person(look, view, STAND, depth, round(k), arms=((inner, 2 * k), (-inner, 2 * k)), over=view == "down", blink=False))
+    return out
+
+
 def player():
     look = PLAYER
-    out = {"idle": (5, _idle(look))}
-    for name, view in (("up", "up"), ("right", "side")):
-        out[f"idle_{name}"] = (3, [person(look, view), person(look, view, bob=1)])
-    out["idle_left"] = (3, [f.flip() for f in out["idle_right"][1]])
+    out = {"idle": (5, _idle(look, blinks=(9, 21, 22))), "idle_up": (5, _idle(look, "up", n=8)), **_both("idle", 5, _idle(look, "side", n=8))}
     out |= _walks(look)
-    run = _cycle(look, "side", 8, 1.25, 4, 2)
-    out |= {"run_down": (15, _cycle(look, "down", 8, 1.6, 4, 1)), "run_up": (15, _cycle(look, "up", 8, 1.6, 4)),
-            "run_right": (15, run), "run_left": (15, [f.flip() for f in run])}
-    dash = [person(look, "side", 1.2, (0, 2), 1, 3, arms=(0, 0, -4)), person(look, "side", 1.3, (0, 3), 2, 3, arms=(-1, 0, -5))]
-    out |= {"dash_right": (12, dash), "dash_left": (12, [f.flip() for f in dash]),
-            "dash_down": (12, [person(look, "down", 0, (3, 0), 3, 1, arms=(-3, -3, 0)), person(look, "down", 0, (4, 0), 4, 1, True, arms=(-4, -4, 0))]),
-            "dash_up": (12, [person(look, "up", 0, (3, 0), 2, arms=(3, 3, 0)), person(look, "up", 0, (4, 0), 3, arms=(3, 3, 0))])}
+    run = {"stride": 5.6, "hop": 3.4, "stance": 0.4, "flight": True, "swing": 1.3}
+    out |= {"run_down": (24, _walking(look, "down", STEPS, **run)), "run_up": (24, _walking(look, "up", STEPS, **run)), **_both("run", 24, _walking(look, "side", STEPS, lean=2, bend=1.5, **run))}
+    leap = ((5, 1), (-6, 2))
+    dash = [person(look, "side", leap, 1, 0, 3, arms=((-5, -2), (-6, -2))), person(look, "side", ((6, 1), (-6, 3)), 1, 1, 3, arms=((-6, -3), (-6, -3)))]
+    out |= {**_both("dash", 12, dash),
+            "dash_down": (12, [person(look, "down", ((4, 0), (-4, 2)), 1, arms=((-2, -2), (2, -2))), person(look, "down", ((4, 0), (-4, 3)), 2, 1, blink=True, arms=((-3, -3), (3, -3)))]),
+            "dash_up": (12, [person(look, "up", ((4, 1), (-4, 1)), 1, arms=((-2, -1), (2, -1))), person(look, "up", ((4, 2), (-4, 1)), 1, arms=((-3, -2), (3, -2)))])}
     # work: wind up, reach, hold, recover
-    side = [person(look, "side", lean=0, arms=(-3, 0, -1)), person(look, "side", lean=1, arms=(-2, 0, 3)), person(look, "side", lean=2, bob=1, arms=(1, 0, 5)), person(look, "side", lean=1, arms=(0, 0, 3))]
-    out |= {"work_right": (9, side), "work_left": (9, [f.flip() for f in side]),
-            "work_down": (9, [person(look, "down", bob=b, arms=(a, a, 0)) for a, b in ((-4, -1), (-1, 0), (2, 1), (1, 0))]),
-            "work_up": (9, [person(look, "up", bob=b, arms=(a, a, 0)) for a, b in ((-4, -1), (-2, 0), (1, 1), (0, 0))])}
-    # on a bench: breathe, look up with closed eyes, swing the arms a little
-    out["sit"] = (4, [person(look, "down", bob=b, sit=True, arms=(a, a, 0), blink=e) for a, b, e in ((0, 0, False), (0, 0, False), (0, 1, False), (0, 1, True), (0, 1, True), (0, 0, False), (0, 0, False), (-1, 0, False))])
-    out["cheer"] = (8, [person(look, "down", bob=b, arms=(a, a, 0), blink=b < 0) for a, b in ((-2, 1), (-7, -3), (-8, -4), (-7, -3))])
-    for tag in ("walk_down", "walk_up", "walk_right", "walk_left"):
-        view = {"walk_down": "down", "walk_up": "up"}.get(tag, "side")
+    apart = ((2, 0), (-2, 0))
+    side = [person(look, "side", apart, 0, 0, 0, arms=((-1, -4), (0, -4))), person(look, "side", apart, 0, 0, 1, arms=((3, -3), (4, -3))),
+            person(look, "side", ((3, 0), (-2, 0)), 1, 0, 2, arms=((5, 0), (6, 0))), person(look, "side", apart, 0, 0, 1, arms=((3, -1), (4, -1)))]
+    out |= _both("work", 9, side)
+    for view in ("down", "up"):
+        out[f"work_{view}"] = (9, [person(look, view, bob=b, nod=n, arms=((x, a), (-x, a)), over=view == "down") for a, b, n, x in ((-5, 0, -1, 1), (-2, 0, 0, 2), (1, 1, 1, 2), (0, 1, 0, 1))])
+        out[f"crouch_{view}"] = (11, _crouching(look, view))
+    out |= _both("crouch", 11, _crouching(look, "side"))
+    # sitting: breathe, close the eyes, let the feet dangle
+    seat = ((0, 0), (0, 0), (0, 0), (0, 0), (1, 0), (1, 0), (0, 0), (0, 1), (0, 1), (0, 0), (0, 0), (0, 0))
+    out["sit"] = (4, [person(look, "down", bob=0, nod=BREATH[f % 8], sit=(seat[f % 12][0], seat[f % 12][1]), arms=((1, 0), (-1, 0)), blink=f in (4, 5, 15, 16, 17, 18, 19)) for f in range(24)])
+    out["doze"] = (3, [person(look, "down", nod=BREATH[f % 8] + 1, sit=(0, 0), arms=((1, 0), (-1, 0)), blink=True) for f in range(8)])
+    out["lean"] = (4, [person(look, "down", ((0, 0), (0, 2)), nod=BREATH[f % 8], folded=True, blink=f in (6, 14, 15, 16, 17)) for f in range(24)])
+    out["cheer"] = (10, [person(look, "down", ((0, u), (0, u)), b - u, arms=((-x, a), (x, a)), blink=u > 0) for a, b, u, x in ((-1, 1, 0, 0), (-6, 0, 1, 1), (-9, 0, 3, 2), (-9, 0, 3, 1), (-7, 0, 1, 2), (-3, 1, 0, 1))])
+    # swimming: glide, pull, breathe
+    for view in ("down", "up", "side"):
         frames = []
         for f in range(8):
-            a = TAU * f / 8
-            lift = (round(max(0, math.cos(a)) * 2), round(max(0, -math.cos(a)) * 2))
-            fr = person(look, view, math.sin(a) * 0.8, lift, -round(abs(math.cos(a))), arms=(1, 1, 4) if view == "side" else (1, 1, 0))
-            if view != "up":
-                bob = -round(abs(math.cos(a)))
-                cup = Canvas(W, H)
-                x, y = (13, 28) if view == "down" else (20, 28)
-                cup.rect(x, y + bob, 6, 4, "cream4"); cup.rect(x, y + bob, 6, 1, "coffee3"); cup.rect(x + 4, y + 1 + bob, 2, 3, "cream2")
-                fr.blit(cup.outline())
-            frames.append(fr.flip() if tag == "walk_left" else fr)
-        out[tag.replace("walk", "carry")] = (11, frames)
-    out["carry_idle"] = (3, [out["carry_down"][1][2]] * 3 + [out["carry_down"][1][1]])
+            low = round(0.5 + 0.7 * math.sin(TAU * f / 8))
+            swimmer = person(look, view, bob=7 + low, lean=2 if view == "side" else 0, afloat=f / 8)
+            frames.append(_strokes(swimmer, look, view, f / 8))
+        out |= _both("swim", 8, frames) if view == "side" else {f"swim_{view}": (8, frames)}
+    out["float"] = (4, [person(look, "down", bob=7 + BREATH[f % 8], afloat=f / 8, blink=f in (6, 7)) for f in range(8)])
+    for view in ("down", "up", "side"):
+        hands = ((2, 0), (-2, 0)) if view != "side" else ((4, -2), (4, -2))
+        frames = _walking(look, view, STEPS, stride=3.6, hands=hands)
+        if view != "up":
+            for f, frame in enumerate(frames):
+                dip = round(-0.5 + 0.55 * math.cos(2 * TAU * f / STEPS))
+                _cup(frame, *((14, 26 + dip) if view == "down" else (20, 26 + dip)))
+        out |= _both("carry", 16, frames) if view == "side" else {f"carry_{view}": (16, frames)}
+    out["carry_idle"] = (5, [_cup(person(look, "down", bob=BREATH[f], nod=BREATH[(f - 1) % 8] - BREATH[f], arms=((2, 0), (-2, 0)), over=True), 14, 26 + BREATH[f]) for f in range(8)])
     return out
+
+
+def _strokes(c, look, view, t):
+    """The arms of a swimmer, reaching out and pulling back."""
+    key, reach = _key(look), 0.5 + 0.5 * math.cos(TAU * t)
+    p = Canvas(W, H)
+    y = SURFACE - 2
+    if view == "side":
+        x = 19 + round(5 * reach)
+        p.rect(17, y, x - 17, 1, key["t"]); p.rect(x, y, 2, 1, key["S"])
+    else:
+        wide = round(3 + 4 * (1 - reach))
+        for way, x in ((-1, 10), (1, 21)):
+            hand = x + way * wide
+            p.rect(min(x, hand), y, abs(hand - x) + 1, 1, key["t"]); p.rect(hand - (way > 0), y, 2, 1, key["S"])
+    return c.blit(p.outline())
 
 
 def _npc(look):
     def draw():
-        sit = [person(look, "down", bob=b, sit=True, arms=(a, a, 0)) for a, b in ((0, 0), (0, 0), (0, 1), (-2, 0), (-3, 0), (0, 0))]
-        happy = [person(look, "down", bob=b, arms=(a, a, 0), blink=True) for a, b in ((-1, 1), (-5, -2), (-6, -3), (-5, -2))]
-        return {"idle": (5, _idle(look)), "idle_up": (3, [person(look, "up"), person(look, "up", bob=1)]), **_walks(look), "sit": (4, sit), "happy": (8, happy)}
+        sit = [person(look, "down", nod=BREATH[f % 8], sit=(0, 0), arms=((1, a), (-1, a))) for f, a in enumerate((0, 0, 0, 0, 0, -2, -3, -3, -2, 0, 0, 0, 0, 0, 0, 0))]
+        happy = [person(look, "down", ((0, u), (0, u)), b - u, arms=((-1, a), (1, a)), blink=True) for a, b, u in ((-1, 1, 0), (-5, 0, 1), (-7, 0, 2), (-5, 0, 1))]
+        return {"idle": (5, _idle(look)), "idle_up": (5, _idle(look, "up", n=8)), **_walks(look), "sit": (4, sit), "happy": (8, happy)}
     return draw
 
 
@@ -284,7 +455,7 @@ def portrait(look):
     """Bust at head size, scaled up by the game."""
     full = person(look, "down")
     c = Canvas(24, 24)
-    c.a = full.a[6:30, 4:28].copy()
+    c.a = full.a[4:28, 4:28].copy()
     return c
 
 

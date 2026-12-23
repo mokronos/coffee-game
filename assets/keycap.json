@@ -1,0 +1,40 @@
+{
+ "frames": [
+  {
+   "filename": "keycap 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 11,
+    "h": 12
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "keycap 1.aseprite",
+   "frame": {
+    "x": 11,
+    "y": 0,
+    "w": 11,
+    "h": 12
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "keycap.png",
+  "size": {
+   "w": 22,
+   "h": 12
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "key",
+    "from": 0,
+    "to": 1,
+    "direction": "forward"
+   }
+  ]
+ }
+}

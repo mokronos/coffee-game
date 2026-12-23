@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "store_chest 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 40,
+    "h": 36
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "store_chest.png",
+  "size": {
+   "w": 40,
+   "h": 36
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "chest",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

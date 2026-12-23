@@ -1,5 +1,5 @@
 //! A scripted player for checking the game without a person:
-//! `COFFEE_DEMO=<folder> COFFEE_PART=<tour|farm|wild|beans|cafe|bench|pots|boiled|iced|screens|world|craft|gadgets|story|paper|festival|areas|growth|belts|old|soak|speed> cargo dev` plays one part with real key presses,
+//! `COFFEE_DEMO=<folder> COFFEE_PART=<tour|farm|wild|beans|cafe|bench|pots|boiled|iced|screens|world|craft|gadgets|story|paper|festival|areas|growth|belts|pack|forge|hard|touch|old|soak|speed> cargo dev` plays one part with real key presses,
 //! saves screenshots, reports text that reaches out of its box, logs frame rate and memory, and quits. Its save lives in the same folder, so use an empty one for each run.
 
 use std::collections::{HashSet, VecDeque};
@@ -17,9 +17,11 @@ use coffee_sim::{
     brew::{Cup, Extra, Pot},
     errands::{BOARD, ERRANDS},
     game::{Best, Upgrade},
+    gear::{Gear, Metal, Part},
     guests::VILLAGERS,
     latte::Pattern,
     material::Material,
+    pastimes::Thing,
     pick::{Grade, Mood},
     pottery::{Body, Glaze, Shape, Vessel},
     recipes::{Drink, RECIPES},
@@ -31,8 +33,9 @@ use coffee_sim::{
 use crate::{
     Mode, Play,
     controls::{self, Control, Controls},
-    games::{Autopilot, Bench, Outcome, Picking, PouringHand, Tool},
+    games::{Autopilot, Bench, Outcome, Picking, PouringHand, Smithing, Tool, Unpacked},
     guests::{Guest, Phase, face_of},
+    interact::{Action, Offer},
     list,
     player::Player,
     settings::Settings,
@@ -83,6 +86,10 @@ pub fn plugin(app: &mut App) {
         Ok("areas") => areas(),
         Ok("growth") => growth(),
         Ok("belts") => belts(),
+        Ok("pack") => pack(),
+        Ok("forge") => forge(),
+        Ok("hard") => hard(),
+        Ok("touch") => touch(),
         Ok("old") => old(),
         Ok("soak") => soak(),
         Ok("speed") => speed(),
@@ -269,7 +276,7 @@ fn start() -> Vec<Step> {
         act(|w| {
             let mut play = w.resource_mut::<Play>();
             let finds = Material::ALL.map(Material::id);
-            ["cherry", "unripe", "washed", "green", "roasted", "cup", "furniture", "seed", "points"].into_iter().chain(finds).for_each(|thing| play.learn(thing));
+            ["cherry", "unripe", "washed", "green", "roasted", "cup", "furniture", "seed", "points", "pack"].into_iter().chain(finds).for_each(|thing| play.learn(thing));
         }),
         wait(0.4), tap(Control::Use), until(Mode::Story), wait(0.3), tap(Control::Back), until(Mode::World), wait(0.2),
     ]
@@ -298,12 +305,72 @@ fn paper() -> Vec<Step> {
             VILLAGERS.iter().for_each(|v| play.befriend(v.id, 90));
         }),
         tap(Journal), until(Mode::Notebook), wait(0.4), shot("notebook_1"), tap(Right), wait(0.3), shot("notebook_2"), tap(Right), wait(0.3), shot("notebook_3"), tap(Right), wait(0.3), shot("notebook_4"),
-        tap(Right), wait(0.3), shot("notebook_5"), tap(Right), wait(0.3), shot("notebook_6"), tap(Right), wait(0.3), shot("notebook_7"), tap(Back), until(Mode::World), wait(0.3), tap(Map), until(Mode::Chart), wait(0.4), shot("story_map"), tap(Map), until(Mode::World), wait(0.3),
+        tap(Right), wait(0.3), shot("notebook_5"), tap(Right), wait(0.3), shot("notebook_6"), tap(Right), wait(0.3), shot("notebook_7"), tap(Right), wait(0.3), shot("notebook_8"), tap(Back), until(Mode::World), wait(0.3), tap(Map), until(Mode::Chart), wait(0.4), shot("story_map"), tap(Map), until(Mode::World), wait(0.3),
         jump(SpotKind::Board, 0), wait(0.8), tap(Use), until(Mode::Board), wait(0.4), shot("story_board"), tap(Use), wait(0.4), check("a favour was done", |p| p.coins > 20), tap(Back), until(Mode::World),
         wait(0.2), tap(Back), until(Mode::Paused), wait(0.4), shot("story_pause"), tap(Use), until(Mode::World),
         jump(SpotKind::Home, 0), wait(0.4), tap(Use), until(Mode::Talk), check("nobody sleeps in the morning", |p| p.day == 1), wait(0.5), tap(Use), until(Mode::World),
         jump(SpotKind::Bench, 0), wait(0.4), tap(Use), wait(3.0), shot("story_rest"), check("time flies on a bench", |p| p.hour > 6.35), hold(Down, 0.5), wait(0.3), shot("story_up"),
     ])
+}
+
+/// Stands in front of the n-th thing of a kind, or beside it.
+fn face(thing: Thing, n: usize, beside: f32) -> Step {
+    act(move |world| {
+        let at = world.resource::<Valley>().things.iter().filter(|t| t.thing == thing).nth(n).expect("the map has this thing").at;
+        put(world, at + Vec2::new(beside, 7.0));
+    })
+}
+
+/// Uses a thing, looks at it, and gets up again if it was something to rest on.
+fn enjoy(thing: Thing, n: usize, beside: f32, before: &'static str, during: &'static str) -> Vec<Step> {
+    use Control::*;
+    let offered = act(move |world| {
+        let action = world.resource::<Offer>().action;
+        let map = world.resource::<Valley>();
+        if matches!(action, Some(Action::Touch(i)) if map.things[i].thing == thing) {
+            info!("demo check passed: {thing:?} can be touched");
+        } else {
+            error!("demo check FAILED: {thing:?} can be touched, but {action:?}");
+        }
+    });
+    let leave = act(|world| {
+        let mut player = world.query::<&mut Player>();
+        player.single_mut(world).expect("there is a player").stand_up();
+    });
+    vec![face(thing, n, beside), wait(0.9), shot(before), offered, tap(Use), wait(1.1), shot(during), leave, wait(0.3)]
+}
+
+/// Everything that stands around, and the river.
+fn touch() -> Vec<Step> {
+    use Control::*;
+    let mut steps: Vec<Step> = Vec::new();
+    for (thing, n, beside, before, during) in [
+        (Thing::Stump, 0, 0.0, "stump_a", "stump_b"), (Thing::Log, 1, 6.0, "log_a", "log_b"), (Thing::GiantLog, 0, 10.0, "giant_a", "giant_b"), (Thing::Boulder, 3, 0.0, "boulder_a", "boulder_b"),
+        (Thing::Slab, 2, 0.0, "slab_a", "slab_b"), (Thing::Swing, 0, 0.0, "swing_a", "swing_b"), (Thing::Hammock, 0, 0.0, "hammock_a", "hammock_b"), (Thing::Tent, 0, 0.0, "tent_a", "tent_b"),
+        (Thing::Tree, 5, 0.0, "tree_a", "tree_b"), (Thing::Tree, 200, 0.0, "tree2_a", "tree2_b"), (Thing::Blossom, 6, 0.0, "blossom_a", "blossom_b"), (Thing::Sign, 2, 0.0, "sign_a", "sign_b"), (Thing::Barrel, 2, 0.0, "barrel_a", "barrel_b"),
+        (Thing::Picnic, 0, 0.0, "picnic_a", "picnic_b"), (Thing::Hay, 0, 0.0, "hay_a", "hay_b"), (Thing::Campfire, 0, 0.0, "fire_a", "fire_b"), (Thing::Fountain, 0, 0.0, "fountain_a", "fountain_b"), (Thing::Minecart, 0, 0.0, "minecart_a", "minecart_b"),
+        (Thing::Crate, 2, 0.0, "crate_a", "crate_b"), (Thing::Cart, 0, 0.0, "cart_a", "cart_b"),
+    ] {
+        steps.extend(enjoy(thing, n, beside, before, during));
+    }
+    let bank = act(|world| {
+        let map = world.resource::<Valley>();
+        let start = map.spot(SpotKind::Wash, 0).at();
+        let at = (0..400).map(|i| start + Vec2::new(i as f32, 150.0)).find(|p| map.grid.is_water((*p + Vec2::X * 14.0).into(), 7.0)).expect("there is a river");
+        put(world, at - Vec2::X * 2.0);
+    });
+    steps.extend([
+        bank, tap(Right), wait(0.8), shot("river_a"), tap(Use), wait(0.12), shot("river_jump"), wait(0.6), check("clothes get wet", |p| p.bather.is_dripping()), hold(Right, 0.5), shot("river_swim"), wait(0.8), shot("river_float"),
+        tap(Use), wait(0.7), shot("river_under"), wait(1.2), shot("river_dive"), hold(Down, 0.5), shot("river_down"), hold(Up, 0.5), shot("river_up"), hold(Left, 1.6), shot("river_out"), hold(Left, 0.5), wait(0.4), shot("river_wet"),
+        act(|world| {
+            let mut player = world.query::<&Player>();
+            if player.single(world).expect("there is a player").swimming {
+                error!("demo check FAILED: back on land");
+            }
+        }),
+        face(Thing::Campfire, 0, 20.0), wait(4.0), shot("river_dry"), check("the fire dries clothes", |p| p.bather.wet < 0.85),
+    ]);
+    after_start(steps)
 }
 
 /// Turns with the hands along the outline of the cup.
@@ -339,7 +406,7 @@ fn craft() -> Vec<Step> {
             let at = w.resource::<Valley>().spots.iter().find(|s| s.item == Some(Material::Clay)).expect("the bank has clay").stand();
             put(w, at);
         }),
-        wait(1.3), shot("craft_bank"), tap(Use), wait(0.9), shot("craft_dig"), check("there is clay in the bag", |p| p.materials(Material::Clay) >= 2), act(give),
+        wait(1.3), shot("craft_bank"), tap(Use), wait(0.9), shot("craft_dig"), check("there is clay on the ground", |p| lies(p, Material::Clay) >= 2), act(give),
         jump(SpotKind::Wheel, 0), wait(0.8), shot("craft_pottery"), tap(Use), until(Mode::Potter), wait(0.3), tap(Down), tap(Down), tap(Right), wait(0.3), shot("craft_menu"), tap(Down), tap(Use),
         until(Mode::Throw), wait(0.2), Box::new(|w, t| throw_until(w, t, 6.0)), shot("craft_wheel"), throw(), wait(0.8), shot("craft_cup"), act(|w| { key(w, Left, false); key(w, Right, false); }), tap(Use), until(Mode::World),
         check("a pot waits in the kiln", |p| p.kiln.pots.len() == 1), check("it is a fine pot", |p| p.kiln.pots.first().is_some_and(|v| v.quality > 0.6)),
@@ -621,6 +688,28 @@ fn swing(job: Job, late: Option<f32>, blows: usize) -> Step {
     })
 }
 
+/// Walks around to every soft spot.
+fn chase(job: Job) -> Step {
+    let mut blow = swing(job, None, 1);
+    let mut at = Side::Front;
+    let mut rest = 0.5;
+    Box::new(move |world, t| {
+        let Some(soft) = world.resource::<Tools>().block(job).map(|b| b.soft) else { return t > 1.0 };
+        rest -= world.resource::<Time>().delta_secs();
+        if rest > 0.0 {
+            return t > 20.0;
+        }
+        if soft != at {
+            at = soft;
+            beside(job, at)(world, 0.0);
+            rest = 0.6;
+        } else if blow(world, 0.0) {
+            blow = swing(job, None, 1);
+        }
+        t > 20.0
+    })
+}
+
 /// Stands on one side of a tree or a rock and looks at it.
 fn beside(job: Job, side: Side) -> Step {
     act(move |w| {
@@ -647,10 +736,146 @@ fn wild() -> Vec<Step> {
     after_start(vec![
         hour(10.0), beside(tree, Side::Front), wait(1.2), shot("wild_tree"), act(|w| key(w, Use, true)), wait(0.35), shot("wild_raise"), Box::new(|w, _| w.resource::<Tools>().glints()), shot("wild_glint"), act(|w| key(w, Use, false)), wait(0.12), shot("wild_hit"), wait(0.6),
         beside(tree, Side::Left), wait(0.4), swing(tree, None, 1), shot("wild_left"), beside(tree, Side::Right), wait(0.4), act(|w| key(w, Use, true)), wait(0.4), shot("wild_right_raise"), wait(0.02), act(|w| key(w, Use, false)), wait(0.6), swing(tree, None, 9), wait(0.75), shot("wild_fall"), wait(0.5), shot("wild_fall_2"), wait(0.35), shot("wild_down"), falls(),
-        check("there is wood in the bag", |p| p.materials(Material::Wood) >= 3 && !p.can_fell(2)), wait(0.6), tap(Use), wait(0.5), tap(Use), wait(0.5), shot("wild_stump"),
+        check("there is wood on the ground", |p| lies(p, Material::Wood) >= 3 && !p.can_fell(2)), wait(0.6), tap(Use), wait(0.5), tap(Use), wait(0.5), shot("wild_stump"),
         beside(Job::Tree(4), Side::Left), wait(0.8), swing(Job::Tree(4), Some(0.06), 12), wait(0.3), shot("wild_tapping"), check("tapping takes ages", |p| p.can_fell(4)),
         beside(rock, Side::Front), wait(1.2), shot("wild_rock"), swing(rock, None, 1), shot("wild_rock_1"), beside(rock, Side::Right), wait(0.4), swing(rock, None, 1), shot("wild_rock_2"), beside(rock, Side::Left), wait(0.4), swing(rock, None, 9), wait(0.35), shot("wild_rubble"), falls(),
-        check("the rock gave stone and copper", |p| p.materials(Material::Stone) >= 2 && p.materials(Material::Copper) >= 1 && !p.can_open(1)), wait(0.4), shot("wild_copper"),
+        check("the rock gave stone and copper", |p| lies(p, Material::Stone) >= 2 && lies(p, Material::Copper) >= 1 && !p.can_open(1)), wait(0.4), shot("wild_copper"),
+    ])
+}
+
+fn lies(play: &Play, material: Material) -> usize {
+    play.loose.iter().filter(|l| l.what == material).count()
+}
+
+fn fit(part: Part, metal: Metal) -> Step {
+    act(move |w| _ = w.resource_mut::<Play>().fit(part, Gear { metal, quality: 0.8 }))
+}
+
+/// Strews things around the player.
+fn strew(things: &'static [(Material, u32)]) -> Step {
+    act(move |w| {
+        let at = w.query::<&Player>().single(w).expect("there is a player").at;
+        let mut play = w.resource_mut::<Play>();
+        for &(material, amount) in things {
+            play.find(material, amount, at.into());
+        }
+    })
+}
+
+/// Lays so many things into the pack by hand.
+fn stow(count: usize) -> Step {
+    let mut goal: Option<(usize, u8)> = None;
+    let mut done = 0;
+    Box::new(move |world, t| {
+        let mut unpacked = world.resource_mut::<Unpacked>();
+        let ground = unpacked.ground.as_ref().expect("the pack is open");
+        let (width, height) = ground.room();
+        let places: Vec<_> = ground.things().collect();
+        let (x, y) = ground.hand();
+        let hand = Vec2::new(x, y);
+        let Some((i, phase)) = goal else {
+            goal = (0..places.len()).find(|&i| places[i].x.abs() > width / 2.0 + 6.0).map(|i| (i, 0));
+            return goal.is_none() || done >= count || t > 18.0;
+        };
+        let over = Vec2::new((done as f32 * 0.37 % 1.0 - 0.5) * (width - 40.0), -height - 26.0);
+        let to = match phase {
+            0 => Vec2::new(places[i].x, places[i].y),
+            1 => Vec2::new(x.signum() * (width / 2.0 + 30.0), over.y),
+            _ => over,
+        };
+        unpacked.hand = to;
+        let there = hand.distance(to) < 3.0;
+        key(world, Control::Space, phase > 0 || there);
+        if there && phase < 2 {
+            goal = Some((i, phase + 1));
+        } else if there {
+            key(world, Control::Space, false);
+            goal = None;
+            done += 1;
+        }
+        false
+    })
+}
+
+/// Setting the pack down, filling it by hand, and what better frames change.
+fn pack() -> Vec<Step> {
+    use Control::*;
+    const LOAD: &[(Material, u32)] = &[(Material::Wood, 5), (Material::Stone, 3), (Material::Copper, 3), (Material::Clay, 2), (Material::Berry, 2)];
+    after_start(vec![
+        hour(10.0), jump(SpotKind::Tree, 3), wait(0.3), strew(LOAD), wait(1.0), shot("pack_ground"), check("berries go to the pockets", |p| p.pockets.len() == 2),
+        tap(Pack), until(Mode::Pack), wait(0.8), shot("pack_open"), stow(1), stow(3), shot("pack_filling"), stow(20), act(|w| key(w, Space, false)), wait(0.4), tap(Turn), wait(0.8), shot("pack_full"), tap(Back), until(Mode::World), wait(0.5), shot("pack_after"),
+        check("things are in the pack", |p| p.pack.len() >= 5), check("nothing got lost", |p| p.pack.len() + p.loose.len() == 13),
+        fit(Part::Frame, Metal::Iron), strew(&[(Material::Ironbark, 3)]), wait(0.3), tap(Pack), until(Mode::Pack), wait(0.6), hold(Use, 3.6), wait(0.5), shot("pack_iron"), tap(Pack), until(Mode::World), check("it swings in by itself", |p| p.pack.len() >= 12),
+        jump(SpotKind::Store, 1), wait(1.0), shot("pack_chest"), tap(Use), wait(0.8), shot("pack_unloaded"), check("the chest took it", |p| p.stored(Material::Wood) >= 3 && p.pack.is_empty() && p.pockets.is_empty()),
+        fit(Part::Frame, Metal::Star), strew(LOAD), wait(0.8), shot("pack_follow"), check("the best frame picks things up", |p| p.pack.len() >= 6),
+        tap(Pack), until(Mode::Pack), wait(0.6), shot("pack_star"), tap(Pack), until(Mode::World),
+    ])
+}
+
+/// Heats the bar whenever it gets too stiff and strikes where there is most to move.
+fn smith(blows: u32) -> Step {
+    use Control::*;
+    let mut heating = true;
+    Box::new(move |world, t| {
+        let mut work = world.resource_mut::<Smithing>();
+        let forge = &mut work.forge;
+        let (soft, burn) = forge.metal.glow();
+        let enough = (soft + 0.18).min(burn - 0.05).min(forge.fire - 0.06);
+        if forge.warmth() < soft + 0.07 {
+            heating = true;
+        } else if forge.warmth() > enough {
+            heating = false;
+        }
+        if forge.raised == 0.0 {
+            let over = |i: i32| (-2..=2).map(|d| forge.excess(((i + d) as f32 + 0.5) / 64.0)).sum::<f32>();
+            let most = (1..63).max_by(|&a, &b| over(a).total_cmp(&over(b))).unwrap_or(32);
+            forge.at = (most as f32 + 0.5) / 64.0;
+        }
+        let far = if forge.excess(forge.at) > 0.25 { 0.95 } else { 0.45 };
+        let (raised, done) = (forge.raised, forge.blows >= blows || forge.likeness() > 0.94 || t > 20.0);
+        key(world, Up, heating && !done);
+        key(world, Space, !heating && !done && raised < far);
+        done
+    })
+}
+
+/// Which row of the forge's menu makes this.
+fn plan(part: Part, metal: Metal) -> Vec<Step> {
+    let row = metal as usize * Part::ALL.len() + part as usize;
+    let mut steps = vec![jump(SpotKind::Forge, 0), wait(0.4), tap(Control::Use), until(Mode::Smithy), wait(0.2)];
+    steps.extend((0..row).flat_map(|_| [tap(Control::Down), wait(0.07)]));
+    steps
+}
+
+/// Copper over a wood fire, iron over the wrong one, and iron over the right one.
+fn forge() -> Vec<Step> {
+    use Control::*;
+    let mut steps = after_start(vec![hour(10.0), act(|w| {
+        let mut play = w.resource_mut::<Play>();
+        [(Material::Wood, 9), (Material::Copper, 9), (Material::Iron, 9), (Material::Skystone, 3)].into_iter().for_each(|(m, n)| play.add_materials(m, n));
+    }), jump(SpotKind::Forge, 0), wait(1.2), shot("forge_yard")]);
+    let mut also = |more: Vec<Step>| steps.extend(more);
+    also(plan(Part::Axe, Metal::Copper));
+    also(vec![shot("forge_menu"), tap(Use), until(Mode::Forge), wait(0.3), smith(1), shot("forge_first"), smith(9), shot("forge_middle"), smith(60), shot("forge_shape"), act(|w| [Up, Space].into_iter().for_each(|k| key(w, k, false))), wait(0.3), tap(Use), wait(1.5), shot("forge_done"), tap(Use), until(Mode::World)]);
+    also(vec![check("a good copper axe", |p| p.gear(Part::Axe).is_some_and(|g| g.metal == Metal::Copper && g.quality > 0.7)), wait(0.6), shot("forge_lit")]);
+    also(plan(Part::Pick, Metal::Iron));
+    also(vec![act(|w| w.resource_mut::<Play>().add_materials(Material::Ironbark, 1)), tap(Use), until(Mode::Forge), hold(Up, 9.0), shot("forge_dull"), hold(Space, 0.6), wait(0.2), shot("forge_stiff"), hold(Space, 0.6), wait(0.5), tap(Use), wait(1.2), shot("forge_bad"), tap(Use), until(Mode::World)]);
+    also(vec![check("a wood fire makes no pickaxe", |p| p.gear(Part::Pick).is_some_and(|g| g.quality < 0.45)), act(|w| w.resource_mut::<Play>().add_materials(Material::Ironbark, 9))]);
+    also(plan(Part::Frame, Metal::Iron));
+    also(vec![tap(Use), until(Mode::Forge), wait(0.3), smith(8), shot("forge_iron"), smith(60), act(|w| [Up, Space].into_iter().for_each(|k| key(w, k, false))), wait(0.3), tap(Use), wait(1.2), shot("forge_iron_done"), tap(Use), until(Mode::World)]);
+    also(vec![check("ironbark makes a good frame", |p| p.gear(Part::Frame).is_some_and(|g| g.metal == Metal::Iron && g.quality > 0.7))]);
+    steps
+}
+
+/// Trees and rocks that the old tools cannot open, however well they are swung.
+fn hard() -> Vec<Step> {
+    let falls = || Box::new(|w: &mut World, _: f32| !w.resource::<Tools>().is_busy()) as Step;
+    let (bark, moon, iron, sky) = (Job::Tree(15), Job::Tree(20), Job::Rock(12), Job::Rock(17));
+    after_start(vec![
+        hour(10.0), beside(bark, Side::Front), wait(1.3), shot("hard_ironbark"), swing(bark, None, 6), shot("hard_bounce"), check("the old axe bounces off", |p| p.can_fell(15)),
+        fit(Part::Axe, Metal::Copper), beside(bark, Side::Left), wait(0.4), swing(bark, None, 30), wait(1.3), shot("hard_down"), falls(), check("the copper axe gets through", |p| lies(p, Material::Ironbark) >= 2),
+        beside(moon, Side::Front), wait(1.3), shot("hard_moonwood"), swing(moon, None, 3), check("moonwood shrugs", |p| p.can_fell(20)),
+        beside(iron, Side::Front), wait(1.3), shot("hard_iron"), beside(sky, Side::Front), wait(1.3), shot("hard_sky"), fit(Part::Pick, Metal::Iron), chase(sky), wait(0.4), shot("hard_sky_open"), falls(), check("the iron pickaxe opens skystone", |p| lies(p, Material::Skystone) >= 1),
     ])
 }
 
@@ -820,6 +1045,9 @@ fn to_bench() -> Vec<Step> {
 fn stock(world: &mut World) {
     let mut play = world.resource_mut::<Play>();
     play.upgrades.extend([Upgrade::Pot, Upgrade::Filter, Upgrade::Jugs, Upgrade::PreciseGrinder]);
+    play.fit(Part::Burrs, Gear { metal: Metal::Iron, quality: 0.8 });
+    play.pantry = Pantry::default();
+    play.pantry.add(Beans { variety: Variety::Valley, form: Form::Roasted(RoastLevel::Medium), quality: 0.9, amount: 30 });
     play.pantry.add(Beans { variety: Variety::Cloud, form: Form::Unripe, quality: 0.9, amount: 5 });
     play.pantry.add(Beans { variety: Variety::Ember, form: Form::Roasted(RoastLevel::Dark), quality: 0.9, amount: 9 });
     play.milk = 9;
@@ -988,6 +1216,9 @@ fn screens() -> Vec<Step> {
     }
     also(vec![shot("screens_board"), tap(Back), until(Mode::World), jump(SpotKind::Workbench, 0), wait(0.3), tap(Use), until(Mode::Carpenter)]);
     also(down(coffee_sim::decor::Kind::ALL.len()));
+    also(vec![tap(Back), until(Mode::World), jump(SpotKind::Forge, 0), wait(0.3), tap(Use), until(Mode::Smithy), wait(0.2)]);
+    also(down(17));
+    also(vec![shot("screens_forge")]);
     also(vec![tap(Back), until(Mode::World), act(stock), act(|w| {
         let mut play = w.resource_mut::<Play>();
         let mut cup = Cup::default();

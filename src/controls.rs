@@ -38,6 +38,8 @@ pub enum Control {
     Journal,
     /// K
     Skills,
+    /// I
+    Pack,
 }
 
 pub type Controls = ButtonInput<Control>;
@@ -78,6 +80,7 @@ fn meaning(event: &KeyboardInput) -> Option<Control> {
             KeyCode::KeyM => letter("m"),
             KeyCode::KeyJ => letter("j"),
             KeyCode::KeyK => letter("k"),
+            KeyCode::KeyI => letter("i"),
             _ => None,
         },
         _ => None,
@@ -96,6 +99,7 @@ fn letter(letter: &str) -> Option<Control> {
         "m" => Some(Control::Map),
         "j" => Some(Control::Journal),
         "k" => Some(Control::Skills),
+        "i" => Some(Control::Pack),
         _ => None,
     }
 }

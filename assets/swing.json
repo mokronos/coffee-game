@@ -8,7 +8,7 @@
     "w": 96,
     "h": 90
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "swing 1.aseprite",
@@ -18,7 +18,7 @@
     "w": 96,
     "h": 90
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "swing 2.aseprite",
@@ -28,7 +28,7 @@
     "w": 96,
     "h": 90
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "swing 3.aseprite",
@@ -38,7 +38,7 @@
     "w": 96,
     "h": 90
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "swing 4.aseprite",
@@ -48,7 +48,7 @@
     "w": 96,
     "h": 90
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "swing 5.aseprite",
@@ -58,7 +58,7 @@
     "w": 96,
     "h": 90
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "swing 6.aseprite",
@@ -68,7 +68,7 @@
     "w": 96,
     "h": 90
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "swing 7.aseprite",
@@ -78,13 +78,203 @@
     "w": 96,
     "h": 90
    },
-   "duration": 167
+   "duration": 100
+  },
+  {
+   "filename": "swing 8.aseprite",
+   "frame": {
+    "x": 768,
+    "y": 0,
+    "w": 96,
+    "h": 90
+   },
+   "duration": 100
+  },
+  {
+   "filename": "swing 9.aseprite",
+   "frame": {
+    "x": 864,
+    "y": 0,
+    "w": 96,
+    "h": 90
+   },
+   "duration": 100
+  },
+  {
+   "filename": "swing 10.aseprite",
+   "frame": {
+    "x": 960,
+    "y": 0,
+    "w": 96,
+    "h": 90
+   },
+   "duration": 100
+  },
+  {
+   "filename": "swing 11.aseprite",
+   "frame": {
+    "x": 1056,
+    "y": 0,
+    "w": 96,
+    "h": 90
+   },
+   "duration": 100
+  },
+  {
+   "filename": "swing 12.aseprite",
+   "frame": {
+    "x": 1152,
+    "y": 0,
+    "w": 96,
+    "h": 90
+   },
+   "duration": 100
+  },
+  {
+   "filename": "swing 13.aseprite",
+   "frame": {
+    "x": 1248,
+    "y": 0,
+    "w": 96,
+    "h": 90
+   },
+   "duration": 100
+  },
+  {
+   "filename": "swing 14.aseprite",
+   "frame": {
+    "x": 1344,
+    "y": 0,
+    "w": 96,
+    "h": 90
+   },
+   "duration": 100
+  },
+  {
+   "filename": "swing 15.aseprite",
+   "frame": {
+    "x": 1440,
+    "y": 0,
+    "w": 96,
+    "h": 90
+   },
+   "duration": 100
+  },
+  {
+   "filename": "swing 16.aseprite",
+   "frame": {
+    "x": 1536,
+    "y": 0,
+    "w": 96,
+    "h": 90
+   },
+   "duration": 100
+  },
+  {
+   "filename": "swing 17.aseprite",
+   "frame": {
+    "x": 1632,
+    "y": 0,
+    "w": 96,
+    "h": 90
+   },
+   "duration": 100
+  },
+  {
+   "filename": "swing 18.aseprite",
+   "frame": {
+    "x": 1728,
+    "y": 0,
+    "w": 96,
+    "h": 90
+   },
+   "duration": 100
+  },
+  {
+   "filename": "swing 19.aseprite",
+   "frame": {
+    "x": 1824,
+    "y": 0,
+    "w": 96,
+    "h": 90
+   },
+   "duration": 100
+  },
+  {
+   "filename": "swing 20.aseprite",
+   "frame": {
+    "x": 1920,
+    "y": 0,
+    "w": 96,
+    "h": 90
+   },
+   "duration": 100
+  },
+  {
+   "filename": "swing 21.aseprite",
+   "frame": {
+    "x": 2016,
+    "y": 0,
+    "w": 96,
+    "h": 90
+   },
+   "duration": 100
+  },
+  {
+   "filename": "swing 22.aseprite",
+   "frame": {
+    "x": 2112,
+    "y": 0,
+    "w": 96,
+    "h": 90
+   },
+   "duration": 100
+  },
+  {
+   "filename": "swing 23.aseprite",
+   "frame": {
+    "x": 2208,
+    "y": 0,
+    "w": 96,
+    "h": 90
+   },
+   "duration": 100
+  },
+  {
+   "filename": "swing 24.aseprite",
+   "frame": {
+    "x": 2304,
+    "y": 0,
+    "w": 96,
+    "h": 90
+   },
+   "duration": 100
+  },
+  {
+   "filename": "swing 25.aseprite",
+   "frame": {
+    "x": 2400,
+    "y": 0,
+    "w": 96,
+    "h": 90
+   },
+   "duration": 100
+  },
+  {
+   "filename": "swing 26.aseprite",
+   "frame": {
+    "x": 2496,
+    "y": 0,
+    "w": 96,
+    "h": 90
+   },
+   "duration": 100
   }
  ],
  "meta": {
   "image": "swing.png",
   "size": {
-   "w": 768,
+   "w": 2592,
    "h": 90
   },
   "scale": "1",
@@ -92,7 +282,13 @@
    {
     "name": "sway",
     "from": 0,
-    "to": 7,
+    "to": 6,
+    "direction": "forward"
+   },
+   {
+    "name": "ride",
+    "from": 7,
+    "to": 26,
     "direction": "forward"
    }
   ]

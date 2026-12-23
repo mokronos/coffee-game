@@ -18,8 +18,10 @@ from growth import GROWTH
 from mills import MILLS
 from nature import NATURE
 from outdoors import OUTDOORS
+from px import WIND
 from people import PEOPLE
 from props import PROPS
+from smithy import SMITHY
 from sprites import HEROES
 from town import TOWN
 from ui import UI
@@ -28,7 +30,7 @@ from wild import WILD
 
 ROOT = Path(__file__).resolve().parent.parent
 BG = (112, 128, 104)
-ALL = HEROES | PROPS | NATURE | TOWN | PEOPLE | UI | VALLEY | FURNITURE | GADGETS | BENCH | WILD | OUTDOORS | GROWTH | MILLS
+ALL = HEROES | PROPS | NATURE | TOWN | PEOPLE | UI | VALLEY | FURNITURE | GADGETS | BENCH | WILD | OUTDOORS | GROWTH | MILLS | SMITHY
 
 
 def build(name):
@@ -36,7 +38,7 @@ def build(name):
     frames, tags = [], []
     for tag, (fps, canvases) in anims.items():
         tags.append({"name": tag, "from": len(frames), "to": len(frames) + len(canvases) - 1, "direction": "forward"})
-        frames += [(c, round(1000 / fps)) for c in canvases]
+        frames += [(c, round(1000 / fps) if fps else WIND) for c in canvases]
     w, h = frames[0][0].w, frames[0][0].h
     sheet = np.concatenate([c.a for c, _ in frames], axis=1)
     Image.fromarray(sheet).save(ROOT / "assets" / f"{name}.png")

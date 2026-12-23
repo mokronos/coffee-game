@@ -15,6 +15,7 @@ mod menu;
 mod notebook;
 mod paper;
 mod player;
+mod prompt;
 mod save;
 mod settings;
 mod skills;
@@ -24,6 +25,7 @@ mod story;
 mod talk;
 mod title;
 mod tools;
+mod touch;
 mod ui;
 mod world;
 
@@ -78,6 +80,11 @@ pub enum Mode {
     /// Choosing furniture, then hammering it together.
     Carpenter,
     Hammer,
+    /// Choosing what to forge, then hammering it into shape.
+    Smithy,
+    Forge,
+    /// The backpack stands open on the ground.
+    Pack,
     /// The great tree and the small ones.
     Skills,
 }
@@ -108,7 +115,7 @@ fn main() {
     .add_systems(Update, pass_time.run_if(in_state(Mode::World)))
     .add_plugins((anim::plugin, ui::plugin, fx::plugin, world::plugin, player::plugin, interact::plugin, guests::plugin))
     .add_plugins((hud::plugin, menu::plugin, talk::plugin, sky::plugin, games::plugin, save::plugin))
-    .add_plugins((controls::plugin, list::plugin, settings::plugin, sound::plugin, title::plugin, story::plugin, notebook::plugin, chart::plugin, decorate::plugin, skills::plugin, belts::plugin, tools::plugin))
+    .add_plugins((controls::plugin, list::plugin, settings::plugin, sound::plugin, title::plugin, story::plugin, notebook::plugin, chart::plugin, decorate::plugin, skills::plugin, belts::plugin, tools::plugin, touch::plugin, prompt::plugin))
     .add_systems(Update, fulfil.run_if(in_state(Mode::World)));
     #[cfg(feature = "dev")]
     app.add_plugins(demo::plugin);
@@ -142,7 +149,7 @@ fn tidy_up() {
 }
 
 /// Real seconds that a game hour lasts.
-const HOUR_SECONDS: f32 = 42.0;
+pub const HOUR_SECONDS: f32 = 42.0;
 
 fn pass_time(time: Res<Time>, mut play: ResMut<Play>) {
     let slow = 1.0 + play.stat(Stat::Slow);

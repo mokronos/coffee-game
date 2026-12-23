@@ -8,7 +8,7 @@
     "w": 96,
     "h": 60
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "hammock 1.aseprite",
@@ -18,7 +18,7 @@
     "w": 96,
     "h": 60
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "hammock 2.aseprite",
@@ -28,7 +28,7 @@
     "w": 96,
     "h": 60
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "hammock 3.aseprite",
@@ -38,7 +38,7 @@
     "w": 96,
     "h": 60
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "hammock 4.aseprite",
@@ -48,7 +48,7 @@
     "w": 96,
     "h": 60
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "hammock 5.aseprite",
@@ -58,7 +58,7 @@
     "w": 96,
     "h": 60
    },
-   "duration": 167
+   "duration": 0
   },
   {
    "filename": "hammock 6.aseprite",
@@ -68,23 +68,13 @@
     "w": 96,
     "h": 60
    },
-   "duration": 167
-  },
-  {
-   "filename": "hammock 7.aseprite",
-   "frame": {
-    "x": 672,
-    "y": 0,
-    "w": 96,
-    "h": 60
-   },
-   "duration": 167
+   "duration": 0
   }
  ],
  "meta": {
   "image": "hammock.png",
   "size": {
-   "w": 768,
+   "w": 672,
    "h": 60
   },
   "scale": "1",
@@ -92,7 +82,7 @@
    {
     "name": "sway",
     "from": 0,
-    "to": 7,
+    "to": 6,
     "direction": "forward"
    }
   ]

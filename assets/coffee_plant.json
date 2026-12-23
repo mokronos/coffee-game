@@ -58,7 +58,7 @@
     "w": 44,
     "h": 48
    },
-   "duration": 143
+   "duration": 0
   },
   {
    "filename": "coffee_plant 6.aseprite",
@@ -68,7 +68,7 @@
     "w": 44,
     "h": 48
    },
-   "duration": 143
+   "duration": 0
   },
   {
    "filename": "coffee_plant 7.aseprite",
@@ -78,7 +78,7 @@
     "w": 44,
     "h": 48
    },
-   "duration": 143
+   "duration": 0
   },
   {
    "filename": "coffee_plant 8.aseprite",
@@ -88,7 +88,7 @@
     "w": 44,
     "h": 48
    },
-   "duration": 143
+   "duration": 0
   },
   {
    "filename": "coffee_plant 9.aseprite",
@@ -98,7 +98,7 @@
     "w": 44,
     "h": 48
    },
-   "duration": 143
+   "duration": 0
   },
   {
    "filename": "coffee_plant 10.aseprite",
@@ -108,7 +108,7 @@
     "w": 44,
     "h": 48
    },
-   "duration": 143
+   "duration": 0
   },
   {
    "filename": "coffee_plant 11.aseprite",
@@ -118,23 +118,13 @@
     "w": 44,
     "h": 48
    },
-   "duration": 143
-  },
-  {
-   "filename": "coffee_plant 12.aseprite",
-   "frame": {
-    "x": 528,
-    "y": 0,
-    "w": 44,
-    "h": 48
-   },
-   "duration": 143
+   "duration": 0
   }
  ],
  "meta": {
   "image": "coffee_plant.png",
   "size": {
-   "w": 572,
+   "w": 528,
    "h": 48
   },
   "scale": "1",
@@ -148,7 +138,7 @@
    {
     "name": "sway",
     "from": 5,
-    "to": 12,
+    "to": 11,
     "direction": "forward"
    }
   ]

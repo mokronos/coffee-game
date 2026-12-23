@@ -1,5 +1,5 @@
 //! A scripted player for checking the game without a person:
-//! `COFFEE_DEMO=<folder> COFFEE_PART=<tour|farm|wild|beans|cafe|bench|pots|boiled|iced|screens|world|craft|gadgets|story|paper|festival|areas|growth|belts|pack|forge|hard|touch|old|soak|speed> cargo dev` plays one part with real key presses,
+//! `COFFEE_DEMO=<folder> COFFEE_PART=<tour|farm|wild|beans|cafe|bench|pots|boiled|iced|screens|world|craft|gadgets|story|paper|festival|areas|growth|belts|pack|forge|hard|touch|fire|water|rain|melt|old|soak|speed> cargo dev` plays one part with real key presses,
 //! saves screenshots, reports text that reaches out of its box, logs frame rate and memory, and quits. Its save lives in the same folder, so use an empty one for each run.
 
 use std::collections::{HashSet, VecDeque};
@@ -18,10 +18,11 @@ use coffee_sim::{
     errands::{BOARD, ERRANDS},
     game::{Best, Upgrade},
     gear::{Gear, Metal, Part},
-    guests::VILLAGERS,
+    guests::{Coffee, VILLAGERS},
     latte::Pattern,
     material::Material,
-    pastimes::Thing,
+    pack::Packed,
+    pastimes::{Feeling, Thing},
     pick::{Grade, Mood},
     pottery::{Body, Glaze, Shape, Vessel},
     recipes::{Drink, RECIPES},
@@ -33,7 +34,7 @@ use coffee_sim::{
 use crate::{
     Mode, Play,
     controls::{self, Control, Controls},
-    games::{Autopilot, Bench, Outcome, Picking, PouringHand, Smithing, Tool, Unpacked},
+    games::{Autopilot, Bench, Outcome, Picking, PouringHand, Smithing, Tool},
     guests::{Guest, Phase, face_of},
     interact::{Action, Offer},
     list,
@@ -90,6 +91,10 @@ pub fn plugin(app: &mut App) {
         Ok("forge") => forge(),
         Ok("hard") => hard(),
         Ok("touch") => touch(),
+        Ok("fire") => fire(),
+        Ok("water") => water(),
+        Ok("rain") => rain(),
+        Ok("melt") => melt(),
         Ok("old") => old(),
         Ok("soak") => soak(),
         Ok("speed") => speed(),
@@ -340,37 +345,129 @@ fn enjoy(thing: Thing, n: usize, beside: f32, before: &'static str, during: &'st
     vec![face(thing, n, beside), wait(0.9), shot(before), offered, tap(Use), wait(1.1), shot(during), leave, wait(0.3)]
 }
 
-/// Everything that stands around, and the river.
+/// Everything that stands around.
 fn touch() -> Vec<Step> {
-    use Control::*;
     let mut steps: Vec<Step> = Vec::new();
     for (thing, n, beside, before, during) in [
         (Thing::Stump, 0, 0.0, "stump_a", "stump_b"), (Thing::Log, 1, 6.0, "log_a", "log_b"), (Thing::GiantLog, 0, 10.0, "giant_a", "giant_b"), (Thing::Boulder, 3, 0.0, "boulder_a", "boulder_b"),
         (Thing::Slab, 2, 0.0, "slab_a", "slab_b"), (Thing::Swing, 0, 0.0, "swing_a", "swing_b"), (Thing::Hammock, 0, 0.0, "hammock_a", "hammock_b"), (Thing::Tent, 0, 0.0, "tent_a", "tent_b"),
         (Thing::Tree, 5, 0.0, "tree_a", "tree_b"), (Thing::Tree, 200, 0.0, "tree2_a", "tree2_b"), (Thing::Blossom, 6, 0.0, "blossom_a", "blossom_b"), (Thing::Sign, 2, 0.0, "sign_a", "sign_b"), (Thing::Barrel, 2, 0.0, "barrel_a", "barrel_b"),
-        (Thing::Picnic, 0, 0.0, "picnic_a", "picnic_b"), (Thing::Hay, 0, 0.0, "hay_a", "hay_b"), (Thing::Campfire, 0, 0.0, "fire_a", "fire_b"), (Thing::Fountain, 0, 0.0, "fountain_a", "fountain_b"), (Thing::Minecart, 0, 0.0, "minecart_a", "minecart_b"),
+        (Thing::Picnic, 0, 0.0, "picnic_a", "picnic_b"), (Thing::Hay, 0, 0.0, "hay_a", "hay_b"), (Thing::Fountain, 0, 0.0, "fountain_a", "fountain_b"), (Thing::Minecart, 0, 0.0, "minecart_a", "minecart_b"),
         (Thing::Crate, 2, 0.0, "crate_a", "crate_b"), (Thing::Cart, 0, 0.0, "cart_a", "cart_b"),
     ] {
         steps.extend(enjoy(thing, n, beside, before, during));
     }
-    let bank = act(|world| {
+    after_start(steps)
+}
+
+fn player<T>(world: &mut World, look: impl Fn(&Player) -> T) -> T {
+    look(world.query::<&Player>().single(world).expect("there is a player"))
+}
+
+fn see(what: &'static str, holds: impl Fn(&Player) -> bool + Send + Sync + 'static) -> Step {
+    act(move |world| {
+        if player(world, &holds) {
+            info!("demo check passed: {what}");
+        } else {
+            error!("demo check FAILED: {what}");
+        }
+    })
+}
+
+/// Into the river without any key but the one to walk, along with the current, below a bridge and out again.
+fn water() -> Vec<Step> {
+    use Control::*;
+    let bank = || act(|world| {
         let map = world.resource::<Valley>();
         let start = map.spot(SpotKind::Wash, 0).at();
         let at = (0..400).map(|i| start + Vec2::new(i as f32, 150.0)).find(|p| map.grid.is_water((*p + Vec2::X * 14.0).into(), 7.0)).expect("there is a river");
-        put(world, at - Vec2::X * 2.0);
+        put(world, at - Vec2::X * 6.0);
     });
-    steps.extend([
-        bank, tap(Right), wait(0.8), shot("river_a"), tap(Use), wait(0.12), shot("river_jump"), wait(0.6), check("clothes get wet", |p| p.bather.is_dripping()), hold(Right, 0.5), shot("river_swim"), wait(0.8), shot("river_float"),
-        tap(Use), wait(0.7), shot("river_under"), wait(1.2), shot("river_dive"), hold(Down, 0.5), shot("river_down"), hold(Up, 0.5), shot("river_up"), hold(Left, 1.6), shot("river_out"), hold(Left, 0.5), wait(0.4), shot("river_wet"),
-        act(|world| {
-            let mut player = world.query::<&Player>();
-            if player.single(world).expect("there is a player").swimming {
-                error!("demo check FAILED: back on land");
-            }
+    let bridge = act(|world| {
+        let map = world.resource::<Valley>();
+        let middle = |i: usize| Vec2::from(map.river.place(i as f32 / 2000.0, 0.0));
+        let below = (100..2000).find(|&i| map.grid.is_below_bridge(middle(i).into())).expect("there is a bridge");
+        let at = middle(below) - Vec2::from(map.river.flow(middle(below).into())).normalize_or_zero() * 46.0;
+        put(world, at);
+        world.query::<&mut Player>().single_mut(world).expect("there is a player").in_water = true;
+    });
+    let drift = |start: bool| act(move |world| {
+        let at = player(world, |p| p.at);
+        if start {
+            world.insert_resource(Mark(at));
+        } else {
+            let way = at - world.resource::<Mark>().0;
+            if way.length() > 25.0 { info!("demo check passed: the river drags by {way:.0}") } else { error!("demo check FAILED: the river drags by {way:.0}") }
+        }
+    });
+    after_start(vec![
+        hour(10.0), bank(), wait(1.2), shot("water_bank"), hold(Right, 0.3), wait(0.05), shot("water_wade"), see("wading comes first", |p| p.in_water && !p.swimming), hold(Right, 0.9), shot("water_swim"), see("then swimming", |p| p.swimming),
+        check("clothes get wet", |p| p.bather.is_dripping()), hold(Right, 0.5), drift(true), wait(1.5), drift(false), shot("water_drift"), tap(Space), wait(0.2), shot("water_stroke"), hold(Down, 0.5), shot("water_down"), hold(Up, 0.5), shot("water_up"),
+        tap(Use), wait(0.7), shot("water_under"), wait(1.2), shot("water_dive"), Box::new(|w, t| { let wet = player(w, |p| p.in_water); key(w, Left, wet); !wet || t > 9.0 }), act(|w| key(w, Left, false)), hold(Left, 0.5), wait(0.3), shot("water_out"), see("back on land", |p| !p.in_water),
+        bridge, wait(1.2), shot("water_bridge_1"), Box::new(|w, t| player(w, |p| p.hidden) || t > 6.0), shot("water_bridge_2"), see("below the bridge", |p| p.hidden), wait(2.2), shot("water_bridge_3"), see("and out again", |p| !p.hidden && p.in_water),
+        act(|w| w.resource_mut::<Play>().bather.warmth = 0.28), wait(3.5), shot("water_cold"), check("cold water makes cold", |p| p.bather.feeling() == Feeling::Cold),
+        // Wood swims, stones wait on the ground.
+        bank(), wait(0.4), carry(&[Material::Stone, Material::Wood]), hold(Right, 0.05), tap(Remove), wait(0.2), shot("water_throw"), wait(0.5), tap(Remove), wait(1.4), shot("water_float"),
+        check("wood floats and the stone sinks", |p| p.loose.iter().any(|l| l.what == Material::Stone && l.sunk) && p.loose.iter().any(|l| l.what == Material::Wood && !l.sunk && l.wet == 1.0)),
+    ])
+}
+
+#[derive(Resource)]
+struct Mark(Vec2);
+
+/// Puts these into the empty pack.
+fn carry(things: &'static [Material]) -> Step {
+    act(move |w| w.resource_mut::<Play>().pack = things.iter().enumerate().map(|(i, &what)| Packed { what, x: 0.0, y: -10.0 - 14.0 * i as f32, turn: 0.0 }).collect())
+}
+
+/// Wood that burns, coals that stay, clay that turns to brick, and a campfire that goes out.
+fn fire() -> Vec<Step> {
+    use Control::*;
+    after_start(vec![
+        hour(19.8), face(Thing::Campfire, 0, 42.0), carry(&[Material::Wood]), hold(Left, 0.06), wait(1.0), shot("fire_camp"), check("it burns", |p| p.fires[0].lit), tap(Remove), wait(0.15), shot("fire_throw"), wait(0.8), shot("fire_fed"), check("the wood fed the fire", |p| p.loose.is_empty() && p.fires[0].wood > 13.0),
+        // Beside the fire.
+        act(|w| {
+            let mut play = w.resource_mut::<Play>();
+            let (x, y) = (play.fires[0].x, play.fires[0].y);
+            [(Material::Wood, 17.0, 4.0), (Material::Clay, -15.0, 6.0), (Material::Wood, 31.0, 6.0), (Material::Wood, 45.0, 3.0)].into_iter().for_each(|(m, dx, dy)| _ = play.drop_at(m, (x + dx, y + dy)));
         }),
-        face(Thing::Campfire, 0, 20.0), wait(4.0), shot("river_dry"), check("the fire dries clothes", |p| p.bather.wet < 0.85),
-    ]);
-    after_start(steps)
+        face(Thing::Campfire, 0, 74.0), wait(5.0), shot("fire_smoke"), Box::new(|w, _| w.resource::<Play>().loose.iter().any(|l| l.burning)), wait(1.0), shot("fire_burns"), check("wood catches fire", |p| p.loose.iter().any(|l| l.burning)),
+        Box::new(|w, _| w.resource::<Play>().loose.iter().any(|l| l.burning && l.done > 0.3)), face(Thing::Campfire, 0, 26.0), wait(0.4), shot("fire_stamp"), tap(Use), wait(0.7), shot("fire_coal"), check("a log that is stamped out is charcoal", |p| lies(p, Material::Charcoal) == 1),
+        face(Thing::Campfire, 0, 74.0), Box::new(|w, t| lies(w.resource::<Play>(), Material::Brick) > 0 || t > 20.0), shot("fire_brick"), check("clay turned to brick", |p| lies(p, Material::Brick) == 1),
+        act(|w| { let mut play = w.resource_mut::<Play>(); play.fires[0].wood = 0.05; play.fires[0].coal = 2.0; }), wait(3.0), shot("fire_out"), check("the campfire is out", |p| !p.fires[0].lit), act(|w| w.resource_mut::<Play>().loose.clear()), face(Thing::Campfire, 0, 24.0), wait(0.9), shot("fire_rake"), tap(Use), wait(0.9), check("there was charcoal in it", |p| lies(p, Material::Charcoal) == 2),
+    ])
+}
+
+/// A wet day, the walk back to the fire, and a coffee for oneself.
+fn rain() -> Vec<Step> {
+    use Control::*;
+    after_start(vec![
+        act(|w| {
+            let mut play = w.resource_mut::<Play>();
+            let hours = |day| (0..80).map(move |i| 8.0 + i as f32 * 0.1).find(move |&h| coffee_sim::rain::rain(day, h) > 0.75);
+            let (day, hour) = (3..200).find_map(|day| Some((day, hours(day)?))).expect("it rains on some day");
+            (play.day, play.hour) = (day, hour);
+            play.cup = Some(Coffee { drink: Drink::Latte, variety: Variety::Valley, roast: RoastLevel::Medium, beans: 0.8, shot: 0.8, art: coffee_sim::latte::Star::Gold, heat: Coffee::fresh() });
+        }),
+        jump(SpotKind::Queue, 1), wait(2.5), shot("rain_cafe"), check("it rains", |p| p.rain() > 0.4), check("the field is watered", |p| p.plots.iter().all(|p| p.watered)), wait(1.0), tap(Use), wait(0.7), shot("rain_drink"), check("the coffee is gone", |p| p.cup.is_none()),
+        jump(SpotKind::Wash, 0), wait(2.0), shot("rain_river"), hold(Left, 0.8), wait(0.1), shot("rain_walk"), wait(3.0), check("rain makes wet", |p| p.bather.wet > 0.05),
+    ])
+}
+
+/// Far too hot a fire below the old drum, and mending it.
+fn melt() -> Vec<Step> {
+    use Control::*;
+    after_start(vec![
+        act(|w| {
+            let mut play = w.resource_mut::<Play>();
+            play.pantry = Pantry::default();
+            play.pantry.add(Beans { variety: Variety::Valley, form: Form::Green, quality: 0.9, amount: 12 });
+            [(Material::Moonwood, 6), (Material::Brick, 1)].into_iter().for_each(|(m, n)| play.add_materials(m, n));
+        }),
+        jump(SpotKind::Roast, 0), wait(0.5), tap(Use), until(Mode::Roast), wait(0.8), tap(Up), wait(0.4), tap(Up), wait(0.4), tap(Up), wait(0.3), shot("melt_laid"), act(|w| key(w, Space, true)), wait(3.5), shot("melt_hot"), wait(2.0), shot("melt_soft"),
+        Box::new(|w, t| t > 21.0 || w.resource::<Play>().leaky), act(|w| key(w, Space, false)), wait(1.0), shot("melt_through"), check("the old drum has a hole", |p| p.leaky && p.materials(Material::Charcoal) >= 3), wait(0.5), tap(Use), until(Mode::World), wait(0.8), shot("melt_yard"),
+        tap(Use), wait(1.0), shot("melt_mended"), check("a brick closes it", |p| !p.leaky && p.materials(Material::Brick) == 0),
+    ])
 }
 
 /// Turns with the hands along the outline of the cup.
@@ -762,53 +859,18 @@ fn strew(things: &'static [(Material, u32)]) -> Step {
     })
 }
 
-/// Lays so many things into the pack by hand.
-fn stow(count: usize) -> Step {
-    let mut goal: Option<(usize, u8)> = None;
-    let mut done = 0;
-    Box::new(move |world, t| {
-        let mut unpacked = world.resource_mut::<Unpacked>();
-        let ground = unpacked.ground.as_ref().expect("the pack is open");
-        let (width, height) = ground.room();
-        let places: Vec<_> = ground.things().collect();
-        let (x, y) = ground.hand();
-        let hand = Vec2::new(x, y);
-        let Some((i, phase)) = goal else {
-            goal = (0..places.len()).find(|&i| places[i].x.abs() > width / 2.0 + 6.0).map(|i| (i, 0));
-            return goal.is_none() || done >= count || t > 18.0;
-        };
-        let over = Vec2::new((done as f32 * 0.37 % 1.0 - 0.5) * (width - 40.0), -height - 26.0);
-        let to = match phase {
-            0 => Vec2::new(places[i].x, places[i].y),
-            1 => Vec2::new(x.signum() * (width / 2.0 + 30.0), over.y),
-            _ => over,
-        };
-        unpacked.hand = to;
-        let there = hand.distance(to) < 3.0;
-        key(world, Control::Space, phase > 0 || there);
-        if there && phase < 2 {
-            goal = Some((i, phase + 1));
-        } else if there {
-            key(world, Control::Space, false);
-            goal = None;
-            done += 1;
-        }
-        false
-    })
-}
-
-/// Setting the pack down, filling it by hand, and what better frames change.
+/// Filling the pack on the way, throwing things out, and what better frames change.
 fn pack() -> Vec<Step> {
     use Control::*;
     const LOAD: &[(Material, u32)] = &[(Material::Wood, 5), (Material::Stone, 3), (Material::Copper, 3), (Material::Clay, 2), (Material::Berry, 2)];
     after_start(vec![
         hour(10.0), jump(SpotKind::Tree, 3), wait(0.3), strew(LOAD), wait(1.0), shot("pack_ground"), check("berries go to the pockets", |p| p.pockets.len() == 2),
-        tap(Pack), until(Mode::Pack), wait(0.8), shot("pack_open"), stow(1), stow(3), shot("pack_filling"), stow(20), act(|w| key(w, Space, false)), wait(0.4), tap(Turn), wait(0.8), shot("pack_full"), tap(Back), until(Mode::World), wait(0.5), shot("pack_after"),
-        check("things are in the pack", |p| p.pack.len() >= 5), check("nothing got lost", |p| p.pack.len() + p.loose.len() == 13),
-        fit(Part::Frame, Metal::Iron), strew(&[(Material::Ironbark, 3)]), wait(0.3), tap(Pack), until(Mode::Pack), wait(0.6), hold(Use, 3.6), wait(0.5), shot("pack_iron"), tap(Pack), until(Mode::World), check("it swings in by itself", |p| p.pack.len() >= 12),
-        jump(SpotKind::Store, 1), wait(1.0), shot("pack_chest"), tap(Use), wait(0.8), shot("pack_unloaded"), check("the chest took it", |p| p.stored(Material::Wood) >= 3 && p.pack.is_empty() && p.pockets.is_empty()),
-        fit(Part::Frame, Metal::Star), strew(LOAD), wait(0.8), shot("pack_follow"), check("the best frame picks things up", |p| p.pack.len() >= 6),
-        tap(Pack), until(Mode::Pack), wait(0.6), shot("pack_star"), tap(Pack), until(Mode::World),
+        act(|w| key(w, Use, true)), wait(0.3), shot("pack_first"), wait(0.5), shot("pack_second"), wait(1.6), shot("pack_full"), wait(1.6), act(|w| key(w, Use, false)), shot("pack_over"), wait(3.4), shot("pack_after"),
+        check("things are in the pack", |p| p.pack.len() >= 6), check("nothing got lost", |p| p.pack.len() + p.loose.len() == 13),
+        hold(Right, 0.3), tap(Remove), wait(0.14), shot("pack_throw"), wait(0.5), check("something was thrown", |p| p.pack.len() + p.loose.len() == 13), tap(Pack), wait(0.7), shot("pack_open"), hold(Left, 0.5), shot("pack_walk"), tap(Pack), wait(0.6), shot("pack_shut"),
+        fit(Part::Frame, Metal::Iron), strew(&[(Material::Ironbark, 3)]), wait(0.3), hold(Use, 3.0), wait(0.3), shot("pack_iron"), check("a better frame holds more", |p| p.pack.len() >= 12),
+        jump(SpotKind::Store, 1), wait(1.0), shot("pack_chest"), tap(Use), wait(0.8), shot("pack_unloaded"), check("the chest took it", |p| (3..=5).contains(&p.stored(Material::Wood)) && p.pack.is_empty() && p.pockets.is_empty()),
+        fit(Part::Frame, Metal::Star), strew(LOAD), wait(2.4), shot("pack_star"), check("the best frame picks things up", |p| p.pack.len() >= 12), act(|w| w.resource_mut::<Play>().loose.clear()), wait(0.2), tap(Remove), wait(1.2), check("what was thrown stays away", |p| p.loose.len() == 1),
     ])
 }
 
@@ -914,7 +976,7 @@ fn roaster(seconds: f32) -> Step {
     Box::new(move |world, t| {
         let Eyes(heat, ready, turns) = *world.resource::<Eyes>();
         let over = t >= seconds || ready;
-        key(world, Space, !over && heat < 200.0);
+        key(world, Space, !over && heat < 232.0);
         key(world, Right, !over && turns < 15);
         key(world, Left, !over && turns > 18);
         over
@@ -928,6 +990,7 @@ fn beans() -> Vec<Step> {
             let mut play = w.resource_mut::<Play>();
             play.pantry = Pantry::default();
             play.pantry.add(Beans { variety: Variety::Valley, form: Form::Cherry, quality: 0.9, amount: 10 });
+            play.add_materials(Material::Wood, 9);
         }),
         jump(SpotKind::Wash, 0), wait(0.5), tap(Use), until(Mode::Wash), wait(1.0), shot("beans_wash_open"), mill(9.0), shot("beans_wash"),
         mill(8.0), shot("beans_wash_later"), mill(8.0), shot("beans_wash_late"), mill(LIMIT_SECONDS - 1.0),
@@ -935,7 +998,7 @@ fn beans() -> Vec<Step> {
         jump(SpotKind::Bed, 0), wait(0.4), tap(Use), wait(0.9), shot("beans_bed"), check("the bed is full", |p| p.beds[0].beans.is_some()),
         act(|w| w.resource_mut::<Play>().pass(1.8)), wait(0.3), tap(Use), wait(0.45), shot("beans_rake"), wait(0.4), check("the beans were turned", |p| p.beds[0].still_hours < 0.5),
         act(|w| w.resource_mut::<Play>().beds[0].dryness = 1.0), wait(0.3), tap(Use), wait(0.7), check("green beans are in the bag", |p| p.pantry.count(|f| f == Form::Green) >= 8),
-        jump(SpotKind::Roast, 0), wait(0.5), tap(Use), until(Mode::Roast), wait(1.0), roaster(5.0), shot("beans_roast_green"), roaster(9.0), shot("beans_roast"),
+        jump(SpotKind::Roast, 0), wait(0.5), tap(Use), until(Mode::Roast), wait(1.0), tap(Up), wait(0.4), tap(Up), wait(0.3), shot("beans_roast_lay"), roaster(5.0), shot("beans_roast_green"), tap(Up), roaster(9.0), shot("beans_roast"), tap(Up),
         roaster(LIMIT_SECONDS - 1.0), tap(Use), wait(1.1), shot("beans_roast_drop"), play_out(Space, 1.0, 0.0), wait(1.5), shot("beans_roast_done"), tap(Use), until(Mode::World), check("roasted beans are in the bag", |p| p.pantry.count(|f| matches!(f, Form::Roasted(_))) >= 8),
     ])
 }
@@ -1342,7 +1405,7 @@ fn cafe() -> Vec<Step> {
         }),
         meet(|p| p == Phase::Ordering, Vec2::new(0.0, -62.0)), wait(1.0), shot("cafe_queue"), tap(Use), until(Mode::Talk), wait(0.5), shot("cafe_talk"), tap(Use), until(Mode::World),
         wait(0.3), walk(SpotKind::Brew, 0), wait(0.2), tap(Use), until(Mode::Bench), wait(0.8), shot("cafe_bench"), tap(Back), until(Mode::World),
-        act(|w| w.resource_mut::<Play>().cup = Some(coffee_sim::guests::Coffee { drink: Drink::Latte, variety: Variety::Cloud, roast: RoastLevel::Light, beans: 0.9, shot: 0.9, art: coffee_sim::latte::Star::Gold })),
+        act(|w| w.resource_mut::<Play>().cup = Some(Coffee { drink: Drink::Latte, variety: Variety::Cloud, roast: RoastLevel::Light, beans: 0.9, shot: 0.9, art: coffee_sim::latte::Star::Gold, heat: Coffee::fresh() })),
         wait(0.5), hold(Right, 0.4), shot("cafe_carry"),
         meet(|p| p == Phase::Waiting, Vec2::new(0.0, 16.0)), wait(1.0), tap(Use), wait(0.6), shot("cafe_serve"), check("the guest paid", |p| p.today.cups == 1 && p.coins > 25), wait(0.8),
         jump(SpotKind::Market, 0), wait(0.4), tap(Use), until(Mode::Market), wait(0.4), tap(Use), wait(0.2), shot("cafe_market"), check("milk was bought", |p| p.milk == 5), tap(Back),

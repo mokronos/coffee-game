@@ -68,4 +68,13 @@ def amb_cafe(r):
     return 0.5 * far(r, table, 0.5, 0.8) + 0.05 * far(r, bird, 0.7)
 
 
-AMBIENCE = {f.__name__: f for f in (amb_meadow, amb_forest, amb_river, amb_village, amb_night, amb_cafe)}
+def amb_rain(r):
+    """The splashing of a fountain, spread out until no single jet is left, and drops on leaves close by."""
+    seconds = 40
+    near, wide = (ring(clip("fountain", start, 44, 500, 3600), seconds) for start in (0.4, 5))
+    hiss = near + 0.8 * wide[::-1] + 0.6 * np.roll(near, samples(17.3), axis=-1)
+    drops = scattered(seconds, clip("leaves", 0, 5.5, 1200, 4000), [(i * 5.1, (i % 3) * 1.6, 1.6, 0.5, (-1) ** i * 0.5) for i in range(7)])
+    return hiss + 0.25 * drops
+
+
+AMBIENCE = {f.__name__: f for f in (amb_meadow, amb_forest, amb_river, amb_village, amb_night, amb_cafe, amb_rain)}

@@ -29,11 +29,12 @@ impl Metal {
 
     /// What the handles and frames around it are made of.
     fn wood(self) -> Material {
-        FUELS[self as usize]
+        [Material::Wood, Material::Ironbark, Material::Moonwood][self as usize]
     }
 }
 
-pub const FUELS: [Material; 3] = [Material::Wood, Material::Ironbark, Material::Moonwood];
+/// From the coolest to the hottest.
+pub const FUELS: [Material; 4] = [Material::Wood, Material::Charcoal, Material::Ironbark, Material::Moonwood];
 pub const FUEL_PER_FIRE: u32 = 2;
 
 /// How hot a fire of this wood gets.
@@ -41,6 +42,7 @@ pub fn fire(fuel: Material) -> f32 {
     match fuel {
         Material::Moonwood => 1.5,
         Material::Ironbark => 1.1,
+        Material::Charcoal => 0.96,
         _ => 0.76,
     }
 }
@@ -78,7 +80,7 @@ impl Part {
             Self::Axe => "Bites deeper into wood.",
             Self::Pick => "Bites deeper into stone.",
             Self::Burrs => "Cut the beans more evenly, with less dust among the grounds.",
-            Self::Drum => "Spreads the heat, so that fewer beans scorch.",
+            Self::Drum => "Spreads the heat, and stands hotter fires.",
             Self::Boiler => "Keeps up the pressure of the coffee machine for longer.",
             Self::Frame => "Holds a bigger backpack open.",
         }
@@ -131,6 +133,12 @@ pub fn steam(boiler: Option<Gear>) -> f32 {
     boiler.map_or(13.0, |g| [19.0, 28.0, 42.0][g.metal as usize] * (0.6 + 0.4 * g.quality))
 }
 
+/// The heat of its wall at which a roasting drum gets soft, and at which it melts, in °C.
+/// The old drum of the farm is made of zinc sheet.
+pub fn limits(drum: Option<Gear>) -> (f32, f32) {
+    drum.map_or((330.0, 419.0), |g| [(700.0, 1085.0), (1000.0, 1538.0), (2400.0, 3000.0)][g.metal as usize])
+}
+
 /// How well the drum spreads the heat. A drum of thin sheet is 0.
 pub fn bulk(drum: Option<Gear>) -> f32 {
     drum.map_or(0.0, |g| [0.4, 0.75, 1.1][g.metal as usize] * (0.6 + 0.4 * g.quality))
@@ -145,8 +153,8 @@ pub fn effect(part: Part, gear: Option<Gear>) -> String {
         },
         Part::Burrs => format!("{:.0}% even grounds", 100.0 * evenness(gear)),
         Part::Drum => match gear {
-            None => "thin sheet".into(),
-            Some(_) => format!("spreads {:.1} times the heat", 1.0 + bulk(gear)),
+            None => "thin zinc, melts at 419 °C".into(),
+            Some(_) => format!("spreads {:.1} times the heat, melts at {:.0} °C", 1.0 + bulk(gear), limits(gear).1),
         },
         Part::Boiler => format!("{:.0} s of pressure", steam(gear)),
         Part::Frame => {

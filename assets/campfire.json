@@ -79,12 +79,22 @@
     "h": 44
    },
    "duration": 100
+  },
+  {
+   "filename": "campfire 8.aseprite",
+   "frame": {
+    "x": 384,
+    "y": 0,
+    "w": 48,
+    "h": 44
+   },
+   "duration": 1000
   }
  ],
  "meta": {
   "image": "campfire.png",
   "size": {
-   "w": 384,
+   "w": 432,
    "h": 44
   },
   "scale": "1",
@@ -93,6 +103,12 @@
     "name": "fire",
     "from": 0,
     "to": 7,
+    "direction": "forward"
+   },
+   {
+    "name": "cold",
+    "from": 8,
+    "to": 8,
     "direction": "forward"
    }
   ]

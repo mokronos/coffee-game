@@ -14,9 +14,10 @@ use crate::{
     guests::{Coffee, GIFT_LEVEL, GIFTS, Gift, Table, Taste, VILLAGERS, Verdict, Villager, judge},
     latte::Star,
     material::Material,
-    pack::{Loose, Packed},
+    matter::{Fire, Loose},
+    pack::Packed,
     pastimes::Bather,
-    pottery::{Body, CLAY_PER_POT, Glaze, Kiln, Vessel, WOOD_PER_FIRING},
+    pottery::{Body, CLAY_PER_POT, COALING, Glaze, Kiln, Vessel, WOOD_PER_FIRING},
     recipes::{Drink, RECIPES, Recipe, Source},
     brew::{Charge, Cup, Extra},
     rng::Rng,
@@ -36,6 +37,15 @@ const HELPER_QUALITY: f32 = 0.65;
 const TREE_DAYS: u8 = 4;
 const ROCK_DAYS: u8 = 3;
 const LAST_ORDER: f32 = 18.5;
+/// How likely a bush with compost grows twice in a night, and for how many nights compost and ash last.
+const RICH: f32 = 0.6;
+const FOOD: [(Material, u8); 2] = [(Material::Compost, 4), (Material::Ash, 2)];
+/// Compost that comes of one cherry, one roasted portion of beans and one cup.
+const PULP: f32 = 0.17;
+const CHAFF: f32 = 0.05;
+const GROUNDS: f32 = 0.25;
+/// Burnt portions of beans that make a piece of charcoal.
+const BURNT: u32 = 4;
 /// Nobody can fall asleep before this hour.
 pub const BEDTIME: f32 = 19.0;
 const ERRAND_FRIENDSHIP: u32 = 15;
@@ -255,12 +265,23 @@ pub struct Game {
     /// How often things were done that needed explaining at first.
     #[serde(default)]
     pub(crate) habits: BTreeMap<String, u8>,
+    #[serde(default)]
+    pub fires: Vec<Fire>,
+    /// The number of the last thing that was dropped.
+    #[serde(default)]
+    pub(crate) last_id: u32,
+    /// Skins, chaff and grounds that are not enough for a compost yet.
+    #[serde(default)]
+    pub(crate) scraps: f32,
+    /// The drum of the roaster has a hole.
+    #[serde(default)]
+    pub leaky: bool,
 }
 
 impl Game {
     /// A small shop with a head start: a few roasted beans, ripe bushes and pocket money.
     pub fn new(seed: u64) -> Self {
-        let bush = |growth| Plot { bush: Some(Bush { variety: Variety::Valley, growth }), watered: false };
+        let bush = |growth| Plot { bush: Some(Bush { variety: Variety::Valley, growth }), ..Plot::default() };
         let mut pantry = Pantry::default();
         pantry.add(Beans { variety: Variety::Valley, form: Form::Roasted(RoastLevel::Medium), quality: 0.55, amount: 5 });
         Self {
@@ -309,6 +330,10 @@ impl Game {
             touched: BTreeSet::new(),
             bather: Bather::default(),
             habits: BTreeMap::new(),
+            fires: Vec::new(),
+            last_id: 0,
+            scraps: 0.0,
+            leaky: false,
         }
     }
 
@@ -328,6 +353,13 @@ impl Game {
             self.dry(hours);
         }
         self.kiln.pass(hours);
+        self.burn_fires(hours);
+        if let Some(cup) = &mut self.cup {
+            cup.cool(hours);
+        }
+        if self.rain() > 0.3 {
+            self.plots.iter_mut().for_each(|p| p.watered = true);
+        }
         self.work(hours);
     }
 
@@ -369,7 +401,10 @@ impl Game {
             let room = if belt.line == Line::MillToPatio { free } else { usize::MAX };
             for beans in belt.pass(hours, room) {
                 match belt.line {
-                    Line::FieldToMill => self.pantry.add(Beans { form: Form::Washed, quality: beans.quality * quality, ..beans }),
+                    Line::FieldToMill => {
+                        self.pantry.add(Beans { form: Form::Washed, quality: beans.quality * quality, ..beans });
+                        self.compost(PULP * beans.amount as f32);
+                    }
                     Line::MillToPatio => {
                         if let Some(bed) = self.beds.iter_mut().find(|b| b.beans.is_none()) {
                             bed.spread(beans);
@@ -497,8 +532,8 @@ impl Game {
     fn dry(&mut self, hours: f32) {
         let rake = self.has(Upgrade::AutoRake) && !self.knows_how(Perk::OwnHands);
         let weather = Weather {
-            sun: 1.0 + self.stat(Stat::Sun),
-            stillness: if self.knows_how(Perk::LazyBeans) { 0.5 } else { 1.0 },
+            sun: (1.0 + self.stat(Stat::Sun)) * (1.0 - self.rain()),
+            stillness: if self.knows_how(Perk::LazyBeans) { 0.5 } else { 1.0 } * (1.0 - self.rain()),
             spoiling: 1.0 - self.stat(Stat::Fresh).min(0.9),
         };
         for bed in &mut self.beds {
@@ -541,6 +576,7 @@ impl Game {
         self.cup = None;
         self.today = Today::default();
         self.grow();
+        self.tend_fires();
         if self.has(Upgrade::Sprinkler) || self.knows_how(Perk::RainDance) && self.day.is_multiple_of(2) {
             self.plots.iter_mut().for_each(|p| p.watered = true);
         }
@@ -568,7 +604,9 @@ impl Game {
             let wet = self.plots[i].watered || deep;
             self.plots[i].watered = wet;
             self.plots[i].night();
-            if wet && self.chance(twice) {
+            let rich = self.plots[i].rich > 0 && self.chance(RICH);
+            self.plots[i].rich = self.plots[i].rich.saturating_sub(1);
+            if wet && (rich || self.chance(twice)) {
                 self.plots[i].watered = true;
                 self.plots[i].night();
             }
@@ -627,6 +665,20 @@ impl Game {
         self.materials(Material::Wood) >= WOOD_PER_FIRING
     }
 
+    pub fn can_make_charcoal(&self) -> bool {
+        self.kiln.pots.is_empty() && self.kiln.hours_left.is_none() && self.materials(Material::Wood) >= COALING
+    }
+
+    /// Shuts wood into the kiln without any air.
+    pub fn make_charcoal(&mut self) -> bool {
+        let ready = self.can_make_charcoal() && self.take_materials(&[(Material::Wood, COALING)]);
+        if ready {
+            self.kiln.logs = COALING;
+            self.kiln.light();
+        }
+        ready
+    }
+
     pub fn light_kiln(&mut self) -> bool {
         let ready = !self.kiln.pots.is_empty() && self.kiln.hours_left.is_none() && self.take_materials(&[(Material::Wood, WOOD_PER_FIRING)]);
         if ready {
@@ -635,10 +687,15 @@ impl Game {
         ready
     }
 
-    pub fn open_kiln(&mut self) -> Vec<Vessel> {
-        let done = if self.kiln.is_finished() { self.kiln.open() } else { Vec::new() };
-        self.cupboard.extend(&done);
-        done
+    /// The cups go to the shelf, charcoal and ash into the store.
+    pub fn open_kiln(&mut self) -> (Vec<Vessel>, Vec<(Material, u32)>) {
+        if !self.kiln.is_finished() {
+            return Default::default();
+        }
+        let (cups, left) = self.kiln.open();
+        self.cupboard.extend(&cups);
+        left.into_iter().for_each(|(material, amount)| self.add_materials(material, amount));
+        (cups, left.to_vec())
     }
 
     pub fn can_build(&self, kind: Kind) -> bool {
@@ -766,6 +823,19 @@ impl Game {
         wet
     }
 
+    /// What the plants would get to eat.
+    pub fn plant_food(&self) -> Option<Material> {
+        FOOD.into_iter().map(|f| f.0).find(|&m| self.materials(m) > 0)
+    }
+
+    pub fn feed(&mut self, plot: usize) -> Option<Material> {
+        let (food, nights) = FOOD.into_iter().find(|f| self.materials(f.0) > 0)?;
+        self.take_materials(&[(food, 1)]);
+        self.plots[plot].rich = nights;
+        self.practise(Skill::Gardening, 2.0, 2.0, 1.0);
+        Some(food)
+    }
+
     /// Red cherries with their quality, and green ones, which are something else.
     pub fn harvest(&mut self, plot: usize, (red, quality): (u32, f32), green: u32) {
         let Some(bush) = self.plots[plot].bush else { return };
@@ -797,6 +867,7 @@ impl Game {
     fn wash_beans(&mut self, variety: Variety, most: u32, care: f32) {
         if let Some(beans) = self.pantry.take(variety, Form::Cherry, most) {
             self.pantry.add(Beans { form: Form::Washed, quality: beans.quality * care, ..beans });
+            self.compost(PULP * beans.amount as f32);
         }
     }
 
@@ -819,18 +890,58 @@ impl Game {
         Some(beans)
     }
 
-    /// Roasts a batch by hand. Returns how well, with everything learned so far.
-    pub fn roast(&mut self, variety: Variety, level: RoastLevel, score: f32) -> f32 {
+    /// Roasts a batch by hand, of which a share burned to charcoal. Returns how well, with everything learned so far.
+    pub fn roast(&mut self, variety: Variety, level: RoastLevel, score: f32, burnt: f32) -> f32 {
         let score = self.practise(Skill::Roasting, 8.0, 22.0, score);
-        self.roast_beans(variety, BATCH, level, score);
+        let whole = self.pantry.stacks(|f| f == Form::Green).iter().filter(|b| b.variety == variety).map(|b| b.amount.min(BATCH)).sum::<u32>().min(BATCH);
+        let burnt = (burnt * whole as f32).round() as u32;
+        if let Some(lost) = self.pantry.take(variety, Form::Green, burnt) {
+            self.add_materials(Material::Charcoal, lost.amount.div_ceil(BURNT));
+        }
+        self.roast_beans(variety, whole - burnt, level, score);
         score
     }
 
     fn roast_beans(&mut self, variety: Variety, most: u32, level: RoastLevel, score: f32) {
-        if let Some(beans) = self.pantry.take(variety, Form::Green, most) {
+        if most > 0
+            && let Some(beans) = self.pantry.take(variety, Form::Green, most)
+        {
             let quality = beans.quality * (0.35 + 0.65 * score);
             self.pantry.add(Beans { form: Form::Roasted(level), quality, ..beans });
+            self.compost(CHAFF * beans.amount as f32);
         }
+    }
+
+    /// Lays a piece of fuel into the roaster.
+    pub fn stoke(&mut self, fuel: Material) -> bool {
+        self.take_materials(&[(fuel, 1)])
+    }
+
+    /// Sweeps out the hearth of the roaster: whole pieces that burned, and those that are left.
+    pub fn sweep_roaster(&mut self, burned: u32, left: u32) {
+        self.add_materials(Material::Ash, burned);
+        self.add_materials(Material::Charcoal, left);
+    }
+
+    /// The drum gave way. A forged one runs into the ash and can be picked up as metal, the old zinc one stays with a hole.
+    pub fn melt_drum(&mut self) -> Option<Gear> {
+        let gear = self.gear.remove(&Part::Drum);
+        match gear {
+            Some(gear) => self.melt_down(Part::Drum, gear.metal),
+            None => self.leaky = true,
+        }
+        gear
+    }
+
+    /// What closes the hole in the old drum.
+    pub fn patch(&self) -> Option<Material> {
+        [Material::Brick, Material::Clay, Material::Kaolin, Material::Stone].into_iter().find(|&m| self.materials(m) > 0)
+    }
+
+    pub fn mend_drum(&mut self) -> Option<Material> {
+        let patch = self.patch()?;
+        self.leaky = !self.take_materials(&[(patch, 1)]);
+        Some(patch)
     }
 
     /// Puts one portion of beans into the grinder, or a handful of cherries into the pot.
@@ -840,6 +951,7 @@ impl Game {
         if self.chance(again) {
             self.pantry.add(beans);
         }
+        self.compost(GROUNDS);
         let spoons = if matches!(form, Form::Cherry | Form::Unripe) { 2.0 } else { 0.0 };
         let even = if spoons > 0.0 { 1.0 } else { evenness(self.gear(Part::Burrs)) };
         Some(Charge { variety, form, quality: beans.quality, size: 0.0, spoons, even })
@@ -892,7 +1004,7 @@ impl Game {
             self.skills.first(drink.name(), 40.0);
         }
         let charge = brewed.charge;
-        let coffee = Coffee { drink, variety: charge.variety, roast: charge.roast(), beans: charge.quality, shot: score, art: cup.art.0 };
+        let coffee = Coffee { drink, variety: charge.variety, roast: charge.roast(), beans: charge.quality, shot: score, art: cup.art.0, heat: cup.heat() };
         let new = drink != Drink::House && !self.made.contains_key(&drink);
         if drink != Drink::House && self.made.get(&drink).is_none_or(|best| best.score < score) {
             self.made.insert(drink, Best { score, cup });
@@ -1076,7 +1188,7 @@ mod tests {
     use crate::{brew::{Brewed, Brewer}, guests::Visitor, pottery::Shape};
 
     fn cup() -> Coffee {
-        Coffee { drink: Drink::Latte, variety: Variety::Valley, roast: RoastLevel::Medium, beans: 0.9, shot: 0.9, art: Star::Gold }
+        Coffee { drink: Drink::Latte, variety: Variety::Valley, roast: RoastLevel::Medium, beans: 0.9, shot: 0.9, art: Star::Gold, heat: Coffee::fresh() }
     }
 
     #[test]
@@ -1094,7 +1206,7 @@ mod tests {
         }
         assert!(game.hour < 19.0, "a morning harvest dries the same day");
         game.collect(0).unwrap();
-        game.roast(Variety::Valley, RoastLevel::Medium, 1.0);
+        game.roast(Variety::Valley, RoastLevel::Medium, 1.0, 0.0);
         let mut charge = game.take_charge(Variety::Valley, Form::Roasted(RoastLevel::Medium)).unwrap();
         assert!(charge.quality > 0.85);
         (charge.size, charge.spoons) = (0.2, 2.5);
@@ -1155,10 +1267,11 @@ mod tests {
         game.kiln.pots.push(Vessel { shape: Shape::Bowl, body: Body::Earthenware, glaze: Glaze::Rose, quality: 0.8 });
         assert!(!game.light_kiln());
         game.add_materials(Material::Wood, 2);
-        assert!(game.light_kiln() && game.open_kiln().is_empty());
+        assert!(game.light_kiln() && game.open_kiln().0.is_empty());
         game.hour = 22.0;
         game.sleep();
-        assert_eq!(game.open_kiln().len(), 1);
+        assert_eq!(game.open_kiln().0.len(), 1);
+        assert_eq!((game.materials(Material::Charcoal), game.materials(Material::Ash)), (1, 1));
         assert_eq!(game.progress(Wish::Shelf), 1);
     }
 
@@ -1258,12 +1371,32 @@ mod tests {
         assert!(game.unlearn(trade, 2) && game.materials(Material::Crystal) == 0);
     }
 
+    #[test]
+    fn a_drum_that_melts_gives_its_metal_back_and_the_old_one_can_be_mended() {
+        let mut game = Game::new(1);
+        game.gear.insert(Part::Drum, Gear { metal: crate::gear::Metal::Copper, quality: 1.0 });
+        assert!(game.melt_drum().is_some() && !game.leaky);
+        assert_eq!(game.materials(Material::Copper), 5);
+        assert!(game.melt_drum().is_none() && game.leaky);
+        assert_eq!(game.mend_drum(), Some(Material::Stone));
+        assert!(!game.leaky);
+    }
+
+    #[test]
+    fn burnt_beans_become_charcoal_and_the_rest_is_roasted() {
+        let mut game = Game::new(1);
+        game.pantry = Pantry::default();
+        game.pantry.add(Beans { variety: Variety::Valley, form: Form::Green, quality: 0.9, amount: 12 });
+        game.roast(Variety::Valley, RoastLevel::Dark, 0.4, 0.5);
+        assert_eq!((game.pantry.count(|f| matches!(f, Form::Roasted(_))), game.materials(Material::Charcoal)), (6, 2));
+    }
+
     /// The first version of the game knew nothing about materials, furniture and wishes.
     #[test]
     fn a_first_version_save_still_loads() {
         let game = Game::new(3);
         let mut old = serde_json::to_value(&game).unwrap();
-        for new in ["materials", "gathered", "kiln", "cupboard", "decor", "storage", "board", "record", "granted", "visited", "gifts", "known", "intro_seen", "festival_seen", "pages", "made", "searched", "skills", "stumps", "rubble", "belts", "bathed", "gear", "pack", "pockets", "loose"] {
+        for new in ["materials", "gathered", "kiln", "cupboard", "decor", "storage", "board", "record", "granted", "visited", "gifts", "known", "intro_seen", "festival_seen", "pages", "made", "searched", "skills", "stumps", "rubble", "belts", "bathed", "gear", "pack", "pockets", "loose", "bather", "fires", "last_id", "scraps", "leaky"] {
             assert!(old.as_object_mut().unwrap().remove(new).is_some());
         }
         let mut loaded: Game = serde_json::from_value(old).unwrap();

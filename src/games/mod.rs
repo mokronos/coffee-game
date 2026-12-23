@@ -3,7 +3,6 @@
 mod bench;
 mod build;
 mod forge;
-mod pack;
 mod pick;
 mod roast;
 pub mod scene;
@@ -15,8 +14,6 @@ pub use bench::CLOSE;
 pub use bench::{Autopilot, Bench, PouringHand, Tool};
 pub use build::portrait;
 pub use forge::Smithing;
-#[cfg(feature = "dev")]
-pub use pack::Unpacked;
 #[cfg(feature = "dev")]
 pub use pick::Picking;
 
@@ -52,14 +49,14 @@ pub struct Outcome {
 }
 
 pub fn plugin(app: &mut App) {
-    app.add_plugins((pick::plugin, wash::plugin, roast::plugin, bench::plugin, throw::plugin, build::plugin, forge::plugin, pack::plugin)).add_systems(Update, (ring, leave)).add_systems(
+    app.add_plugins((pick::plugin, wash::plugin, roast::plugin, bench::plugin, throw::plugin, build::plugin, forge::plugin)).add_systems(Update, (ring, leave)).add_systems(
         OnEnter(Mode::World),
         |mut focus: ResMut<Focus>, mut layer: ResMut<FxLayer>| {
             focus.on = None;
             layer.0 = 0.0;
         },
     );
-    for mode in [Mode::Pick, Mode::Throw, Mode::Hammer, Mode::Forge, Mode::Pack, Mode::Bench, Mode::Skills].into_iter().chain(CLOSE) {
+    for mode in [Mode::Pick, Mode::Throw, Mode::Hammer, Mode::Forge, Mode::Bench, Mode::Skills].into_iter().chain(CLOSE) {
         app.add_systems(OnEnter(mode), cover);
     }
 }

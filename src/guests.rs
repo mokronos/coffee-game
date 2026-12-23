@@ -353,6 +353,7 @@ fn answer(
                 }
             }
             Request::Serve => {
+                let cold = play.cup.as_ref().is_some_and(|cup| cup.freshness() < 0.4);
                 let Some((verdict, vessel)) = play.serve(guest.taste(), guest.waited, guest.villager().map(|v| v.id)) else { continue };
                 fx.sounds.play("coin");
                 fx.sounds.play("sip");
@@ -361,6 +362,7 @@ fn answer(
                     fx.lift(guest.at + Vec2::X * 12.0, sprite);
                 }
                 let reaction = match &guest.who {
+                    _ if cold => "Mm. It was hot once, wasn't it?",
                     Who::Villager(v) => v.reactions[verdict.mood as usize],
                     Who::Visitor(v) => v.reaction(verdict.mood),
                 };
@@ -368,7 +370,7 @@ fn answer(
                 let tip = if verdict.tip > 0 { format!("  +{} tip", verdict.tip) } else { String::new() };
                 fx.text(player.at, format!("+{}{tip}", verdict.price), GOLD);
                 fx.icon(player.at, "coin");
-                fx.puff(Puff::Steam, guest.at, 26.0, 5);
+                fx.puff(Puff::Steam, guest.at, 26.0, if cold { 0 } else { 5 });
                 if verdict.mood > Mood::Polite {
                     fx.puff(Puff::Spark, player.at, 26.0, 14);
                     player.cheer = 0.8;

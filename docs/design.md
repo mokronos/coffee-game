@@ -45,10 +45,33 @@ Decisions made by the player whose game this is. Check new work against them.
 - The same goes for coffee. The most demanding drinks forgive nothing: poor beans, uneven grounds or too little steam show in the cup, and good hands do not make up for it.
 - Every part changes a simulation (how even the grounds are, how the drum spreads heat, how long the steam lasts) instead of adding a bonus to a score.
 
+## One world of matter
+- Nothing appears from nowhere and nothing disappears. Everything has states, and every state has a use. Breath of the Wild is the model, Noita goes too far.
+
+| What | What happens to it | What for |
+|---|---|---|
+| Wood | Burns in a campfire, the kiln, the forge, the roaster, or by lying too close to a fire | Heat, then ash |
+| Wood without air | Shut into the kiln, or a burning log stamped out in time | Charcoal, which burns hotter and steadier |
+| Ash, compost | From fires, and from cherry skins, chaff and coffee grounds | Food for the plants in the field |
+| Clay | Lies beside a fire for a while | Brick, which closes the hole in a melted drum |
+| Metal | A replaced or melted part goes back into the store | The next part |
+| Burnt beans | Too much fire | Charcoal |
+| Anything thrown into the river | Wood drifts away and washes ashore, heavy things sink | Diving finds them again |
+| Coffee | Cools on the way to the guest, sooner if it was never hot | Drink it yourself against the cold |
+
+- The roaster's drum melts if it gets hotter than its metal can stand: zinc first, then copper, iron, star metal. This is a reason to forge a better one, never the end of anything. No explosions.
+- It rains on about one day in three. Rain waters the field, stops the drying, puts fires out and wets clothes and wood.
+- Bodies have a temperature. Cold makes slow and shivers, fire, sun, the hot spring and hot coffee warm. It shows on the body, never as a bar, and nobody is ever harmed.
+
+## In the valley or close up
+1. What lies, stands or flows in the valley is dealt with right there, while walking: felling, picking up, throwing, swimming, feeding a fire.
+2. A close-up is only for a skilled craft at a fixed machine: milling, roasting, brewing, pottery, forging, carpentry.
+3. Panels are only for reading and choosing.
+
 ## Carrying things
-- Nothing flies into an invisible bag. Logs, stones, ore and clay lie on the ground until they are packed. Only small things go into the pockets.
-- The backpack is set down and folds open. You lay things in by hand, they tumble and wedge, and what sticks out stays behind.
-- Better frames make it bigger and smoother: iron swings things in on a key, star picks them up while you walk.
+- Nothing flies into an invisible bag. Logs, stones, ore and clay lie on the ground until somebody picks them up. Only small things go into the pockets.
+- Hold E and walk. Everything around tumbles into the backpack, which slides into view by itself, seen from the side, while the world goes on. What sticks out falls down again. X throws the top thing where you look, I keeps the pack in view, and the mouse pulls things out.
+- Better frames make it bigger, reach further and take faster. Star metal picks things up without being asked, except for what was thrown away.
 - The chests at the cafe and near the forge take everything. Workbenches use what is in them.
 - Still invisible: beans, cherries, milk, seeds and cups. Baskets and sacks for them are the next step.
 
@@ -62,7 +85,7 @@ Decisions made by the player whose game this is. Check new work against them.
 
 ## A world that answers
 - What looks usable is usable: sit on stumps and logs, lean on trees, swing, doze, ring, shake, light and put out, pet. Small finds and lines reward trying things, once.
-- The river can be swum in and dived in. Clothes get wet, drip and dry again, faster at a fire. It costs nothing.
+- Water needs no key. Walk in, wade, swim. The river drags you along, most in the middle, below bridges too, and fish flee. Not with a coffee in your hands. Clothes get wet, drip and dry again, faster at a fire.
 - What can be done shows as a small key right at the thing, never as a banner. Its words go away once they are familiar, and come back when you stand still for a moment. Things that are only for fun wait until you stop walking.
 - Each of the twelve small skill trees is a figure of its craft, like the constellations in Skyrim, with as many nodes as the figure needs. It takes on colour as it grows.
 - Bodies move as one piece: the hips carry the chest, feet stay where they touch the ground, and steps follow the real speed.

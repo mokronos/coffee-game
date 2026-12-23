@@ -1,4 +1,5 @@
 mod anim;
+mod bag;
 mod belts;
 mod chart;
 mod controls;
@@ -11,17 +12,20 @@ mod guests;
 mod hud;
 mod interact;
 mod list;
+mod matter;
 mod menu;
 mod notebook;
 mod paper;
 mod player;
 mod prompt;
+mod rain;
 mod save;
 mod settings;
 mod skills;
 mod sky;
 mod sound;
 mod story;
+mod stream;
 mod talk;
 mod title;
 mod tools;
@@ -83,8 +87,6 @@ pub enum Mode {
     /// Choosing what to forge, then hammering it into shape.
     Smithy,
     Forge,
-    /// The backpack stands open on the ground.
-    Pack,
     /// The great tree and the small ones.
     Skills,
 }
@@ -116,6 +118,7 @@ fn main() {
     .add_plugins((anim::plugin, ui::plugin, fx::plugin, world::plugin, player::plugin, interact::plugin, guests::plugin))
     .add_plugins((hud::plugin, menu::plugin, talk::plugin, sky::plugin, games::plugin, save::plugin))
     .add_plugins((controls::plugin, list::plugin, settings::plugin, sound::plugin, title::plugin, story::plugin, notebook::plugin, chart::plugin, decorate::plugin, skills::plugin, belts::plugin, tools::plugin, touch::plugin, prompt::plugin))
+    .add_plugins((matter::plugin, bag::plugin, stream::plugin, rain::plugin))
     .add_systems(Update, fulfil.run_if(in_state(Mode::World)));
     #[cfg(feature = "dev")]
     app.add_plugins(demo::plugin);

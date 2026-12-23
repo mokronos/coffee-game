@@ -1,0 +1,146 @@
+{
+ "frames": [
+  {
+   "filename": "splash_ring 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 16
+   },
+   "duration": 83
+  },
+  {
+   "filename": "splash_ring 1.aseprite",
+   "frame": {
+    "x": 32,
+    "y": 0,
+    "w": 32,
+    "h": 16
+   },
+   "duration": 83
+  },
+  {
+   "filename": "splash_ring 2.aseprite",
+   "frame": {
+    "x": 64,
+    "y": 0,
+    "w": 32,
+    "h": 16
+   },
+   "duration": 83
+  },
+  {
+   "filename": "splash_ring 3.aseprite",
+   "frame": {
+    "x": 96,
+    "y": 0,
+    "w": 32,
+    "h": 16
+   },
+   "duration": 83
+  },
+  {
+   "filename": "splash_ring 4.aseprite",
+   "frame": {
+    "x": 128,
+    "y": 0,
+    "w": 32,
+    "h": 16
+   },
+   "duration": 83
+  },
+  {
+   "filename": "splash_ring 5.aseprite",
+   "frame": {
+    "x": 160,
+    "y": 0,
+    "w": 32,
+    "h": 16
+   },
+   "duration": 83
+  },
+  {
+   "filename": "splash_ring 6.aseprite",
+   "frame": {
+    "x": 192,
+    "y": 0,
+    "w": 32,
+    "h": 16
+   },
+   "duration": 83
+  },
+  {
+   "filename": "splash_ring 7.aseprite",
+   "frame": {
+    "x": 224,
+    "y": 0,
+    "w": 32,
+    "h": 16
+   },
+   "duration": 83
+  },
+  {
+   "filename": "splash_ring 8.aseprite",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 32,
+    "h": 16
+   },
+   "duration": 83
+  },
+  {
+   "filename": "splash_ring 9.aseprite",
+   "frame": {
+    "x": 288,
+    "y": 0,
+    "w": 32,
+    "h": 16
+   },
+   "duration": 83
+  },
+  {
+   "filename": "splash_ring 10.aseprite",
+   "frame": {
+    "x": 320,
+    "y": 0,
+    "w": 32,
+    "h": 16
+   },
+   "duration": 83
+  },
+  {
+   "filename": "splash_ring 11.aseprite",
+   "frame": {
+    "x": 352,
+    "y": 0,
+    "w": 32,
+    "h": 16
+   },
+   "duration": 83
+  }
+ ],
+ "meta": {
+  "image": "splash_ring.png",
+  "size": {
+   "w": 384,
+   "h": 16
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "ring",
+    "from": 0,
+    "to": 5,
+    "direction": "forward"
+   },
+   {
+    "name": "drop",
+    "from": 6,
+    "to": 11,
+    "direction": "forward"
+   }
+  ]
+ }
+}

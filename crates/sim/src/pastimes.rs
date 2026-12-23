@@ -226,15 +226,84 @@ impl Thing {
     }
 }
 
-/// Swimming, and what is left of it on land.
-#[derive(Serialize, Deserialize, Clone, Copy, Default, Debug)]
+/// What a body feels: water, wind, sun and fire.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+#[serde(default)]
 pub struct Bather {
     /// How wet the clothes are, from 0 to 1.
     pub wet: f32,
+    /// From 0 for frozen to 1 for warm to the bones.
+    pub warmth: f32,
     dives: u8,
 }
 
+impl Default for Bather {
+    fn default() -> Self {
+        Self { wet: 0.0, warmth: 0.7, dives: 0 }
+    }
+}
+
+/// What surrounds somebody right now.
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Around {
+    pub hour: f32,
+    pub rain: f32,
+    pub by_fire: bool,
+    /// Up to the neck in cold water.
+    pub in_river: bool,
+    pub in_spring: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Feeling {
+    Cold,
+    Fine,
+    Cosy,
+}
+
+/// Hours until a body has got used to most of a change.
+const SLOW: f32 = 0.6;
+
 impl Bather {
+    pub fn feel(&mut self, hours: f32, around: Around) {
+        let air = match around.hour {
+            h if (8.0..18.5).contains(&h) => 0.72 - 0.15 * around.rain,
+            h if (6.0..21.0).contains(&h) => 0.58,
+            _ => 0.44,
+        };
+        let wanted = match () {
+            _ if around.in_spring => 1.0,
+            _ if around.in_river => 0.02,
+            _ if around.by_fire => 1.0,
+            _ => air - 0.3 * self.wet,
+        };
+        self.warmth += (wanted - self.warmth) * (1.0 - (-hours / SLOW).exp());
+        if around.in_river {
+            self.wet = 1.0;
+        } else if around.rain > 0.0 && !around.by_fire {
+            self.wet = (self.wet + around.rain * hours * 0.8).min(0.9);
+        } else {
+            self.dry(hours, around.by_fire, around.hour);
+        }
+    }
+
+    pub fn feeling(&self) -> Feeling {
+        match self.warmth {
+            w if w < 0.27 => Feeling::Cold,
+            w if w > 0.88 => Feeling::Cosy,
+            _ => Feeling::Fine,
+        }
+    }
+
+    /// How fast somebody moves who feels like this.
+    pub fn pace(&self) -> f32 {
+        match self.feeling() {
+            Feeling::Cold => 0.86,
+            Feeling::Fine => 1.0,
+            Feeling::Cosy => 1.06,
+        }
+    }
+
     pub fn is_dripping(&self) -> bool {
         self.wet > 0.35
     }
@@ -243,7 +312,7 @@ impl Bather {
         self.wet = 1.0;
     }
 
-    pub fn dry(&mut self, hours: f32, by_fire: bool, hour: f32) {
+    fn dry(&mut self, hours: f32, by_fire: bool, hour: f32) {
         let whole = if by_fire {
             BY_FIRE
         } else if (8.0..18.5).contains(&hour) {
@@ -275,8 +344,11 @@ impl Game {
     }
 
     /// Looks around under water. The river only gives a few things a day.
-    pub fn dive(&mut self) -> Answer {
+    pub fn dive(&mut self, at: (f32, f32)) -> Answer {
         self.skills.first("dived", 10.0);
+        if let Some(lost) = self.sunk_near(at) {
+            return Answer { text: "That was yours!", find: Some(lost), coins: 0 };
+        }
         if self.bather.dives >= DIVES {
             return Answer { text: "Only your own feet.", ..Answer::default() };
         }
@@ -298,6 +370,14 @@ impl Game {
                 Answer { text: "Something was down there!", find: Some(find), coins: 0 }
             }
         }
+    }
+
+    /// Has the coffee yourself. Warm inside and out.
+    pub fn drink(&mut self) -> bool {
+        let Some(cup) = self.cup.take() else { return false };
+        let warm = cup.freshness() * if cup.heat > 30.0 { 0.45 } else { 0.0 };
+        self.bather.warmth = (self.bather.warmth + warm).min(1.0);
+        true
     }
 
     /// Whether this is so new that it needs words. After a few times a hint is enough.
@@ -350,12 +430,26 @@ mod tests {
     }
 
     #[test]
+    fn cold_water_chills_and_fire_and_coffee_warm() {
+        let mut body = Bather::default();
+        let river = Around { hour: 12.0, in_river: true, ..Around::default() };
+        body.feel(0.2, river);
+        assert_eq!(body.feeling(), Feeling::Fine);
+        body.feel(1.0, river);
+        assert_eq!(body.feeling(), Feeling::Cold);
+        body.feel(1.8, Around { hour: 12.0, by_fire: true, ..Around::default() });
+        assert_eq!((body.feeling(), body.is_dripping()), (Feeling::Cosy, false));
+        body.feel(3.0, Around { hour: 23.0, ..Around::default() });
+        assert_eq!(body.feeling(), Feeling::Fine);
+    }
+
+    #[test]
     fn the_river_runs_out_of_treasure_until_tomorrow() {
         let mut game = Game::new(5);
-        (0..DIVES).for_each(|_| _ = game.dive());
-        assert_eq!(game.dive().find, None);
-        assert_eq!(game.dive().coins, 0);
+        (0..DIVES).for_each(|_| _ = game.dive((0.0, 0.0)));
+        assert_eq!(game.dive((0.0, 0.0)).find, None);
+        assert_eq!(game.dive((0.0, 0.0)).coins, 0);
         game.sleep();
-        assert_ne!(game.dive().text, "Only your own feet.");
+        assert_ne!(game.dive((0.0, 0.0)).text, "Only your own feet.");
     }
 }

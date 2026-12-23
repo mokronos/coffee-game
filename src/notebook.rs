@@ -216,12 +216,16 @@ fn finds(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
             Material::Moonwood => "pale trees of the cloud forest",
             Material::Iron => "grey rocks in Copper Hollow",
             Material::Skystone => "Heather Moor",
+            Material::Charcoal => "kiln, cold fires, burnt beans",
+            Material::Ash => "wherever something burned",
+            Material::Compost => "mill, roaster and coffee bench",
+            Material::Brick => "clay beside a campfire",
         };
         let (stored, carried) = (play.stored(material), play.carried(material));
         let known = play.knows(material.id()) || stored + carried > 0;
         (material, place, known.then(|| if carried > 0 { format!("{stored} + {carried} with you") } else { stored.to_string() }))
     };
-    let grid = Node { display: Display::Grid, grid_template_columns: RepeatedGridTrack::flex(2, 1.0), column_gap: px(30), row_gap: px(2), ..default() };
+    let grid = Node { display: Display::Grid, grid_template_columns: RepeatedGridTrack::flex(3, 1.0), column_gap: px(24), row_gap: px(2), ..default() };
     paper.spawn(grid).with_children(|grid| {
         for (material, place, amount) in Material::ALL.map(page) {
             grid.spawn(Node { align_items: AlignItems::Center, column_gap: px(14), ..default() }).with_children(|row| {
@@ -236,7 +240,7 @@ fn finds(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
                         line.spawn(ui.text(material.name(), 27.0, INK));
                         line.spawn(ui.text(amount, 25.0, HAVE));
                     });
-                    column.spawn(ui.text(format!("{} Found: {place}.", material.about()), 20.0, RUST));
+                    column.spawn(ui.text(format!("{} Found: {place}.", material.about()), 19.0, RUST));
                 });
             });
         }
@@ -255,7 +259,7 @@ fn smithy(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
         let picture = picture.with_color(if gear.is_some() { Color::WHITE } else { INK });
         entry(paper, ui, (picture, node), &title, part.about(), &effect(part, gear));
     }
-    entry(paper, ui, ui.icon("pack", 3.0), "The backpack", "Press I to set it down and fold it open. Whatever lies nearby comes closer. What sticks out over the rim stays behind. R shakes it, so that things settle. The chests at the cafe and near the forge empty it.", &format!("{} things in it", play.pack.len()));
+    entry(paper, ui, ui.icon("pack", 3.0), "The backpack", "Hold E and walk along to gather things. X throws out what is on top, into a fire if you look at one. I shows what is inside, and the mouse can pull things out. What sticks out over the rim falls down again. The chests at the cafe and near the forge empty it.", &format!("{} things in it", play.pack.len()));
     paper.spawn((ui.text("\"Metal only listens while it glows. Every metal has its own fire, and every fire its own wood. Watch the colour, not the clock.\"", 24.0, INK), Node { margin: px(8).top(), max_width: px(1080), ..default() }));
 }
 

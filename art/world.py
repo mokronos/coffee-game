@@ -906,15 +906,16 @@ def clear_ways(ground):
 
 
 def rows(grid, water, path, field):
-    """One letter per cell: # wall, ~ water to swim in, : dirt, = stone, _ wood, . grass."""
+    """One letter per cell: # wall, ~ water to swim in, - a bridge over water, : dirt, = stone, _ wood, . grass."""
     out = np.full(grid.shape, ".")
     middle = (slice(CELL // 2, None, CELL), slice(CELL // 2, None, CELL))
     out[(path < 0)[middle] | (field < 0)[middle]] = ":"
     for letter, areas in (("=", (TERRACE, PATIO, PLAZA, YARD, POTTERY, *STAIRS)), ("_", (DECK, *BRIDGES))):
         for x0, y0, x1, y1 in areas:
-            out[y0 // CELL:y1 // CELL, x0 // CELL:x1 // CELL] = letter
+            out[y0 // CELL:-(-y1 // CELL), x0 // CELL:x1 // CELL] = letter
     out[grid] = "#"
     out[grid & (water < 0)[middle] & ~collision(np.zeros_like(grid))] = "~"
+    out[(out == "_") & (water < 0)[middle]] = "-"
     return ["".join(row) for row in out]
 
 
@@ -960,12 +961,14 @@ if __name__ == "__main__":
     lights = [[p["x"], p["y"] - 44, 58] for p in props if p["sheet"] == "lantern"]
     cx, cy = CAFE
     lights += [[cx - 121, cy - 103, 54], [cx + 121, cy - 103, 54], [cx, cy + 50, 130], [303, 614, 40], [369, 614, 40], [824, 626, 48], [2200, 732, 60], [2270, 1320, 70]]
-    shine = {"stone_lantern": (24, 40), "campfire": (14, 76), "crystal": (18, 34), "mine_mouth": (54, 56), "fairy_ring": (16, 40)}
+    shine = {"stone_lantern": (24, 40), "crystal": (18, 34), "mine_mouth": (54, 56), "fairy_ring": (16, 40)}
     lights += [[p["x"], p["y"] - shine[p["sheet"]][0], shine[p["sheet"]][1]] for p in props if p["sheet"] in shine]
     lights += [[p["x"] + (19 if p["sheet"] != "house_green" else -19), p["y"] - 30, 36] for p in props if p["sheet"].startswith("house")]
     (ROOT / "assets" / "world.json").write_text(json.dumps({
         "width": W, "height": H, "cell": CELL, "walls": rows(grid, water, path, field),
         "props": props, "spots": spots, "lights": lights, "critters": critters,
+        "roof": DECK,
+        "river": {"points": [[round(x), round(y)] for x, y in RIVER], "half": RIVER_WIDTH},
         "areas": [{"name": n, "ambience": a, "rect": r} for n, a, *r in AREAS]}, separators=(",", ":")))
     print(len(props), "props", len(spots), "spots", len(lights), "lights")
     preview(img, grid, None)

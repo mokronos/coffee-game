@@ -18,9 +18,34 @@ pub struct Coffee {
     pub beans: f32,
     pub shot: f32,
     pub art: Star,
+    /// In °C.
+    #[serde(default = "Coffee::fresh")]
+    pub heat: f32,
 }
 
+/// Outside.
+const AIR: f32 = 20.0;
+/// Hours in which a cup loses two thirds of its heat.
+const COOLS: f32 = 2.6;
+
 impl Coffee {
+    pub fn fresh() -> f32 {
+        72.0
+    }
+
+    pub fn cool(&mut self, hours: f32) {
+        self.heat += (AIR - self.heat) * (1.0 - (-hours / COOLS).exp());
+    }
+
+    pub fn is_steaming(&self) -> bool {
+        self.heat > 50.0
+    }
+
+    /// How much of the joy is left, from 0 for a cup that has the wrong temperature.
+    pub fn freshness(&self) -> f32 {
+        if self.drink == Drink::IcedPhin { ((AIR - 1.0 - self.heat) / 9.0).clamp(0.0, 1.0) } else { ((self.heat - 30.0) / 16.0).clamp(0.0, 1.0) }
+    }
+
     /// From 0 to 1, as shown in stars.
     pub fn quality(&self) -> f32 {
         let art = if self.drink.takes_milk() { 0.15 * self.art as u8 as f32 / 4.0 } else { 0.15 * self.shot };
@@ -97,6 +122,7 @@ pub fn judge(coffee: &Coffee, taste: &Taste, waited: f32, table: Table) -> Verdi
     if table.vessel.is_some_and(|v| Some(v.glaze) == taste.glaze) {
         joy += 0.08;
     }
+    joy *= 0.82 + 0.18 * coffee.freshness();
     joy = (joy - taste.hurry * (waited / 90.0).min(1.0) * 0.25).clamp(0.05, 1.0);
     let mood = match joy {
         j if j < 0.5 => Mood::Polite,
@@ -357,7 +383,7 @@ mod tests {
     }
 
     fn coffee(drink: Drink, roast: RoastLevel, art: Star) -> Coffee {
-        Coffee { drink, variety: Variety::Valley, roast, beans: 0.8, shot: 0.8, art }
+        Coffee { drink, variety: Variety::Valley, roast, beans: 0.8, shot: 0.8, art, heat: Coffee::fresh() }
     }
 
     #[test]
@@ -389,6 +415,18 @@ mod tests {
         let sky = judge(&latte, pia, 0.0, Table { vessel: bowl(Glaze::Sky), charm: 0.0 });
         let rose = judge(&latte, pia, 0.0, Table { vessel: bowl(Glaze::Rose), charm: 60.0 });
         assert!(plain.price < sky.price && plain.joy < sky.joy && sky.joy < rose.joy && sky.tip < rose.tip);
+    }
+
+    #[test]
+    fn coffee_gets_cold_on_the_way() {
+        let mut cup = coffee(Drink::Latte, RoastLevel::Dark, Star::Gold);
+        let pia = &villager("pia").taste;
+        let warm = judge(&cup, pia, 0.0, Table::default());
+        cup.cool(0.8);
+        assert!(cup.is_steaming() && cup.freshness() == 1.0);
+        cup.cool(4.0);
+        let cold = judge(&cup, pia, 0.0, Table::default());
+        assert!(cup.freshness() < 0.2 && cold.joy < warm.joy && cold.price == warm.price);
     }
 
     #[test]

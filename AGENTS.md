@@ -15,12 +15,15 @@ Cozy coffee shop RPG. Bevy 0.20, pinned. Play with `cargo play` (optimised, firs
 - Skill trees: `crates/sim/src/skills.rs` has the nodes, bonuses and experience, `arbor.rs` paints the wood, `src/skills.rs` is the screen (K). A new `Stat` or `Perk` does nothing until the rules ask for it with `stat` or `knows_how`. Node ids are in saves, so never reuse one.
 - The shapes of the small trees are in `figures.rs`: buds and threads, and the picture behind them.
 - What E can do comes from `offer` in `src/interact.rs` and is shown by `src/prompt.rs`. Work goes first, things that are only for fun are `quiet` and live in `crates/sim/src/pastimes.rs` (which object can do what, lines, gifts, wet clothes) and `src/touch.rs`. A new object needs an entry in `Thing::of`.
-- `~` in the map's walls is water: closed to walkers, open to swimmers.
+- `~` in the map's walls is water and `-` a bridge over it. `player.rs` decides between wading, swimming and passing below a bridge. `crates/sim/src/river.rs` says how the water flows, and `src/stream.rs` shows fish and foam.
 - People are drawn by one rig in `art/people.py`. Steps follow the distance walked, so `STEPS` there and the walk cycles in `src/player.rs` belong together, as do `SWING` in `art/wild.py` and the ride in `src/touch.rs`.
 - Strips with a duration of 0 (`WIND` in `art/px.py`) go from bent left to bent right. `src/anim.rs` picks the frame from the wind at that place.
 - Axe and pickaxe: `crates/sim/src/swing.rs` has the timing and damage, `src/tools.rs` the swinging in the valley. Trees and rocks to work on are the `Tree` and `Rock` spots in `art/world.py`.
 - Hardness, edges and healing of trees and rocks are in `swing.rs` (`Grain`), what forged parts do in `gear.rs`. `forge.rs` simulates the bar, `src/games/forge.rs` shows it.
-- The backpack is a rigid body simulation with `rapier2d` in `crates/sim/src/pack.rs`, shown by `src/games/pack.rs`. `belongings.rs` knows what is stored, carried or lies around: give finds to the player with `find`, not `add_materials`. The sizes in `pack::extent` and `pack::room` must match `pack_things` and `ROOMS` in `art/smithy.py`.
+- The backpack is a rigid body simulation with `rapier2d` in `crates/sim/src/pack.rs` (`Bag`), shown over the running valley by `src/bag.rs`. It has no mode of its own. `belongings.rs` knows what is stored, carried or lies around: give finds to the player with `find`, not `add_materials`. The sizes in `pack::extent` and `pack::room` must match `pack_things` and `ROOMS` in `art/smithy.py`.
+- `crates/sim/src/matter.rs` decides what happens to things that lie around (heat, water, burning, drifting) and to campfires, `src/matter.rs` shows it. Nothing may disappear: whatever uses something up has to leave something behind.
+- `crates/sim/src/rain.rs` knows the weather of every day, `pastimes.rs` (`Bather`) how warm and wet the player is.
+- `crates/sim/src/roast.rs` works in °C. What a drum stands is in `gear::limits`. After changing it, `every_level_can_be_reached_with_care` and the demo parts `beans` and `melt` say whether it can still be played.
 - Washing is a small particle simulation in `crates/sim/src/water.rs`. `cargo test -p coffee-sim -- --ignored --nocapture` prints how long a frame takes.
 - Belts: `crates/sim/src/belts.rs` and `conveyor.rs` (painting), `src/belts.rs` for laying and showing them.
 - Paint large pictures in the sim crate, because the game crate is not optimised in dev builds, and only when something changes.

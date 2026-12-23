@@ -78,6 +78,10 @@ def icons():
             for x, y in ((2, 3), (1, 9)):
                 c.rect(x, y, 11, 5, side); c.rect(x, y + 4, 11, 1, dark); c.rect(x + 3, y + 1, 4, 1, dark); c.ellipse(x + 11, y + 2, 2.4, 2.4, ring); c.px(x + 11, y + 2, pale); c.px(x + 10, y + 1, pale)
         icon(name, logs)
+    icon("charcoal", lambda c: (c.rect(2, 7, 9, 5, "2c2833"), c.rect(2, 7, 9, 1, "6d6a80"), c.rect(5, 8, 1, 4, "17131c"), c.rect(8, 3, 5, 5, "3a3542"), c.rect(8, 3, 5, 1, "8a86a0"), c.rect(11, 9, 3, 4, "2c2833"), c.rect(11, 9, 3, 1, "6d6a80"), c.px(4, 10, "f58a25")))
+    icon("ash", lambda c: (c.ellipse(7.5, 11.5, 6, 3.4, "stone3"), c.ellipse(7, 9.5, 4, 3, "stone4"), c.ellipse(6.5, 8.5, 2, 1.6, "stone5"), c.rect(10, 12, 2, 1, "stone2"), c.rect(4, 12, 2, 1, "stone2"), c.px(9, 9, "stone2")))
+    icon("compost", lambda c: (c.ellipse(7.5, 11, 6, 3.8, "wood1"), c.ellipse(7, 9, 4, 3, "wood2"), c.rect(5, 8, 2, 1, "red2"), c.rect(9, 10, 2, 1, "leaf4"), c.rect(4, 12, 2, 1, "leaf3"), c.px(8, 7, "coffee3"), c.rect(7, 3, 1, 4, "leaf3"), c.rect(8, 3, 3, 2, "leaf4"), c.rect(5, 4, 2, 1, "leaf4")))
+    icon("brick", lambda c: (c.rect(2, 9, 12, 5, "brick2"), c.rect(2, 9, 12, 1, "brick3"), c.rect(7, 9, 1, 5, "brick1"), c.rect(4, 4, 8, 4, "brick2"), c.rect(4, 4, 8, 1, "brick3"), c.rect(11, 5, 1, 3, "brick1")))
     icon("pack", lambda c: (c.rect(3, 5, 10, 9, "wood3"), c.rect(3, 5, 10, 4, "wood4"), c.rect(3, 9, 10, 1, "wood2"), c.rect(5, 2, 2, 3, "wood2"), c.rect(9, 2, 2, 3, "wood2"), c.rect(6, 2, 4, 1, "wood2"), c.rect(5, 8, 2, 3, "gold2"), c.rect(9, 8, 2, 3, "gold2"), c.rect(5, 11, 6, 2, "wood2")))
     icon("still_water", lambda c: (c.rect(3, 4, 9, 9, "water5"), c.rect(3, 7, 9, 5, "amber4"), c.rect(3, 7, 9, 1, "amber5"), c.rect(4, 12, 7, 1, "amber3"), c.rect(4, 5, 1, 6, "fffaea"), c.rect(12, 6, 2, 4, "water4")))
     icon("black_honey", lambda c: (c.rect(5, 6, 6, 8, "coffee0"), c.rect(5, 6, 6, 2, "coffee3"), c.rect(5, 6, 1, 8, "coffee2"), c.rect(7, 1, 2, 5, "coffee2"), c.px(7, 2, "amber4"), c.rect(11, 8, 2, 4, "cream3"), c.rect(4, 13, 8, 1, "cream2")))

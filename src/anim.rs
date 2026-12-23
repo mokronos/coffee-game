@@ -8,6 +8,11 @@ use bevy::{
 };
 use serde::Deserialize;
 
+use crate::player::Player;
+
+/// Plants up to this height give way to legs.
+const LOW: f32 = 34.0;
+
 /// First frame, last frame, milliseconds per frame. With zero milliseconds the frames go from bent left to bent right.
 type Span = (usize, usize, u32);
 
@@ -148,8 +153,17 @@ fn bend(at: Vec2, height: f32, phase: f32, seconds: f32) -> f32 {
     0.42 + 0.32 * gust + (0.06 + 0.17 * gust) * (own.sin() + 0.35 * (own * 2.3).sin())
 }
 
+/// How far to the side somebody pushes low plants on the way through, from -1 for left to 1 for right.
+fn brush(at: Vec2, height: f32, walker: Vec2) -> f32 {
+    let gap = at - walker;
+    if height > LOW || gap.x.abs() > 13.0 || !(-9.0..7.0).contains(&gap.y) {
+        return 0.0;
+    }
+    (1.0 - gap.x.abs() / 13.0) * if gap.x < 0.0 { -1.0 } else { 1.0 }
+}
+
 /// Only what is in sight moves. The map holds thousands of plants.
-fn animate(time: Res<Time>, clock: Res<Time<Real>>, sheets: Res<Sheets>, mut query: Query<(&mut Animation, &mut Sprite, &GlobalTransform, &ViewVisibility)>) {
+fn animate(player: Single<&Player>, time: Res<Time>, clock: Res<Time<Real>>, sheets: Res<Sheets>, mut query: Query<(&mut Animation, &mut Sprite, &GlobalTransform, &ViewVisibility)>) {
     for (mut animation, mut sprite, transform, seen) in &mut query {
         if !seen.get() {
             continue;
@@ -160,7 +174,8 @@ fn animate(time: Res<Time>, clock: Res<Time<Real>>, sheets: Res<Sheets>, mut que
         let index = match animation.held {
             Some(frame) => (from + frame).min(to),
             None if millis == 0 => {
-                let bend = bend(transform.translation().truncate(), sheets.0[sheet].size.y, animation.elapsed, clock.elapsed_secs());
+                let (at, height) = (transform.translation().truncate(), sheets.0[sheet].size.y);
+                let bend = bend(at, height, animation.elapsed, clock.elapsed_secs()) + 0.7 * brush(at, height, player.at * Vec2::new(1.0, -1.0));
                 from + (bend.clamp(0.0, 1.0) * (to - from) as f32).round() as usize
             }
             None => {

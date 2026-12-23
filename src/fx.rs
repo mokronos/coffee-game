@@ -12,7 +12,7 @@ use crate::{
     anim::Sheets,
     sound::Sounds,
     ui::{INK, PixelFont},
-    world::{BUBBLE_LAYER, place},
+    world::{BUBBLE_LAYER, FLOOR, place},
 };
 
 #[derive(Clone, Copy)]
@@ -62,6 +62,13 @@ struct Paper;
 #[derive(Component)]
 pub struct Fading(pub f32);
 
+/// Stays for so many seconds.
+#[derive(Component)]
+struct Passing(f32);
+
+/// How long the pictures of `splash_ring` take.
+const RING: f32 = 0.49;
+
 /// A springy squash of anything that stands on its feet.
 #[derive(Component, Default)]
 pub struct Squash(f32);
@@ -91,7 +98,7 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<Shake>()
         .init_resource::<FxLayer>()
         .insert_resource(Dice(Rng::new(0x5eed_c0ff_ee01)))
-        .add_systems(Update, (fly, float, fit_paper, fade, squash));
+        .add_systems(Update, (fly, float, fit_paper, fade, pass, squash));
 }
 
 impl Fx<'_, '_> {
@@ -131,6 +138,12 @@ impl Fx<'_, '_> {
             let transform = Transform::from_translation(place(particle.at) + Vec3::new(0.0, height, particle.layer));
             self.commands.spawn((Sprite::from_color(color, Vec2::splat(size)), transform, particle));
         }
+    }
+
+    /// Waves on water, or the small splash of a raindrop.
+    pub fn ring(&mut self, at: Vec2, tag: &'static str) {
+        let transform = Transform::from_xyz(at.x, -at.y - 8.0, FLOOR + 0.1);
+        self.commands.spawn((self.sheets.looping("splash_ring", tag), transform, Passing(RING)));
     }
 
     pub fn text(&mut self, at: Vec2, text: impl Into<String>, color: Color) {
@@ -242,6 +255,15 @@ fn fade(mut commands: Commands, time: Res<Time>, mut fading: Query<(Entity, &Fad
             commands.entity(entity).despawn();
         } else {
             sprite.color.set_alpha(alpha);
+        }
+    }
+}
+
+fn pass(mut commands: Commands, time: Res<Time>, mut passing: Query<(Entity, &mut Passing)>) {
+    for (entity, mut left) in &mut passing {
+        left.0 -= time.delta_secs();
+        if left.0 <= 0.0 {
+            commands.entity(entity).despawn();
         }
     }
 }

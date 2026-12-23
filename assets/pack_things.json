@@ -129,12 +129,52 @@
     "h": 24
    },
    "duration": 1000
+  },
+  {
+   "filename": "pack_things 13.aseprite",
+   "frame": {
+    "x": 520,
+    "y": 0,
+    "w": 40,
+    "h": 24
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pack_things 14.aseprite",
+   "frame": {
+    "x": 560,
+    "y": 0,
+    "w": 40,
+    "h": 24
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pack_things 15.aseprite",
+   "frame": {
+    "x": 600,
+    "y": 0,
+    "w": 40,
+    "h": 24
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "pack_things 16.aseprite",
+   "frame": {
+    "x": 640,
+    "y": 0,
+    "w": 40,
+    "h": 24
+   },
+   "duration": 1000
   }
  ],
  "meta": {
   "image": "pack_things.png",
   "size": {
-   "w": 520,
+   "w": 680,
    "h": 24
   },
   "scale": "1",
@@ -194,27 +234,51 @@
     "direction": "forward"
    },
    {
-    "name": "crystal",
+    "name": "brick",
     "from": 9,
     "to": 9,
     "direction": "forward"
    },
    {
-    "name": "flower",
+    "name": "charcoal",
     "from": 10,
     "to": 10,
     "direction": "forward"
    },
    {
-    "name": "berry",
+    "name": "ash",
     "from": 11,
     "to": 11,
     "direction": "forward"
    },
    {
-    "name": "glowcap",
+    "name": "compost",
     "from": 12,
     "to": 12,
+    "direction": "forward"
+   },
+   {
+    "name": "crystal",
+    "from": 13,
+    "to": 13,
+    "direction": "forward"
+   },
+   {
+    "name": "flower",
+    "from": 14,
+    "to": 14,
+    "direction": "forward"
+   },
+   {
+    "name": "berry",
+    "from": 15,
+    "to": 15,
+    "direction": "forward"
+   },
+   {
+    "name": "glowcap",
+    "from": 16,
+    "to": 16,
     "direction": "forward"
    }
   ]

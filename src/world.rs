@@ -6,15 +6,15 @@ use coffee_sim::{
     guide::Place,
     map::Grid,
     material::Material,
-    pack::Loose,
     pastimes::Thing,
+    river::River,
 };
 use serde::Deserialize;
 
 use crate::{
     Mode, Play,
     anim::{Animation, Sheets, picture},
-    fx::{Fx, Puff, Squash},
+    fx::{Fx, Puff},
     games::Smithing,
     player::Player,
     sky::Lamp,
@@ -38,6 +38,15 @@ struct WorldFile<'a> {
     critters: Vec<(&'a str, f32, f32)>,
     #[serde(borrow)]
     areas: Vec<Area<'a>>,
+    river: Course,
+    /// The inside of the cafe.
+    roof: [f32; 4],
+}
+
+#[derive(Deserialize)]
+struct Course {
+    points: Vec<(f32, f32)>,
+    half: f32,
 }
 
 #[derive(Deserialize)]
@@ -133,6 +142,8 @@ impl Spot {
 pub struct Map {
     pub size: Vec2,
     pub grid: Grid,
+    pub river: River,
+    roof: Rect,
     pub spots: Vec<Spot>,
     pub areas: Vec<Area<'static>>,
     pub critters: Vec<(&'static str, f32, f32)>,
@@ -185,13 +196,18 @@ impl Map {
         WINDS[(way.to_angle() / std::f32::consts::FRAC_PI_4).round().rem_euclid(8.0) as usize]
     }
 
+    /// Where no rain falls.
+    pub fn is_dry(&self, at: Vec2) -> bool {
+        self.roof.contains(at)
+    }
+
     /// The sound of a step here.
     pub fn footstep(&self, at: Vec2) -> &'static str {
         let cell = (at / self.grid.cell).max(Vec2::ZERO).as_uvec2();
         match self.rows.get(cell.y as usize).and_then(|row| row.as_bytes().get(cell.x as usize)) {
             Some(b':') => "step_dirt",
             Some(b'=') => "step_stone",
-            Some(b'_') => "step_wood",
+            Some(b'_' | b'-') => "step_wood",
             _ => "step_grass",
         }
     }
@@ -251,7 +267,9 @@ struct Canopy {
 
 pub const GLOW_LAYER: f32 = 600.0;
 pub const BUBBLE_LAYER: f32 = 400.0;
-const FLOOR: f32 = 0.5;
+pub const FLOOR: f32 = 0.5;
+/// Pixels per second in the middle of the river. A quick swimmer still gets upstream.
+const CURRENT: f32 = 40.0;
 const COLOR_TAGS: [&str; decor::COLORS] = ["red", "teal", "blue", "gold"];
 /// The wind pump stands in the way once it has been built.
 const PUMP: coffee_sim::map::Rect = (742, 1232, 770, 1240);
@@ -262,7 +280,7 @@ pub fn place(at: Vec2) -> Vec3 {
 }
 
 pub fn plugin(app: &mut App) {
-    app.add_systems(Startup, build).add_systems(Update, (show_state, thin_canopies, crawl, hum, rustle, strew)).add_systems(Update, furnish.run_if(resource_changed::<Play>));
+    app.add_systems(Startup, build).add_systems(Update, (show_state, thin_canopies, crawl, hum, rustle)).add_systems(Update, furnish.run_if(resource_changed::<Play>));
 }
 
 fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) {
@@ -346,6 +364,8 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) 
     commands.insert_resource(Map {
         size: Vec2::new(world.width, world.height),
         grid: Grid::new(&world.walls, world.cell),
+        river: River::new(world.river.points, world.river.half, CURRENT),
+        roof: Rect::new(world.roof[0], world.roof[1], world.roof[2], world.roof[3]),
         spots: world.spots,
         areas: world.areas,
         critters: world.critters,
@@ -506,25 +526,6 @@ fn show_state(
     }
 }
 
-/// What waits on the ground until somebody packs it.
-fn strew(mut commands: Commands, play: Res<Play>, sheets: Res<Sheets>, mut shown: Local<Vec<(Loose, Entity)>>) {
-    if shown.iter().map(|(l, _)| l).eq(&play.loose) {
-        return;
-    }
-    let mut old = std::mem::take(&mut *shown);
-    for &loose in &play.loose {
-        let entity = match old.iter().position(|(l, _)| *l == loose) {
-            Some(i) => old.swap_remove(i).1,
-            None => {
-                let transform = Transform::from_translation(place(Vec2::new(loose.x, loose.y)));
-                commands.spawn((sheets.tagged("pack_things", loose.what.id()), Anchor(Vec2::new(0.0, -0.25)), transform, Squash::default())).id()
-            }
-        };
-        shown.push((loose, entity));
-    }
-    old.into_iter().for_each(|(_, entity)| commands.entity(entity).despawn());
-}
-
 /// The rake beetle walks up and down along the beds.
 fn crawl(time: Res<Time>, mode: Res<State<Mode>>, play: Res<Play>, map: Res<Map>, mut beetles: Query<(&Shows, &mut Transform, &mut Sprite)>) {
     if **mode != Mode::World || !play.has(Upgrade::AutoRake) {
@@ -541,7 +542,7 @@ fn crawl(time: Res<Time>, mode: Res<State<Mode>>, play: Res<Play>, map: Res<Map>
 }
 
 /// How well something at a distance can be heard.
-fn nearness(at: Vec2, ear: Vec2, reach: f32) -> f32 {
+pub fn nearness(at: Vec2, ear: Vec2, reach: f32) -> f32 {
     (1.0 - at.distance(ear) / reach).max(0.0).powi(2)
 }
 
@@ -566,7 +567,11 @@ fn hum(mode: Res<State<Mode>>, play: Res<Play>, map: Res<Map>, player: Single<&P
     };
     mood.ambience.clear();
     let day = if place == "amb_river" { 1.0 } else { 1.0 - 0.8 * dark };
-    mood.ambience.push((place, day));
+    let rain = if matches!(**mode, Mode::Title | Mode::Story) { 0.0 } else { play.rain() };
+    mood.ambience.push((place, day * (1.0 - 0.6 * rain)));
+    if rain > 0.0 {
+        mood.ambience.push(("amb_rain", rain * if map.is_dry(player.at) { 0.6 } else { 1.0 }));
+    }
     if dark > 0.0 {
         mood.ambience.push(("amb_night", dark));
     }

@@ -784,9 +784,18 @@ def beehives():
     return {"buzz": (9, frames)}
 
 
+def _flames(c, x0, foot, count, tall, f, spread=2.6):
+    """Tongues of two pixels, with frame f of 8."""
+    for i in range(count):
+        x = x0 + i * 2
+        h = max(2, tall - abs(i - (count - 1) / 2) * spread + tall * .27 * math.sin(TAU * f / 8 + i * 2.2))
+        c.rect(x, round(foot - h), 2, round(h), "fire0"); c.rect(x, round(foot - h * 0.72), 2, round(h * 0.72), "fire1")
+        if count * .22 < i < count * .78:
+            c.rect(x, round(foot - h * 0.42), 2, round(h * 0.42), "fire2")
+
+
 def campfire():
-    frames = []
-    for f in range(8):
+    def ring(cold):
         c = Canvas(48, 44)
         _shadow(c, 24, 38, 18, 4)
         for i in range(9):
@@ -794,18 +803,72 @@ def campfire():
             b = Canvas(48, 44)
             b.ellipse(24 + 14 * math.cos(a), 34 + 5 * math.sin(a), 3, 2.4, lambda nx, ny: "stone4" if ny < 0 else "stone2")
             c.blit(b.outline("stone0"))
-        c.line(15, 36, 32, 29, "wood2"); c.line(15, 35, 32, 28, "wood3"); c.line(33, 36, 16, 29, "wood1"); c.line(33, 35, 16, 28, "wood3")
-        for i in range(9):
-            x = 16 + i * 2
-            h = max(3, 15 - abs(i - 4) * 2.6 + 4 * math.sin(TAU * f / 8 + i * 2.2))
-            c.rect(x, round(34 - h), 2, round(h), "fire0"); c.rect(x, round(34 - h * 0.72), 2, round(h * 0.72), "fire1")
-            if 2 < i < 7:
-                c.rect(x, round(34 - h * 0.42), 2, round(h * 0.42), "fire2")
+        if cold:
+            c.ellipse(24, 34, 9, 3, "stone3"); c.ellipse(23, 33, 6, 2, "stone4")
+            c.line(17, 35, 29, 31, "2c2833"); c.line(17, 34, 29, 30, "4a4556"); c.line(31, 35, 20, 31, "2c2833"); c.rect(22, 32, 2, 1, "6d6a80")
+        else:
+            c.line(15, 36, 32, 29, "wood2"); c.line(15, 35, 32, 28, "wood3"); c.line(33, 36, 16, 29, "wood1"); c.line(33, 35, 16, 28, "wood3")
+        return c
+    frames = []
+    for f in range(8):
+        c = ring(False)
+        _flames(c, 16, 34, 9, 15, f)
         for i in range(4):
             k = (f / 8 + i / 4) % 1
             c.px(20 + i * 3 + 3 * math.sin(k * 7 + i), 22 - 20 * k, "fire2", int(255 * (1 - k)))
         frames.append(c)
-    return {"fire": (10, frames)}
+    return {"fire": (10, frames), "cold": (1, [ring(True)])}
+
+
+def flare():
+    """Flames on something small that burns."""
+    frames = []
+    for f in range(8):
+        c = Canvas(28, 22)
+        _flames(c, 5, 21, 9, 12, f, 2.2)
+        k = f / 8
+        c.px(9 + 3 * math.sin(k * 9), 11 - 10 * k, "fire2", int(255 * (1 - k))); c.px(17 + 2 * math.sin(k * 7), 8 - 8 * ((k + .5) % 1), "fire1", int(255 * (1 - (k + .5) % 1)))
+        frames.append(c)
+    return {"burn": (10, frames)}
+
+
+def fish():
+    """Shadows of fish below the surface, swimming to the right: a trout and small fry."""
+    out = {}
+    for tag, long, col, back in (("trout", 8, "1f5f80", "2b7593"), ("fry", 4, "27708f", "2b7593")):
+        frames = []
+        for f in range(8):
+            c = Canvas(24, 12)
+            for x in range(-long, long + 1):
+                k = (x + long) / (2 * long)
+                bend = (1 - k) ** 1.5 * 2.2 * math.sin(TAU * f / 8 - 3 * (1 - k))
+                half = long * .32 * math.sin(math.pi * min(1, k * .86 + .1)) ** .8
+                for y in range(round(5.5 + bend - half), round(5.5 + bend + half) + 1):
+                    c.px(12 + x, y, back if y < 5.5 + bend - half * .4 else col, 190)
+            swing = 2.6 * math.sin(TAU * f / 8 - 3.4)
+            for d in (-1, 0, 1):
+                c.px(12 - long - 1, round(5.5 + swing + d * 1.4), col, 190)
+            frames.append(c)
+        out[tag] = (10, frames)
+    return out
+
+
+def splash_ring():
+    """A ring that spreads on water, and a smaller one for drops on the ground."""
+    out = {}
+    for tag, most, col in (("ring", 13, "d6f3ea"), ("drop", 5, "dfeef2")):
+        frames = []
+        for f in range(6):
+            c = Canvas(32, 16)
+            k = (f + 1) / 6
+            for i in range(64):
+                a = TAU * i / 64
+                c.px(round(16 + most * k * math.cos(a)), round(8 + most * k * .45 * math.sin(a)), col, int(230 * (1 - k) + 25))
+            if tag == "drop" and f < 2:
+                c.rect(15, 5 - 2 * f, 1, 2, col); c.px(17, 6 - f, col)
+            frames.append(c)
+        out[tag] = (12, frames)
+    return out
 
 
 def tent():
@@ -1095,6 +1158,7 @@ WILD = {
     "cedar": cedar, "timber": timber, "iron_rock": iron_rock, "sky_rock": sky_rock,
     "ironbark": lambda: timber("ironleaf", "ironbark", ("bark1", "bark3", "bark4"), False), "moonwood": lambda: timber("moonleaf", "moonbark", ("sky3", "sky4", "sky5"), False),
     "notches": notches, "hand_tools": hand_tools, "soft_spot": soft_spot, "willow": willow, "moor_pine": moor_pine, "poplar": _spire("birch", 10, 11), "cypress": _spire("pine", 8.5, 14, 112), "fruit_tree": fruit_tree,
+    "flare": flare, "fish": fish, "splash_ring": splash_ring,
     "hollow_oak": hollow_oak, "snag": snag, "arch": arch, "swing": swing, "boulder": boulder, "slab": slab, "copper_rock": copper_rock, "ore_rock": ore_rock, "crystal": crystal, "cairn": cairn,
     "fern": fern, "heather": heather, "clover": clover, "giant_log": giant_log, "trunk_bridge": trunk_bridge, "cart": cart, "stone_lantern": stone_lantern, "fairy_ring": fairy_ring, "picnic": picnic,
     "beehives": beehives, "campfire": campfire, "tent": tent, "sawbuck": sawbuck, "axe_stump": axe_stump, "light_shaft": light_shaft, "mine_mouth": mine_mouth, "minecart": minecart, "crane": crane,

@@ -8,13 +8,12 @@ use crate::{gear::{Gear, Metal}, material::Material, rng::Rng};
 /// How many small things fit into the coat pockets.
 const POCKETS: usize = 8;
 const STEP: f32 = 1.0 / 120.0;
+const GRAVITY: f32 = 620.0;
 const WALL: f32 = 4.0;
-/// Half the width of the meadow around the pack.
-pub const MEADOW: f32 = 236.0;
-/// How often somebody tries to get a thing in before it stays outside.
-const TRIES: u32 = 4;
+/// Seconds for which something may stick out before it stays outside.
+const PATIENCE: f32 = 1.4;
 /// How far a hand reaches for something.
-const GRASP: f32 = 13.0;
+const GRASP: f32 = 6.0;
 
 /// Something in the pack, seen from the middle of its floor. Up is negative, and it is turned clockwise.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
@@ -23,14 +22,6 @@ pub struct Packed {
     pub x: f32,
     pub y: f32,
     pub turn: f32,
-}
-
-/// Something that lies around in the valley.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
-pub struct Loose {
-    pub what: Material,
-    pub x: f32,
-    pub y: f32,
 }
 
 /// Width and height inside.
@@ -46,9 +37,14 @@ pub fn pockets(frame: Option<Gear>) -> usize {
     POCKETS + frame.map_or(0, |g| (g.quality * 4.0 * (g.metal as usize + 1) as f32).round() as usize)
 }
 
-/// Its straps are stiff enough to swing things in without laying them.
-pub fn swings_in(frame: Option<Gear>) -> bool {
-    frame.is_some_and(|g| g.metal >= Metal::Iron)
+/// How far around its owner things can be reached, and how many seconds one takes.
+pub fn grasp(frame: Option<Gear>) -> (f32, f32) {
+    match frame.map(|g| g.metal) {
+        None => (24.0, 0.2),
+        Some(Metal::Copper) => (28.0, 0.17),
+        Some(Metal::Iron) => (44.0, 0.1),
+        Some(Metal::Star) => (60.0, 0.08),
+    }
 }
 
 /// It takes up what you walk past.
@@ -70,12 +66,15 @@ pub fn extent(what: Material) -> (f32, f32) {
         Material::Flower => (3.0, 6.0),
         Material::Berry => (3.5, 3.5),
         Material::Glowcap => (4.5, 4.5),
+        Material::Charcoal => (8.0, 5.0),
+        Material::Ash | Material::Compost => (6.0, 6.0),
+        Material::Brick => (8.0, 4.5),
     }
 }
 
 fn heft(what: Material) -> f32 {
     match what {
-        Material::Flower | Material::Berry | Material::Glowcap => 0.4,
+        Material::Flower | Material::Berry | Material::Glowcap | Material::Charcoal | Material::Ash => 0.4,
         Material::Wood | Material::Moonwood => 0.8,
         Material::Ironbark | Material::Clay | Material::Kaolin | Material::Crystal => 1.3,
         _ => 2.2,
@@ -85,67 +84,57 @@ fn heft(what: Material) -> f32 {
 struct Thing {
     what: Material,
     body: RigidBodyHandle,
+    /// Seconds it has been sticking out of the pack.
+    out: f32,
 }
 
-struct Grip {
-    thing: usize,
-    joint: ImpulseJointHandle,
-}
-
-/// The pack standing open on the ground with everything around it.
-pub struct Ground {
+/// The backpack with everything that tumbles around in it.
+pub struct Bag {
     world: PhysicsWorld,
     things: Vec<Thing>,
-    hand: RigidBodyHandle,
-    grip: Option<Grip>,
+    /// A hand with something in it.
+    grip: Option<(RigidBodyHandle, usize, ImpulseJointHandle)>,
     room: (f32, f32),
     owed: f32,
-    /// Seconds for which the pack is still being shaken.
-    shaking: f32,
     rng: Rng,
 }
 
-impl Ground {
-    pub fn new(frame: Option<Gear>, packed: &[Packed], around: &[Material]) -> Self {
+impl Bag {
+    pub fn new(frame: Option<Gear>, packed: &[Packed]) -> Self {
         let mut world = PhysicsWorld::new();
-        world.gravity = Vector::new(0.0, 620.0);
+        world.gravity = Vector::new(0.0, GRAVITY);
         world.integration_parameters.dt = STEP;
         world.integration_parameters.length_unit = 20.0;
         let room = room(frame);
-        let mut wall = |x: f32, y: f32, half_width: f32, half_height: f32, lean: f32| {
-            world.insert_collider(ColliderBuilder::cuboid(half_width, half_height).translation(Vector::new(x, y)).rotation(lean).friction(0.6), None);
+        let mut wall = |x: f32, y: f32, half_width: f32, half_height: f32| {
+            world.insert_collider(ColliderBuilder::cuboid(half_width, half_height).translation(Vector::new(x, y)).friction(0.6), None);
         };
         let (width, height) = room;
-        wall(0.0, 40.0 + WALL, 600.0, 40.0, 0.0);
-        wall(0.0, WALL / 2.0, width / 2.0 + WALL, WALL / 2.0, 0.0);
+        wall(0.0, 20.0, width / 2.0 + WALL, 20.0);
         for side in [-1.0, 1.0] {
-            wall(side * (width / 2.0 + WALL / 2.0), -height / 2.0, WALL / 2.0, height / 2.0, 0.0);
-            wall(side * (MEADOW + 20.0), -200.0, 20.0, 400.0, 0.0);
+            wall(side * (width / 2.0 + 10.0), -height / 2.0, 10.0, height / 2.0);
         }
-        let hand = world.insert_body(RigidBodyBuilder::kinematic_position_based().translation(Vector::new(0.0, -height - 30.0)));
-        let mut ground = Self { world, things: Vec::new(), hand, grip: None, room, owed: 0.0, shaking: 0.0, rng: Rng::new(77) };
-        for thing in packed {
-            ground.put(*thing);
-        }
-        // They lie in heaps to both sides.
-        let start = width / 2.0 + 34.0;
-        for (i, &what) in around.iter().enumerate() {
-            let side = if i % 2 == 0 { -1.0 } else { 1.0 };
-            let x = side * (start + (i / 2 * 31) as f32 % (MEADOW - start - 18.0));
-            let layer = (i / 2 * 31) as f32 / (MEADOW - start - 18.0);
-            let turn = ground.rng.range(-0.3, 0.3);
-            ground.put(Packed { what, x, y: -10.0 - 16.0 * layer.floor(), turn });
-        }
-        ground
+        let mut bag = Self { world, things: Vec::new(), grip: None, room, owed: 0.0, rng: Rng::new(77) };
+        packed.iter().for_each(|thing| bag.put(*thing));
+        bag
     }
 
     fn put(&mut self, Packed { what, x, y, turn }: Packed) {
         let (long, thick) = extent(what);
         let round = thick.min(long) * 0.45;
         let body = RigidBodyBuilder::dynamic().translation(Vector::new(x, y)).rotation(turn).angular_damping(1.5).linear_damping(0.2).ccd_enabled(true);
-        let shape = ColliderBuilder::round_cuboid(long - round, thick - round, round).friction(0.55).restitution(0.08).density(heft(what) * 0.01);
+        let shape = ColliderBuilder::round_cuboid(long - round, thick - round, round).friction(0.5).restitution(0.12).density(heft(what) * 0.01);
         let (body, _) = self.world.insert(body, shape);
-        self.things.push(Thing { what, body });
+        self.things.push(Thing { what, body, out: 0.0 });
+    }
+
+    /// Lets something fall in from above.
+    pub fn drop_in(&mut self, what: Material) {
+        let half = (self.room.0 / 2.0 - extent(what).0 - 2.0).max(0.0);
+        let (x, turn) = (self.rng.range(-half, half), self.rng.range(-0.7, 0.7));
+        self.put(Packed { what, x, y: -self.room.1 - 24.0, turn });
+        let body = &mut self.world.bodies[self.things.last().expect("something was put in").body];
+        body.set_linvel(Vector::new(0.0, 90.0), true);
     }
 
     pub fn room(&self) -> (f32, f32) {
@@ -159,21 +148,26 @@ impl Ground {
         Packed { what: thing.what, x: at.x, y: at.y, turn: body.rotation().angle() }
     }
 
-    pub fn things(&self) -> impl Iterator<Item = Packed> {
-        (0..self.things.len()).map(|i| self.place(i))
+    pub fn contents(&self) -> Vec<Packed> {
+        (0..self.things.len()).map(|i| self.place(i)).collect()
     }
 
-    pub fn held(&self) -> Option<usize> {
-        self.grip.as_ref().map(|g| g.thing)
+    /// Whether this is still what is in the pack.
+    pub fn holds(&self, packed: &[Packed]) -> bool {
+        self.things.iter().map(|t| t.what).eq(packed.iter().map(|p| p.what))
     }
 
-    pub fn hand(&self) -> (f32, f32) {
-        let at = self.world.bodies[self.hand].translation();
-        (at.x, at.y)
+    /// Everything sleeps.
+    pub fn is_still(&self) -> bool {
+        self.things.iter().all(|t| t.out == 0.0 && self.world.bodies[t.body].is_sleeping())
     }
 
-    /// The thing a hand would get hold of here.
-    pub fn within_reach(&self, x: f32, y: f32) -> Option<usize> {
+    /// Something is about to fall out.
+    pub fn overflows(&self) -> bool {
+        self.things.iter().any(|t| t.out > 0.3)
+    }
+
+    fn within_reach(&self, x: f32, y: f32) -> Option<usize> {
         let gap = |i: usize| {
             let thing = self.place(i);
             let (long, thick) = extent(thing.what);
@@ -185,173 +179,146 @@ impl Ground {
         (0..self.things.len()).map(|i| (i, gap(i))).filter(|(_, d)| *d < GRASP).min_by(|a, b| a.1.total_cmp(&b.1)).map(|(i, _)| i)
     }
 
-    fn grab(&mut self) {
-        let (x, y) = self.hand();
-        let Some(thing) = self.within_reach(x, y) else { return };
-        let place = self.place(thing);
+    /// Takes hold of whatever is here.
+    pub fn grab(&mut self, (x, y): (f32, f32)) -> bool {
+        self.let_go();
+        let Some(i) = self.within_reach(x, y) else { return false };
+        let place = self.place(i);
         let (long, thick) = extent(place.what);
         let (sin, cos) = place.turn.sin_cos();
         let (dx, dy) = (x - place.x, y - place.y);
         let point = Vector::new((dx * cos + dy * sin).clamp(-long, long), (dy * cos - dx * sin).clamp(-thick, thick));
+        let hand = self.world.insert_body(RigidBodyBuilder::kinematic_position_based().translation(Vector::new(x, y)));
         let joint = RevoluteJointBuilder::new().local_anchor1(Vector::ZERO).local_anchor2(point);
-        let joint = self.world.insert_impulse_joint(self.hand, self.things[thing].body, joint);
-        self.grip = Some(Grip { thing, joint });
-    }
-
-    fn let_go(&mut self) {
-        if let Some(grip) = self.grip.take() {
-            self.world.remove_impulse_joint(grip.joint);
-            self.world.wake_up(self.things[grip.thing].body, true);
-        }
-    }
-
-    pub fn shake(&mut self) {
-        self.shaking = 0.35;
-    }
-
-    pub fn is_shaking(&self) -> bool {
-        self.shaking > 0.0
-    }
-
-    /// Moves the hand towards a place and holds on to whatever is there.
-    pub fn advance(&mut self, dt: f32, to: (f32, f32), closed: bool) {
-        if closed && self.grip.is_none() {
-            self.grab();
-        } else if !closed {
-            self.let_go();
-        }
-        self.owed = (self.owed + dt).min(0.05);
-        while self.owed >= STEP {
-            self.owed -= STEP;
-            let at = self.world.bodies[self.hand].translation();
-            let to = Vector::new(to.0.clamp(-MEADOW, MEADOW), to.1.clamp(-196.0, -2.0));
-            let way = to - at;
-            // Fast enough to feel direct, slow enough that nothing is torn through the cloth.
-            let step = way * (3.0 / way.length().max(3.0));
-            self.world.bodies[self.hand].set_next_kinematic_translation(at + step);
-            if self.shaking > 0.0 {
-                self.jolt();
-            }
-            self.world.step();
-        }
-    }
-
-    fn settle(&mut self, seconds: f32) {
-        for _ in 0..(seconds / STEP) as u32 {
-            if self.shaking > 0.0 {
-                self.jolt();
-            }
-            self.world.step();
-        }
-    }
-
-    fn jolt(&mut self) {
-        self.shaking -= STEP;
-        for i in 0..self.things.len() {
-            if self.is_inside(i) {
-                let push = Vector::new(self.rng.range(-26.0, 26.0), self.rng.range(-22.0, 10.0));
-                let turn = self.rng.range(-0.9, 0.9);
-                let body = &mut self.world.bodies[self.things[i].body];
-                let (speed, spin) = (body.linvel() + push, body.angvel() + turn);
-                body.set_linvel(speed, true);
-                body.set_angvel(spin, true);
-            }
-        }
-    }
-
-    fn lies_inside(&self, thing: &Packed) -> bool {
-        thing.x.abs() < self.room.0 / 2.0 && (-self.room.1 - 1.0..=WALL).contains(&thing.y)
-    }
-
-    /// Below the rim. Whatever is held is in nobody's pack.
-    pub fn is_inside(&self, i: usize) -> bool {
-        self.held() != Some(i) && self.lies_inside(&self.place(i))
-    }
-
-    /// Swings the next thing from the meadow over the mouth of the pack. False when nothing is left outside.
-    pub fn swing_in(&mut self) -> bool {
-        let Some(next) = (0..self.things.len()).find(|&i| self.held() != Some(i) && !self.is_inside(i) && self.place(i).x.abs() > self.room.0 / 2.0 + WALL) else { return false };
-        let half = (self.room.0 / 2.0 - 18.0).max(0.0);
-        let at = Vector::new(self.rng.range(-half, half), -self.room.1 - 26.0);
-        let tilt = self.rng.range(-1.2, 1.2);
-        let body = &mut self.world.bodies[self.things[next].body];
-        body.set_translation(at, true);
-        body.set_rotation(Rotation::from_angle(tilt), true);
-        body.set_linvel(Vector::new(0.0, 40.0), true);
-        body.set_angvel(0.0, true);
+        let joint = self.world.insert_impulse_joint(hand, self.things[i].body, joint);
+        self.grip = Some((hand, i, joint));
         true
     }
 
-    /// Folds the pack up: what is in it, and what stays on the ground.
-    pub fn close(mut self) -> (Vec<Packed>, Vec<Material>) {
-        self.let_go();
-        self.settle(0.75);
-        let (inside, outside): (Vec<_>, Vec<_>) = self.things().partition(|thing| self.lies_inside(thing));
-        (inside, outside.into_iter().map(|t| t.what).collect())
-    }
-}
-
-/// Drops something into the pack without looking. The pack is unchanged if it does not go in.
-pub fn toss(frame: Option<Gear>, packed: &[Packed], what: Material) -> Option<Vec<Packed>> {
-    let mut ground = Ground::new(frame, packed, &[what]);
-    ground.rng = Rng::new(packed.len() as u64 * 31 + 5);
-    let new = packed.len();
-    for _ in 0..TRIES {
-        ground.swing_in();
-        ground.settle(0.5);
-        if ground.is_inside(new) {
-            break;
+    pub fn pull(&mut self, (x, y): (f32, f32)) {
+        if let Some((hand, ..)) = self.grip {
+            self.world.bodies[hand].set_next_kinematic_translation(Vector::new(x, y));
         }
-        ground.shake();
-        ground.settle(0.8);
     }
-    let (inside, outside) = ground.close();
-    outside.is_empty().then_some(inside)
+
+    pub fn held(&self) -> Option<usize> {
+        self.grip.map(|g| g.1)
+    }
+
+    pub fn let_go(&mut self) {
+        if let Some((hand, i, joint)) = self.grip.take() {
+            self.world.remove_impulse_joint(joint);
+            self.world.remove_body(hand);
+            self.world.wake_up(self.things[i].body, true);
+        }
+    }
+
+    /// Takes something out for good.
+    pub fn take_out(&mut self, i: usize) -> Material {
+        self.let_go();
+        let thing = self.things.remove(i);
+        self.world.remove_body(thing.body);
+        self.things.iter().for_each(|t| self.world.bodies[t.body].wake_up(true));
+        thing.what
+    }
+
+    /// What lies on top.
+    pub fn top(&self) -> Option<usize> {
+        (0..self.things.len()).min_by(|&a, &b| self.place(a).y.total_cmp(&self.place(b).y))
+    }
+
+    /// Whoever carries the pack walks, turns and jumps.
+    pub fn jostle(&mut self, x: f32, y: f32) {
+        for thing in &self.things {
+            let body = &mut self.world.bodies[thing.body];
+            let speed = body.linvel() + Vector::new(x, y);
+            body.set_linvel(speed, true);
+        }
+    }
+
+    /// Returns what did not fit and has to stay outside.
+    pub fn advance(&mut self, dt: f32) -> Vec<Material> {
+        self.owed = (self.owed + dt).min(0.05);
+        while self.owed >= STEP {
+            self.owed -= STEP;
+            self.world.step();
+            for i in 0..self.things.len() {
+                if self.held() == Some(i) {
+                    continue;
+                }
+                let place = self.place(i);
+                let body = &self.world.bodies[self.things[i].body];
+                let falling = body.linvel().y > 40.0;
+                let sticks_out = place.y < -self.room.1 + 1.0 && !falling || place.y > WALL || place.x.abs() > self.room.0 / 2.0;
+                let thing = &mut self.things[i];
+                thing.out = if sticks_out { thing.out + STEP } else { 0.0 };
+                // A little shaking makes room.
+                if sticks_out && (thing.out * 5.0).fract() < STEP * 5.0 {
+                    self.shake();
+                }
+            }
+        }
+        let held = self.held();
+        let lost: Vec<usize> = (0..self.things.len()).rev().filter(|&i| held != Some(i) && self.things[i].out > PATIENCE).collect();
+        let lost = lost.into_iter().map(|i| self.take_out(i)).collect::<Vec<_>>();
+        self.things.iter_mut().filter(|_| !lost.is_empty()).for_each(|t| t.out = 0.0);
+        lost
+    }
+
+    fn shake(&mut self) {
+        for i in 0..self.things.len() {
+            let push = Vector::new(self.rng.range(-55.0, 55.0), self.rng.range(-50.0, 20.0));
+            let turn = self.rng.range(-2.0, 2.0);
+            let body = &mut self.world.bodies[self.things[i].body];
+            let (speed, spin) = (body.linvel() + push, body.angvel() + turn);
+            body.set_linvel(speed, true);
+            body.set_angvel(spin, true);
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn fill(frame: Option<Gear>, what: Material) -> Vec<Packed> {
-        let mut packed = Vec::new();
-        while let Some(more) = toss(frame, &packed, what) {
-            packed = more;
-            assert!(packed.len() < 200);
+    /// Drops things in until one does not fit.
+    fn fill(frame: Option<Gear>, what: Material) -> Bag {
+        let mut bag = Bag::new(frame, &[]);
+        loop {
+            bag.drop_in(what);
+            if (0..150).any(|_| !bag.advance(1.0 / 60.0).is_empty()) {
+                return bag;
+            }
+            assert!(bag.things.len() < 200);
         }
-        packed
     }
 
     #[test]
     fn a_pack_gets_full_and_a_better_frame_holds_more() {
-        let small = fill(None, Material::Wood).len();
-        let large = fill(Some(Gear { metal: Metal::Star, quality: 1.0 }), Material::Wood).len();
+        let small = fill(None, Material::Wood).things.len();
+        let large = fill(Some(Gear { metal: Metal::Star, quality: 1.0 }), Material::Wood).things.len();
         assert!((5..16).contains(&small) && large > 2 * small, "{small} {large}");
-        assert!(fill(None, Material::Berry).len() > 3 * small);
-    }
-
-    #[test]
-    fn a_hand_lays_a_log_into_the_pack() {
-        let mut ground = Ground::new(None, &[], &[Material::Wood]);
-        let wait = |ground: &mut Ground, to, closed| (0..90).for_each(|_| ground.advance(1.0 / 60.0, to, closed));
-        wait(&mut ground, (0.0, -90.0), false);
-        let log = ground.things().next().unwrap();
-        wait(&mut ground, (log.x, log.y), false);
-        wait(&mut ground, (log.x, log.y - 90.0), true);
-        assert_eq!(ground.held(), Some(0));
-        wait(&mut ground, (0.0, -90.0), true);
-        assert!(!ground.is_inside(0));
-        wait(&mut ground, (0.0, -90.0), false);
-        assert!(ground.is_inside(0), "{:?}", ground.place(0));
-        let (inside, outside) = ground.close();
-        assert_eq!((inside.len(), outside.len()), (1, 0));
+        assert!(fill(None, Material::Berry).things.len() > 3 * small);
     }
 
     #[test]
     fn a_packed_pack_looks_the_same_when_it_is_opened_again() {
-        let packed = fill(None, Material::Stone);
-        let (again, lost) = Ground::new(None, &packed, &[]).close();
-        assert!(lost.is_empty());
-        assert!(packed.iter().zip(&again).all(|(a, b)| (a.x - b.x).hypot(a.y - b.y) < 4.0));
+        let packed = fill(None, Material::Stone).contents();
+        let mut again = Bag::new(None, &packed);
+        assert!((0..60).all(|_| again.advance(1.0 / 60.0).is_empty()) && again.holds(&packed));
+        assert!(packed.iter().zip(&again.contents()).all(|(a, b)| (a.x - b.x).hypot(a.y - b.y) < 6.0));
+    }
+
+    #[test]
+    fn a_hand_pulls_something_out() {
+        let mut bag = Bag::new(None, &[Packed { what: Material::Stone, x: 0.0, y: -8.0, turn: 0.0 }]);
+        assert!(!bag.grab((40.0, -50.0)) && bag.grab((2.0, -8.0)));
+        for i in 0..60 {
+            bag.pull((2.0, -8.0 - i as f32));
+            assert!(bag.advance(1.0 / 60.0).is_empty());
+        }
+        assert!(bag.contents()[0].y < -50.0);
+        bag.let_go();
+        assert_eq!((bag.top(), bag.take_out(0)), (Some(0), Material::Stone));
     }
 }

@@ -5,20 +5,19 @@ use crate::{
     game::Game,
     gear::{FUEL_PER_FIRE, FUELS, Gear, Metal, Part, fire},
     material::Material,
-    pack::{Loose, Packed, pockets, toss},
+    matter::Loose,
+    pack::pockets,
     skills::{Perk, Skill, Stat},
 };
 
-/// How far around the pack things are pulled closer when it stands on the ground.
-const AROUND: f32 = 95.0;
-/// More than this lies around nowhere. The oldest things sink into the grass.
+/// More than this lies around nowhere. The neighbours carry the oldest things to your chest.
 const MOST_LOOSE: usize = 300;
-
-impl Loose {
-    fn is_near(&self, (x, y): (f32, f32)) -> bool {
-        (self.x - x).hypot(self.y - y) < AROUND
-    }
-}
+/// What a fire at the forge leaves behind.
+const FROM_THE_HEARTH: [(Material, u32); 2] = [(Material::Charcoal, 1), (Material::Ash, 1)];
+/// Cherry skins, chaff and grounds of so many cups make one compost.
+const SCRAPS: f32 = 1.0;
+/// How far somebody can feel around under water.
+const DIVER: f32 = 46.0;
 
 impl Game {
     pub fn stored(&self, material: Material) -> u32 {
@@ -45,11 +44,7 @@ impl Game {
         }
         for &(material, amount) in cost {
             for _ in 0..amount {
-                if let Some(i) = self.pockets.iter().position(|&m| m == material) {
-                    self.pockets.remove(i);
-                } else if let Some(i) = self.pack.iter().rposition(|p| p.what == material) {
-                    self.pack.remove(i);
-                } else {
+                if !self.take_carried(material) {
                     *self.materials.get_mut(&material).expect("there is enough") -= 1;
                 }
             }
@@ -86,42 +81,63 @@ impl Game {
         }
     }
 
-    pub fn drop_at(&mut self, what: Material, (x, y): (f32, f32)) {
-        self.loose.push(Loose { what, x, y });
-        let over = self.loose.len().saturating_sub(MOST_LOOSE);
-        self.loose.drain(..over);
+    pub(crate) fn next_id(&mut self) -> u32 {
+        self.last_id += 1;
+        self.last_id
     }
 
-    /// The closest thing that lies around here.
-    pub fn nearest(&self, (x, y): (f32, f32), reach: f32) -> Option<usize> {
+    /// Lets something fall to the ground. Returns its number.
+    pub fn drop_at(&mut self, what: Material, at: (f32, f32)) -> u32 {
+        let id = self.next_id();
+        self.loose.push(Loose::new(id, what, at));
+        while self.loose.len() > MOST_LOOSE {
+            let tidied = self.loose.remove(0).what;
+            self.add_materials(tidied, 1);
+        }
+        id
+    }
+
+    /// The closest thing around here that is wanted.
+    pub fn nearest(&self, (x, y): (f32, f32), reach: f32, wanted: impl Fn(&Loose) -> bool) -> Option<&Loose> {
         let gap = |l: &Loose| (l.x - x).hypot(l.y - y);
-        (0..self.loose.len()).filter(|&i| gap(&self.loose[i]) < reach).min_by(|&a, &b| gap(&self.loose[a]).total_cmp(&gap(&self.loose[b])))
+        self.loose.iter().filter(|l| !l.sunk && gap(l) < reach && wanted(l)).min_by(|a, b| gap(a).total_cmp(&gap(b)))
     }
 
-    /// Everything within reach of a pack that is set down here.
-    pub fn around(&self, at: (f32, f32)) -> Vec<Material> {
-        self.loose.iter().filter(|l| l.is_near(at)).map(|l| l.what).collect()
+    /// Takes something off the ground, for the pockets or the pack. Nothing if it is too hot.
+    pub fn lift(&mut self, id: u32) -> Option<Material> {
+        let i = self.loose.iter().position(|l| l.id == id && !l.is_hot())?;
+        Some(self.loose.remove(i).what)
     }
 
-    /// Takes the pack up again. What was left out stays here.
-    pub fn take_up(&mut self, inside: Vec<Packed>, outside: Vec<Material>, at: (f32, f32)) {
-        self.loose.retain(|l| !l.is_near(at));
-        self.pack = inside;
-        outside.into_iter().for_each(|what| self.find(what, 1, at));
+    /// Something lost on the river bed close to here.
+    pub(crate) fn sunk_near(&mut self, (x, y): (f32, f32)) -> Option<Material> {
+        let i = self.loose.iter().position(|l| l.sunk && (l.x - x).hypot(l.y - y) < DIVER)?;
+        Some(self.loose.remove(i).what)
     }
 
-    /// Picks one thing up from the ground without setting the pack down.
-    pub fn pick_up(&mut self, i: usize) -> bool {
-        let what = self.loose[i].what;
-        if what.is_small() && self.pockets.len() < self.pocket_room() {
-            self.pockets.push(what);
-        } else if let Some(pack) = toss(self.gear(Part::Frame), &self.pack, what) {
-            self.pack = pack;
+    pub fn has_pocket(&self, what: Material) -> bool {
+        what.is_small() && self.pockets.len() < self.pocket_room()
+    }
+
+    /// Takes one of these out of the pockets or the pack.
+    pub(crate) fn take_carried(&mut self, what: Material) -> bool {
+        if let Some(i) = self.pockets.iter().position(|&m| m == what) {
+            self.pockets.remove(i);
+        } else if let Some(i) = self.pack.iter().rposition(|p| p.what == what) {
+            self.pack.remove(i);
         } else {
             return false;
         }
-        self.loose.remove(i);
         true
+    }
+
+    /// Skins, chaff and grounds pile up until they are worth something.
+    pub(crate) fn compost(&mut self, amount: f32) {
+        self.scraps += amount;
+        while self.scraps >= SCRAPS {
+            self.scraps -= SCRAPS;
+            self.add_materials(Material::Compost, 1);
+        }
     }
 
     /// Empties pack and pockets into the store at home. Returns what came out.
@@ -137,19 +153,28 @@ impl Game {
 
     /// Lets the fire go out before the metal was touched.
     pub fn give_up(&mut self, forge: &Forge) {
-        for (material, amount) in forge.part.cost(forge.metal) {
-            self.add_materials(material, amount);
-        }
+        self.melt_down(forge.part, forge.metal);
+        self.sweep_hearth();
+    }
+
+    /// Takes a part apart. Metal and wood go back into the store.
+    pub(crate) fn melt_down(&mut self, part: Part, metal: Metal) {
+        part.cost(metal).into_iter().for_each(|(material, amount)| self.add_materials(material, amount));
+    }
+
+    fn sweep_hearth(&mut self) {
+        FROM_THE_HEARTH.into_iter().for_each(|(material, amount)| self.add_materials(material, amount));
     }
 
     pub fn gear(&self, part: Part) -> Option<Gear> {
         self.gear.get(&part).copied()
     }
 
-    /// The wood that suits this metal best, out of what is there.
+    /// The coolest fuel that makes this metal glow, or else the hottest there is.
     pub fn fuel(&self, part: Part, metal: Metal) -> Option<Material> {
-        let (weaker, hotter) = FUELS.split_at(metal as usize + 1);
-        weaker.iter().rev().chain(hotter).copied().find(|&fuel| self.pays(&Self::forge_cost(part, metal, fuel)))
+        let cool = FUELS.iter().filter(|&&f| fire(f) < metal.glow().0 + 0.1).count();
+        let (weaker, hotter) = FUELS.split_at(cool);
+        hotter.iter().chain(weaker.iter().rev()).copied().find(|&fuel| self.pays(&Self::forge_cost(part, metal, fuel)))
     }
 
     fn forge_cost(part: Part, metal: Metal, fuel: Material) -> Vec<(Material, u32)> {
@@ -171,13 +196,16 @@ impl Game {
         self.take_materials(&Self::forge_cost(part, metal, fuel)).then(|| Forge::new(part, metal, fire(fuel)))
     }
 
-    /// Fits a forged part, unless the old one is better. Returns how good it became and whether it is in use.
+    /// Fits a forged part, unless the old one is better. The other one is melted down again.
+    /// Returns how good it became and whether it is in use.
     pub fn fit(&mut self, part: Part, gear: Gear) -> (Gear, bool) {
         let gear = Gear { quality: self.practise(Skill::Carpentry, 12.0, 30.0, gear.quality), ..gear };
         let better = self.gear(part).is_none_or(|old| old.worth() < gear.worth());
-        if better {
-            self.gear.insert(part, gear);
+        let spare = if better { self.gear.insert(part, gear) } else { Some(gear) };
+        if let Some(spare) = spare {
+            self.melt_down(part, spare.metal);
         }
+        self.sweep_hearth();
         (gear, better)
     }
 }
@@ -185,6 +213,7 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pack::Bag;
 
     const HERE: (f32, f32) = (100.0, 100.0);
 
@@ -194,11 +223,12 @@ mod tests {
         game.find(Material::Wood, 3, HERE);
         game.find(Material::Berry, 2, HERE);
         assert_eq!((game.materials(Material::Wood), game.materials(Material::Berry), game.loose.len()), (0, 2, 3));
-        assert_eq!((game.around(HERE).len(), game.around((900.0, 100.0)).len()), (3, 0));
-        game.take_up(Vec::new(), vec![Material::Wood; 3], HERE);
-        while !game.loose.is_empty() {
-            assert!(game.pick_up(0));
+        let mut bag = Bag::new(None, &game.pack);
+        while let Some(id) = game.nearest(HERE, 60.0, |_| true).map(|l| l.id) {
+            bag.drop_in(game.lift(id).unwrap());
+            (0..60).for_each(|_| assert!(bag.advance(1.0 / 60.0).is_empty()));
         }
+        game.pack = bag.contents();
         assert_eq!((game.carried(Material::Wood), game.stored(Material::Wood)), (3, 0));
         assert_eq!(game.unload().len(), 5);
         assert_eq!((game.carried(Material::Wood), game.stored(Material::Wood)), (0, 3));
@@ -217,7 +247,9 @@ mod tests {
         assert!(game.light_forge(Part::Axe, Metal::Copper).is_some());
         assert_eq!((game.materials(Material::Copper), game.materials(Material::Wood)), (6, 6));
         assert!(game.fit(Part::Axe, Gear { metal: Metal::Copper, quality: 0.6 }).1);
+        assert_eq!((game.materials(Material::Copper), game.materials(Material::Charcoal)), (6, 1));
         assert!(!game.fit(Part::Axe, Gear { metal: Metal::Copper, quality: 0.3 }).1);
+        assert_eq!(game.materials(Material::Copper), 9);
         assert!(!game.fit(Part::Axe, Gear { metal: Metal::Iron, quality: 0.0 }).1);
         assert!(game.fit(Part::Axe, Gear { metal: Metal::Iron, quality: 0.5 }).1);
     }

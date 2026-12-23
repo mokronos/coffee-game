@@ -95,7 +95,7 @@ fn list_parts(mut commands: Commands, ui: Ui, list: Res<List>, play: Res<Play>, 
     let plans = plans(&play);
     commands.entity(panel.0).despawn_children().with_children(|panel| {
         panel.spawn(ui.text("At the forge", 38.0, CREAM));
-        panel.spawn((ui.text("What you forge replaces the old part, if it is better. Every fire takes two pieces of wood, the best you have for that metal.", 23.0, SOFT), Node { margin: px(8).bottom(), ..default() }));
+        panel.spawn((ui.text("The better part stays in use, and the other one is melted down again. Every fire takes two pieces of wood or charcoal, no hotter than the metal needs.", 23.0, SOFT), Node { margin: px(8).bottom(), ..default() }));
         for i in list.window(VISIBLE) {
             let (part, metal) = plans[i];
             let fuel = play.fuel(part, metal);
@@ -132,6 +132,7 @@ fn enter(mut commands: Commands, ui: Ui, bar: Res<Bar>, work: Res<Smithing>, cam
     let flames = match work.fuel {
         Material::Moonwood => "moonwood",
         Material::Ironbark => "ironbark",
+        Material::Charcoal => "charcoal",
         _ => "wood",
     };
     open_overlay(&mut commands, *camera, Mode::Forge).with_children(|scene| {
@@ -277,7 +278,7 @@ fn finish(work: &Smithing, play: &mut Play, ui: &Ui, hands: &Hands, fx: &mut Fx)
     if forge.burned > 0.05 {
         why.push(format!("{:.0}% of it burned away.", forge.burned * 100.0));
     }
-    why.push(if fitted { format!("In use from now on: {}.", effect(forge.part, Some(gear))) } else { "Your old one is better, so that one stays in use.".into() });
+    why.push(if fitted { format!("In use from now on: {}.", effect(forge.part, Some(gear))) } else { "Your old one is better, so this one is melted down again.".into() });
     let title = format!("{} {}", forge.metal.name(), forge.part.name());
     outcome(&mut fx.commands, ui, Mode::Forge, None, &title, gear.quality, &why.join(" "));
 }

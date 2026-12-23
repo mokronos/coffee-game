@@ -21,6 +21,9 @@ pub struct Bush {
 pub struct Plot {
     pub bush: Option<Bush>,
     pub watered: bool,
+    /// Nights for which compost or ash still helps.
+    #[serde(default)]
+    pub rich: u8,
 }
 
 impl Plot {
@@ -39,6 +42,11 @@ impl Plot {
             bush.growth = (bush.growth + 1).min(RIPE);
         }
         self.watered = false;
+    }
+
+    /// Would grow faster with something to eat.
+    pub fn is_hungry(&self) -> bool {
+        self.rich == 0 && self.bush.is_some_and(|b| b.growth < RIPE)
     }
 
     pub fn harvested(&mut self) {
@@ -110,7 +118,7 @@ mod tests {
 
     #[test]
     fn bushes_only_grow_when_watered_and_bear_fruit_again() {
-        let mut plot = Plot { bush: Some(Bush { variety: Variety::Valley, growth: 0 }), watered: false };
+        let mut plot = Plot { bush: Some(Bush { variety: Variety::Valley, growth: 0 }), watered: false, rich: 0 };
         plot.night();
         assert_eq!(plot.bush.unwrap().growth, 0);
         let days_to_ripe = |plot: &mut Plot| {

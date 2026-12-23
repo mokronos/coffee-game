@@ -120,6 +120,9 @@ pub const GLASS: f32 = 90.0;
 pub const MOST_BAR: f32 = 12.0;
 pub const GREEN_BAR: (f32, f32) = (8.0, 10.0);
 
+/// How much looser the coffee is once a whole glass has run through.
+const WASHED_OUT: f32 = 0.22;
+
 pub struct Lever {
     pub charge: Charge,
     pub bar: f32,
@@ -143,8 +146,9 @@ impl Lever {
     }
 
     /// How hard the coffee holds the water back. 1 is a well filled basket of fine coffee.
+    /// It gives way while the water washes it out.
     pub fn resistance(&self) -> f32 {
-        ((0.22 - self.charge.size) * 3.4).exp() * (self.charge.spoons / 2.5).max(0.1)
+        ((0.22 - self.charge.size) * 3.4).exp() * (self.charge.spoons / 2.5).max(0.1) * (1.0 - WASHED_OUT * self.ml / GLASS)
     }
 
     pub fn advance(&mut self, dt: f32, held: bool, pressed: bool) {
@@ -395,12 +399,19 @@ impl Default for Milk {
     }
 }
 
+/// Above this milk no longer holds its bubbles, in °C.
+const SCALDS: f32 = 71.0;
 pub const MILK_GREEN: (f32, f32) = (58.0, 66.0);
 
 impl Milk {
     /// At the surface the wand blows air into the milk, deeper down it spins the bubbles fine.
     pub fn steam(&mut self, dt: f32, at_surface: bool) {
-        self.heat = (self.heat + 4.9 * dt).min(100.0);
+        // Steam that turns to water gives its heat away, less and less the warmer the milk is.
+        self.heat = (self.heat + 0.066 * (112.0 - self.heat) * dt).min(100.0);
+        if self.heat > SCALDS {
+            self.foam = (self.foam - 0.05 * dt).max(0.0);
+            self.silk = (self.silk - 0.24 * dt).max(0.0);
+        }
         if at_surface {
             self.foam = (self.foam + 0.13 * dt * if self.heat < 45.0 { 1.0 } else { 0.5 }).min(0.9);
             self.silk = (self.silk - 0.05 * dt).max(0.0);
@@ -470,6 +481,8 @@ impl Pull {
 // --- the cup ---------------------------------------------------------------
 
 pub const CUP: f32 = 180.0;
+/// A cup takes up as much heat as so much water.
+const CERAMIC: f32 = 9.0;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq)]
 pub struct Cup {
@@ -480,6 +493,9 @@ pub struct Cup {
     pub milk: f32,
     pub foam: f32,
     pub milk_care: f32,
+    /// In °C.
+    #[serde(default)]
+    pub milk_heat: f32,
     pub froth: f32,
     pub lost: f32,
     #[serde(default)]
@@ -505,6 +521,24 @@ impl Cup {
         self.coffee.map_or(0.0, |c| c.ml) + self.milk + extras
     }
 
+    /// What everything in it mixes to, in °C. Ice melts first, and whatever is left of it keeps the cup at zero.
+    pub fn heat(&self) -> f32 {
+        const ICE: f32 = 30.0;
+        const MELTING: f32 = 80.0;
+        let coffee = self.coffee.map_or((0.0, 0.0), |c| (c.ml, match c.brewer {
+            Brewer::Machine => 86.0,
+            Brewer::Pot => 94.0,
+            Brewer::Filter => 84.0,
+        }));
+        let count = |e: Extra| self.first[e as usize] as f32 + self.extras[e as usize] as f32;
+        let water = (count(Extra::Water) * Extra::Water.volume(), 85.0);
+        let cold = (count(Extra::SweetMilk) * Extra::SweetMilk.volume() + count(Extra::Berry) * Extra::Berry.volume() + CERAMIC, 20.0);
+        let parts = [coffee, water, cold, (self.milk, self.milk_heat)];
+        let ice = count(Extra::Ice) * ICE;
+        let warmth = parts.iter().map(|(ml, heat)| ml * heat).sum::<f32>() - ice * MELTING;
+        (warmth / (parts.iter().map(|p| p.0).sum::<f32>() + ice)).max(0.0)
+    }
+
     pub fn has_room(&self, extra: Extra) -> bool {
         self.volume() + extra.volume() <= CUP * 1.12
     }
@@ -521,6 +555,7 @@ impl Cup {
         self.milk = ml;
         self.foam = milk.foam;
         self.milk_care = milk.care();
+        self.milk_heat = milk.heat;
         self.art = Art(art);
     }
 

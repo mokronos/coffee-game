@@ -20,12 +20,16 @@ pub enum Material {
     Moonwood,
     Iron,
     Skystone,
+    Charcoal,
+    Ash,
+    Compost,
+    Brick,
 }
 
 impl Material {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 17] = [
         Self::Wood, Self::Ironbark, Self::Moonwood, Self::Stone, Self::Copper, Self::Iron, Self::Skystone, Self::Crystal, Self::Flower, Self::Berry, Self::Glowcap, Self::Clay,
-        Self::Kaolin,
+        Self::Kaolin, Self::Brick, Self::Charcoal, Self::Ash, Self::Compost,
     ];
 
     pub fn id(self) -> &'static str {
@@ -43,6 +47,10 @@ impl Material {
             Self::Moonwood => "moonwood",
             Self::Iron => "iron",
             Self::Skystone => "skystone",
+            Self::Charcoal => "charcoal",
+            Self::Ash => "ash",
+            Self::Compost => "compost",
+            Self::Brick => "brick",
         }
     }
 
@@ -55,12 +63,16 @@ impl Material {
             Self::Glowcap => "Glowcaps",
             Self::Clay => "River clay",
             Self::Kaolin => "White clay",
-            Self::Copper => "Copper ore",
+            Self::Copper => "Copper",
             Self::Crystal => "Crystals",
             Self::Ironbark => "Ironbark",
             Self::Moonwood => "Moonwood",
-            Self::Iron => "Iron ore",
+            Self::Iron => "Iron",
             Self::Skystone => "Skystone",
+            Self::Charcoal => "Charcoal",
+            Self::Ash => "Ash",
+            Self::Compost => "Compost",
+            Self::Brick => "Bricks",
         }
     }
 
@@ -79,7 +91,33 @@ impl Material {
             Self::Moonwood => "It glows a little at night. Alma wrote that it burns white.",
             Self::Iron => "Grey and stubborn. In a fire of ordinary wood it turns red, and no brighter.",
             Self::Skystone => "It fell from the sky and is still a bit offended. No smith in the village has ever seen it glow.",
+            Self::Charcoal => "Wood that burned without air. It burns hot and steady, without smoke and surprises. The kiln makes it, and so does a log that is stamped out in time.",
+            Self::Ash => "What a fire leaves behind. The plants in the field like it.",
+            Self::Compost => "Cherry skins, chaff and old coffee grounds. The plants in the field love it.",
+            Self::Brick => "Clay that lay in a fire for a while. Hold it against a hole in the roaster, and it stays there.",
         }
+    }
+
+    /// Seconds until it has burned down, for whatever burns.
+    pub fn burns(self) -> Option<f32> {
+        match self {
+            Self::Wood => Some(34.0),
+            Self::Moonwood => Some(44.0),
+            Self::Ironbark => Some(60.0),
+            Self::Charcoal => Some(80.0),
+            Self::Flower | Self::Berry | Self::Glowcap => Some(5.0),
+            Self::Compost => Some(16.0),
+            _ => None,
+        }
+    }
+
+    pub fn is_wood(self) -> bool {
+        matches!(self, Self::Wood | Self::Ironbark | Self::Moonwood)
+    }
+
+    /// Ironbark is as heavy as stone.
+    pub fn floats(self) -> bool {
+        self.burns().is_some() && self != Self::Ironbark || self == Self::Ash
     }
 
     /// Fits into a coat pocket.

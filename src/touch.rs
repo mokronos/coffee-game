@@ -1,15 +1,16 @@
 //! Everything that stands around in the valley and can be sat on, leaned against, shaken or poked, and the river.
 
 use bevy::{platform::collections::HashMap, prelude::*};
-use coffee_sim::pastimes::{Thing, Way};
+use coffee_sim::pastimes::{Around, Feeling, Thing, Way};
 
 use crate::{
     HOUR_SECONDS, Mode, Play,
     anim::Animation,
+    bag::Backpack,
     fx::{Fx, Puff},
     guests::Guest,
     interact::{Action, Offer},
-    player::{Facing, Player, Rest},
+    player::{Player, Rest},
     sky::{Critter, Lamp},
     world::{Map, SpotKind},
 };
@@ -43,7 +44,7 @@ pub struct PutOut(HashMap<usize, (Entity, f32)>);
 struct Swinging(Entity, f32);
 
 pub fn plugin(app: &mut App) {
-    app.init_resource::<PutOut>().add_systems(Update, (swing, drip, surface).run_if(in_state(Mode::World)));
+    app.init_resource::<PutOut>().add_systems(Update, (swing, feel, surface).run_if(in_state(Mode::World)));
 }
 
 fn distance(placed: &Placed, from: Vec2) -> f32 {
@@ -53,7 +54,7 @@ fn distance(placed: &Placed, from: Vec2) -> f32 {
 }
 
 /// What can be done here just for fun, if there is nothing else to do.
-pub fn offer(map: &Map, play: &Play, player: &Player, ahead: Vec2, guests: &Query<(Entity, &Guest)>, critters: &Query<(Entity, &Critter)>) -> Option<Offer> {
+pub fn offer(map: &Map, player: &Player, ahead: Vec2, guests: &Query<(Entity, &Guest)>, critters: &Query<(Entity, &Critter)>) -> Option<Offer> {
     let quiet = |action, label: &str, at, height| Some(Offer { action: Some(action), label: label.into(), at, height, quiet: true, hint: None });
     if player.swimming {
         return quiet(Action::Dive, "Dive", player.at, 34.0);
@@ -67,7 +68,7 @@ pub fn offer(map: &Map, play: &Play, player: &Player, ahead: Vec2, guests: &Quer
         return quiet(Action::Chair(i), "Sit", *seat, 38.0);
     }
     let far = |placed: &Placed| distance(placed, player.at).min(distance(placed, ahead));
-    let near = map.things.iter().enumerate().map(|(i, t)| (i, t, far(t))).filter(|(.., far)| *far < REACH).min_by(|a, b| a.2.total_cmp(&b.2));
+    let near = map.things.iter().enumerate().filter(|(_, t)| t.thing != Thing::Campfire).map(|(i, t)| (i, t, far(t))).filter(|(.., far)| *far < REACH).min_by(|a, b| a.2.total_cmp(&b.2));
     if let Some((i, placed, _)) = near {
         let height = match placed.thing.way() {
             Way::Sit(height) | Way::Doze(height) => height + 22.0,
@@ -78,13 +79,6 @@ pub fn offer(map: &Map, play: &Play, player: &Player, ahead: Vec2, guests: &Quer
         let half = placed.thing.half() - 6.0;
         let x = if half > 12.0 { player.at.x.clamp(placed.at.x - half, placed.at.x + half) } else { placed.at.x };
         return quiet(Action::Touch(i), placed.thing.verb(), Vec2::new(x, placed.at.y), height);
-    }
-    let way = (ahead - player.at).normalize_or(Vec2::Y);
-    let into = [12.0, 17.0, 22.0].map(|far| player.at + way * far).into_iter().find(|p| map.grid.is_water((*p).into(), 7.0));
-    if play.cup.is_none()
-        && let Some(at) = into
-    {
-        return quiet(Action::Swim(at), "Swim", at, 16.0);
     }
     None
 }
@@ -156,10 +150,6 @@ fn react(fx: &mut Fx, map: &Map, player: &mut Player, placed: &Placed) {
         Thing::Crystal => {
             fx.sounds.play_at("star1", 0.7, 1.3);
             fx.puff(Puff::Gem, at, 22.0, 14);
-        }
-        Thing::Campfire => {
-            fx.sounds.play_at("roast_fire", 0.5, 1.0);
-            fx.puff(Puff::Ember, at, 12.0, 14);
         }
         Thing::Well => {
             fx.sounds.play("sip");
@@ -248,18 +238,52 @@ fn swing(mut commands: Commands, time: Res<Time>, swinging: Option<ResMut<Swingi
     }
 }
 
-/// Wet clothes drip, squelch and dry, sooner next to a fire.
-fn drip(time: Res<Time>, map: Res<Map>, player: Single<&Player>, guests: Query<&Guest>, mut play: ResMut<Play>, mut next: Local<f32>, mut remarked: Local<bool>, mut fx: Fx) {
-    if player.swimming || play.bather.wet <= 0.0 {
+/// Water, rain, wind and fire. What they do to a body can be seen on it.
+fn feel(
+    time: Res<Time>,
+    map: Res<Map>,
+    player: Single<&Player>,
+    guests: Query<&Guest>,
+    mut play: ResMut<Play>,
+    mut next: Local<f32>,
+    mut breath: Local<f32>,
+    mut remarked: Local<bool>,
+    mut fx: Fx,
+) {
+    let warms = |at: Vec2| at.distance(player.at) < FIRE_REACH;
+    let by_fire = play.fires.iter().any(|f| f.lit && warms(Vec2::new(f.x, f.y)))
+        || play.loose.iter().any(|l| l.burning && warms(Vec2::new(l.x, l.y)))
+        || warms(map.spot(SpotKind::Roast, 0).at())
+        || play.kiln.is_burning() && warms(map.spot(SpotKind::Kiln, 0).at());
+    let in_spring = player.rest.is_some_and(|rest| rest.pose == "float");
+    let around = Around { hour: play.hour, rain: if map.is_dry(player.at) { 0.0 } else { play.rain() }, by_fire: by_fire && !player.in_water, in_river: player.swimming, in_spring };
+    let (before, dripping) = (play.bather.feeling(), play.bather.is_dripping());
+    play.bather.feel(time.delta_secs() / HOUR_SECONDS, around);
+    if player.sunk > 2.0 {
+        play.bather.wet = play.bather.wet.max(0.4);
+    }
+    let feeling = play.bather.feeling();
+    if feeling != before {
+        let (words, habit) = match feeling {
+            Feeling::Cold => ("So cold! A fire would be nice", "Cold"),
+            Feeling::Cosy => ("Warm and cosy", "Cosy"),
+            Feeling::Fine => ("", "Fine"),
+        };
+        fx.text(player.at, words, GOLD);
+        play.get_used_to(habit);
+    } else if dripping && !play.bather.is_dripping() {
+        fx.text(player.at, "Almost dry", GOLD);
+    }
+    *breath -= time.delta_secs();
+    if *breath < 0.0 {
+        *breath = 1.5;
+        if feeling == Feeling::Cold && !player.hidden && player.under <= 0.0 {
+            fx.puff(Puff::Steam, player.at + player.facing.vector() * 5.0, 21.0, 2);
+        }
+    }
+    if player.sunk > 1.0 || play.bather.wet <= 0.0 {
         *remarked = false;
         return;
-    }
-    let fire = |at: Vec2| at.distance(player.at) < FIRE_REACH;
-    let by_fire = map.things.iter().any(|t| t.thing == Thing::Campfire && fire(t.at)) || fire(map.spot(SpotKind::Roast, 0).at()) || play.kiln.is_burning() && fire(map.spot(SpotKind::Kiln, 0).at());
-    let (hour, dripping) = (play.hour, play.bather.is_dripping());
-    play.bather.dry(time.delta_secs() / HOUR_SECONDS, by_fire, hour);
-    if dripping && !play.bather.is_dripping() {
-        fx.text(player.at, "Almost dry", GOLD);
     }
     *next -= time.delta_secs();
     if *next > 0.0 {
@@ -274,6 +298,7 @@ fn drip(time: Res<Time>, map: Res<Map>, player: Single<&Player>, guests: Query<&
         fx.puff(Puff::Steam, player.at, 24.0, 1);
     }
     if !*remarked
+        && play.rain() == 0.0
         && play.bather.is_dripping()
         && let Some(guest) = guests.iter().find(|g| g.at.distance(player.at) < 60.0)
     {
@@ -283,14 +308,15 @@ fn drip(time: Res<Time>, map: Res<Map>, player: Single<&Player>, guests: Query<&
     }
 }
 
-pub fn jump_in(fx: &mut Fx, play: &mut Play, player: &mut Player, at: Vec2) {
-    player.facing = Facing::towards(at - player.at);
-    player.hop(at, 13.0);
-    player.swimming = true;
-    play.bather.soak();
-    fx.sounds.play("splash");
-    fx.puff(Puff::Water, at, 4.0, 26);
-    fx.text(at, if play.is_new_to("Swim") { "Brrr!" } else { "" }, GOLD);
+/// Drinks the coffee that was meant for somebody else.
+pub fn drink(fx: &mut Fx, play: &mut Play, player: &mut Player) {
+    let warm = play.cup.as_ref().is_some_and(|cup| cup.is_steaming());
+    if play.drink() {
+        fx.sounds.play("sip");
+        fx.puff(Puff::Steam, player.at, 26.0, if warm { 6 } else { 0 });
+        fx.text(player.at, if warm { "Warm down to the toes" } else { "Refreshing. Sort of" }, GOLD);
+        player.cheer = 0.7;
+    }
 }
 
 pub fn dive(fx: &mut Fx, player: &mut Player) {
@@ -300,7 +326,7 @@ pub fn dive(fx: &mut Fx, player: &mut Player) {
 }
 
 /// Comes up again with whatever was down there.
-fn surface(player: Single<&Player>, mut play: ResMut<Play>, mut below: Local<bool>, mut bubble: Local<f32>, time: Res<Time>, mut fx: Fx) {
+fn surface(player: Single<&Player>, mut play: ResMut<Play>, mut pack: ResMut<Backpack>, mut below: Local<bool>, mut bubble: Local<f32>, time: Res<Time>, mut fx: Fx) {
     if player.under > 0.0 {
         *below = true;
         *bubble -= time.delta_secs();
@@ -315,13 +341,17 @@ fn surface(player: Single<&Player>, mut play: ResMut<Play>, mut below: Local<boo
     }
     fx.sounds.play_at("splash", 0.6, 1.2);
     fx.puff(Puff::Water, player.at, 3.0, 14);
-    let answer = play.dive();
+    let answer = play.dive(player.at.into());
     fx.say(player.at + Vec2::Y * 14.0, answer.text);
     if answer.coins > 0 {
         fx.text(player.at, format!("+{} coins", answer.coins), GOLD);
     }
     if let Some(find) = answer.find {
         fx.icon(player.at, find.id());
-        play.find(find, 1, player.back.into());
+        if play.has_pocket(find) {
+            play.pockets.push(find);
+        } else {
+            pack.stow(&mut play, find);
+        }
     }
 }

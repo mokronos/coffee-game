@@ -239,12 +239,92 @@
     "h": 60
    },
    "duration": 83
+  },
+  {
+   "filename": "forge_flames 24.aseprite",
+   "frame": {
+    "x": 6960,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 25.aseprite",
+   "frame": {
+    "x": 7250,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 26.aseprite",
+   "frame": {
+    "x": 7540,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 27.aseprite",
+   "frame": {
+    "x": 7830,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 28.aseprite",
+   "frame": {
+    "x": 8120,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 29.aseprite",
+   "frame": {
+    "x": 8410,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 30.aseprite",
+   "frame": {
+    "x": 8700,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
+  },
+  {
+   "filename": "forge_flames 31.aseprite",
+   "frame": {
+    "x": 8990,
+    "y": 0,
+    "w": 290,
+    "h": 60
+   },
+   "duration": 83
   }
  ],
  "meta": {
   "image": "forge_flames.png",
   "size": {
-   "w": 6960,
+   "w": 9280,
    "h": 60
   },
   "scale": "1",
@@ -256,15 +336,21 @@
     "direction": "forward"
    },
    {
-    "name": "ironbark",
+    "name": "charcoal",
     "from": 8,
     "to": 15,
     "direction": "forward"
    },
    {
-    "name": "moonwood",
+    "name": "ironbark",
     "from": 16,
     "to": 23,
+    "direction": "forward"
+   },
+   {
+    "name": "moonwood",
+    "from": 24,
+    "to": 31,
     "direction": "forward"
    }
   ]

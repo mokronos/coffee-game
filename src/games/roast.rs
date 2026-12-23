@@ -1,12 +1,13 @@
-//! The roaster with its drum cut open: feed the fire with the bellows, keep the beans tumbling, and open the door at the right colour.
+//! The roaster with its drum cut open: lay wood on the fire, blow it up with the bellows, keep the beans tumbling, and open the door at the right colour.
 
 use std::f32::consts::TAU;
 
 use bevy::{prelude::*, sprite::Anchor};
 use coffee_sim::{
-    gear,
     beans::{Form, RoastLevel, Variety},
-    roast::{CORNER, CRANK, DRUM, News, Roast, SIZE, TRAY, target},
+    gear::{self, FUELS},
+    material::Material,
+    roast::{CORNER, CRANK, DRUM, News, Roast, SIZE, Sheet, TRAY, target},
     skills::Perk,
 };
 
@@ -37,6 +38,7 @@ struct Roasting {
     spark: f32,
     cracks: (u32, u32),
     scorched: f32,
+    fuel: Material,
 }
 
 #[derive(Resource)]
@@ -62,10 +64,17 @@ fn enter(mut commands: Commands, time: Res<Time>, play: Res<Play>, map: Res<Map>
         return;
     };
     approach(&mut commands, &time, &mut focus, map.spot(SpotKind::Roast, 0).at() + Vec2::new(4.0, -18.0));
-    let bulk = gear::bulk(play.gear(gear::Part::Drum)) + play.knows_how(Perk::HeavyDrum) as u8 as f32;
+    let drum = play.gear(gear::Part::Drum);
+    let sheet = Sheet { bulk: gear::bulk(drum) + play.knows_how(Perk::HeavyDrum) as u8 as f32, limits: gear::limits(drum) };
     let seed = 1 + fx.dice.0.index(10_000) as u64;
-    let roast = Roast::new(seed, bulk, play.knows_how(Perk::CoolingTray));
-    commands.insert_resource(Roasting { roast, variety: stack.variety, crank: 0.12, bellows: 0.0, quiet: 0.0, spark: 0.0, cracks: (0, 0), scorched: 0.0 });
+    let roast = Roast::new(seed, sheet, play.knows_how(Perk::CoolingTray));
+    commands.insert_resource(Roasting { roast, variety: stack.variety, crank: 0.12, bellows: 0.0, quiet: 0.0, spark: 0.0, cracks: (0, 0), scorched: 0.0, fuel: next_fuel(&play, None) });
+}
+
+/// The fuel after this one that there is any of.
+fn next_fuel(play: &Play, last: Option<Material>) -> Material {
+    let from = last.and_then(|last| FUELS.iter().position(|&f| f == last)).map_or(0, |i| i + 1);
+    (0..FUELS.len()).map(|k| FUELS[(from + k) % FUELS.len()]).find(|&f| play.materials(f) > 0).unwrap_or(Material::Wood)
 }
 
 fn open(mut commands: Commands, ui: Ui, drum: Res<Drum>, game: Res<Roasting>, camera: Single<Entity, With<Camera2d>>) {
@@ -84,7 +93,7 @@ fn open(mut commands: Commands, ui: Ui, drum: Res<Drum>, game: Res<Roasting>, ca
         scene.spawn((ui.sheets.still("roast_rim", 0), Anchor::TOP_LEFT, at(330.0, 222.0, 4.0)));
     });
     stage(&mut commands, Mode::Roast)
-        .with_children(|stage| footer(stage, &ui, "Hold Space or left mouse: bellows    A/D or mouse left and right: drum speed    E: open the door    Esc: back"));
+        .with_children(|stage| footer(stage, &ui, "W or right mouse: lay on fuel    Q: other fuel    Hold Space or left mouse: bellows    A/D or mouse: drum speed    E: open the door    Esc: back"));
 }
 
 fn roast(
@@ -106,18 +115,27 @@ fn roast(
     }
     if hands.keys.just_pressed(Control::Back) {
         if game.roast.done() < 0.05 {
+            sweep(&mut play, &game.roast);
             next.set(Mode::World);
             return;
         }
         remarks.say("The beans are hot already. Open the door with E.");
     }
-    if hands.keys.any_just_pressed([Control::Use, Control::Enter]) && game.roast.open.is_none() {
+    if hands.keys.any_just_pressed([Control::Use, Control::Enter]) && game.roast.open.is_none() && game.roast.ruined.is_none() {
         if game.roast.can_stop() {
             game.roast.drop_beans();
             fx.sounds.play("kiln_open");
         } else {
             remarks.say("Still grassy. Nobody would drink that.");
         }
+    }
+    if hands.keys.just_pressed(Control::Swap) {
+        game.fuel = next_fuel(&play, Some(game.fuel));
+        remarks.say(&format!("{}: {} left.", game.fuel.name(), play.materials(game.fuel)));
+        game.quiet = 2.0;
+    }
+    if (hands.keys.just_pressed(Control::Up) || hands.mouse.just_pressed(MouseButton::Right)) && game.roast.ruined.is_none() {
+        lay(game, &mut play, &hands, &mut remarks, &mut fx);
     }
     game.crank = (game.crank + hands.arrows().x * 0.22 * dt).clamp(CRANK.0, CRANK.1);
     if hands.moved() && let Some(pointer) = hands.pointer() {
@@ -153,25 +171,34 @@ fn roast(
                 remarks.say("A log breaks. The fire leaps up!");
                 game.quiet = 2.5;
             }
-            News::DampWood => {
-                fx.puff(Puff::Steam, hands.over(DRUM[0], 232.0), 6.0, 8);
-                remarks.say("Damp wood. The fire needs more air.");
-                game.quiet = 2.5;
-            }
             News::BeltSlips => {
                 fx.sounds.play("dull");
-                remarks.say("The belt slips. Turn harder!");
+                remarks.say("The belt slips. Change the speed more gently.");
                 game.quiet = 2.5;
+            }
+            News::DrumGlows => {
+                fx.sounds.play_at("anvil_cold", 0.4, 0.6);
+                remarks.say("The drum glows and gets soft! Let the fire rest!");
+                game.quiet = 3.0;
+            }
+            News::DrumMelts([x, y]) => {
+                fx.sounds.play("tree_fall");
+                fx.shake.0 = 0.7;
+                fx.puff(Puff::Ember, hands.over(x, y), 4.0, 40);
+                fx.puff(Puff::Smoke, hands.over(x, y), 4.0, 12);
+                remarks.say("The drum melts through! Everything falls into the fire.");
+                game.quiet = 9.0;
             }
         }
     }
     game.quiet -= dt;
     let scorched = roast.scorched();
     let advice = match () {
-        _ if roast.open.is_some() => None,
+        _ if roast.open.is_some() || roast.ruined.is_some() => None,
+        _ if roast.flame < 0.12 && roast.done() < 0.4 => Some("The fire is dying. Lay some wood on it."),
         _ if roast.done() > 1.1 => Some("That is charcoal. Get them out!"),
         _ if roast.clinging() > 0.12 => Some("They cling to the wall. Turn slower."),
-        _ if scorched > game.scorched => Some(if roast.speed < 0.17 { "They lie on hot iron and scorch. Turn faster!" } else { "The iron glows. Let the fire rest!" }),
+        _ if scorched > game.scorched => Some(if roast.speed < 0.17 { "They lie on hot iron and scorch. Turn faster!" } else { "The wall is far too hot. Let the fire rest!" }),
         _ => None,
     };
     if let Some(advice) = advice.filter(|_| game.quiet < 0.0) {
@@ -192,29 +219,85 @@ fn roast(
     #[cfg(feature = "dev")]
     fx.commands.insert_resource(crate::demo::Eyes(roast.air, roast.done() > target(RoastLevel::Medium) - 0.1, (roast.speed * 60.0) as usize));
 
-    if roast.is_done() || roast.done() > 1.35 {
-        let level = roast.level();
-        let score = play.roast(game.variety, level, roast.score());
-        fx.puff(Puff::Steam, hands.over((TRAY.left + TRAY.right) / 2.0, TRAY.bottom - 6.0), 0.0, 10);
-        let off = roast.done() - target(level);
-        let mut why = vec![match () {
-            _ if roast.done() > 1.1 => "Rather black. Open the door earlier next time.".to_string(),
-            _ if off.abs() < 0.045 => format!("Just the colour of a {} roast.", level.name()),
-            _ if off < 0.0 => format!("A little pale for a {} roast.", level.name()),
-            _ => format!("A little dark for a {} roast.", level.name()),
-        }];
-        if scorched > 0.02 {
-            why.push(format!("{:.0}% of the beans have burnt spots from the hot iron.", scorched * 100.0));
-        }
-        if roast.unevenness() > 0.06 {
-            why.push("Some are much paler than others, they did not tumble well.".to_string());
-        }
-        if level != game.variety.best_roast() {
-            why.push(format!("{} would like a {} roast better, but some guests ask for this.", game.variety.name(), game.variety.best_roast().name()));
-        }
-        why.push("Ready for the mill at the cafe.".to_string());
-        outcome(&mut fx.commands, &ui, Mode::Roast, None, &format!("{} {} roast", game.variety.name(), level.name()), score, &why.join(" "));
+    if roast.ruined.is_some_and(|t| t > 2.6) {
+        lose(game, &mut play, &ui, &mut fx);
+    } else if roast.is_done() || roast.done() > 1.35 {
+        finish(game, &mut play, &ui, &hands, &mut fx);
     }
+}
+
+fn lay(game: &mut Roasting, play: &mut Play, hands: &Hands, remarks: &mut Remarks, fx: &mut Fx) {
+    if !game.roast.has_room() {
+        fx.sounds.play("dull");
+        remarks.say("There is no room for more under the drum.");
+        return;
+    }
+    if play.materials(game.fuel) == 0 {
+        game.fuel = next_fuel(play, None);
+    }
+    if !play.stoke(game.fuel) {
+        fx.sounds.play("dull");
+        remarks.say("Nothing left to burn. Wood lies around in the valley, and every tree is full of it.");
+        return;
+    }
+    let damp = game.roast.lay(game.fuel).wet > 0.5;
+    fx.sounds.play("place");
+    fx.puff(Puff::Ember, hands.over(DRUM[0], 236.0), 6.0, 10);
+    if damp {
+        fx.puff(Puff::Steam, hands.over(DRUM[0], 232.0), 6.0, 8);
+        remarks.say("This one is damp. It has to dry before it burns.");
+    } else {
+        remarks.say(&format!("{} goes in. {} left.", game.fuel.name(), play.materials(game.fuel)));
+    }
+    game.quiet = 2.5;
+}
+
+fn sweep(play: &mut Play, roast: &Roast) {
+    let (ash, charcoal) = roast.leftovers();
+    play.sweep_roaster(ash, charcoal);
+}
+
+/// The drum is gone, and with it the beans.
+fn lose(game: &Roasting, play: &mut Play, ui: &Ui, fx: &mut Fx) {
+    sweep(play, &game.roast);
+    play.roast(game.variety, game.roast.level(), 0.0, 1.0);
+    let after = match play.melt_drum() {
+        Some(gear) => format!("All the {} ran into the ash. You scraped it together, and it lies in your store. At the forge it can become a new drum. Until then the old zinc one has to do.", gear.metal.name().to_lowercase()),
+        None => "The old zinc drum has a hole now. A brick, some clay or a stone will close it. A drum of copper, iron or skystone would stand much more heat.".to_string(),
+    };
+    outcome(&mut fx.commands, ui, Mode::Roast, None, "The drum has melted", 0.0, &format!("{after} The beans burned to charcoal."));
+}
+
+fn finish(game: &Roasting, play: &mut Play, ui: &Ui, hands: &Hands, fx: &mut Fx) {
+    let roast = &game.roast;
+    let (level, burnt) = (roast.level(), roast.burnt());
+    let score = play.roast(game.variety, level, roast.score(), burnt);
+    sweep(play, roast);
+    fx.puff(Puff::Steam, hands.over((TRAY.left + TRAY.right) / 2.0, TRAY.bottom - 6.0), 0.0, 10);
+    let off = roast.done() - target(level);
+    let mut why = vec![match () {
+        _ if roast.done() > 1.1 => "Rather black. Open the door earlier next time.".to_string(),
+        _ if off.abs() < 0.045 => format!("Just the colour of a {} roast.", level.name()),
+        _ if off < 0.0 => format!("A little pale for a {} roast.", level.name()),
+        _ => format!("A little dark for a {} roast.", level.name()),
+    }];
+    if burnt > 0.02 {
+        why.push(format!("{:.0}% of the beans are charcoal. The forge will take them.", burnt * 100.0));
+    }
+    if roast.scorched() > 0.02 {
+        why.push(format!("{:.0}% have burnt spots from the hot wall.", roast.scorched() * 100.0));
+    }
+    if roast.unevenness() > 0.06 {
+        why.push("Some are much paler than others, they did not tumble well.".to_string());
+    }
+    if roast.flat() > 0.2 {
+        why.push("They baked for too long over a weak fire and taste a bit flat.".to_string());
+    }
+    if level != game.variety.best_roast() {
+        why.push(format!("{} would like a {} roast better, but some guests ask for this.", game.variety.name(), game.variety.best_roast().name()));
+    }
+    why.push("Ready for the mill at the cafe.".to_string());
+    outcome(&mut fx.commands, ui, Mode::Roast, None, &format!("{} {} roast", game.variety.name(), level.name()), score, &why.join(" "));
 }
 
 fn show(game: Res<Roasting>, drum: Res<Drum>, mut images: ResMut<Assets<Image>>, mut parts: Query<(&Part, &mut Sprite, &mut Transform)>) {

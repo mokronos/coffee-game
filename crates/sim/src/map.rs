@@ -9,6 +9,8 @@ pub struct Grid {
     ground: Vec<bool>,
     walls: Vec<bool>,
     water: Vec<bool>,
+    /// How many cells it is from water to the closest bank.
+    depth: Vec<u8>,
 }
 
 type Point = (f32, f32);
@@ -16,11 +18,23 @@ type Point = (f32, f32);
 pub type Rect = (i32, i32, i32, i32);
 
 impl Grid {
-    /// Rows of `#` for walls, `~` for water and anything else for ground.
+    /// Rows of `#` for walls, `~` for water, `-` for a bridge over water and anything else for ground.
     pub fn new(rows: &[impl AsRef<str>], cell: f32) -> Self {
         let cells = |kinds: &[u8]| -> Vec<bool> { rows.iter().flat_map(|row| row.as_ref().bytes().map(|b| kinds.contains(&b))).collect() };
         let ground = cells(b"#~");
-        Self { cell, width: rows[0].as_ref().len(), walls: ground.clone(), ground, water: cells(b"~") }
+        let (width, water) = (rows[0].as_ref().len(), cells(b"~-"));
+        let mut depth: Vec<u8> = water.iter().map(|&w| if w { u8::MAX } else { 0 }).collect();
+        // Once down the map and once up again finds the closest bank of every cell.
+        for down in [true, false] {
+            for k in 0..depth.len() {
+                let i = if down { k } else { depth.len() - 1 - k };
+                let (x, y) = (i % width, i / width);
+                let beside = if down { [(x > 0).then(|| i - 1), (y > 0).then(|| i - width)] } else { [(x + 1 < width).then(|| i + 1), (y + 1 < rows.len()).then(|| i + width)] };
+                let near = beside.into_iter().flatten().map(|j| depth[j]).min().unwrap_or(u8::MAX);
+                depth[i] = depth[i].min(near.saturating_add(1));
+            }
+        }
+        Self { cell, width, walls: ground.clone(), ground, water, depth }
     }
 
     fn cells(&self, (x0, y0, x1, y1): Rect) -> impl Iterator<Item = usize> + use<> {
@@ -83,20 +97,37 @@ impl Grid {
     }
 
     /// Whether a body `half` wide and `depth` deep, standing at the point, touches a wall.
-    pub fn blocks(&self, (x, y): Point, half: f32, depth: f32) -> bool {
-        [(x - half, y), (x + half, y), (x, y), (x - half, y - depth), (x + half, y - depth), (x, y - depth)]
-            .into_iter()
-            .any(|p| p.0 < 0.0 || p.1 < 0.0 || self.walls[self.index(p)])
+    pub fn blocks(&self, at: Point, half: f32, depth: f32) -> bool {
+        Self::outline(at, half, depth).into_iter().any(|p| self.is_outside(p) || self.walls[self.index(p)])
     }
 
-    /// The same for somebody who swims, and who can climb out everywhere.
-    pub fn blocks_swimmer(&self, (x, y): Point, half: f32) -> bool {
-        [(x - half, y), (x + half, y), (x, y)].into_iter().any(|p| p.0 < 0.0 || p.1 < 0.0 || self.walls[self.index(p)] && !self.water[self.index(p)])
+    /// The same for somebody who does not mind water.
+    pub fn blocks_swimmer(&self, at: Point, half: f32, depth: f32) -> bool {
+        Self::outline(at, half, depth).into_iter().any(|p| self.is_outside(p) || self.walls[self.index(p)] && !self.water[self.index(p)])
+    }
+
+    fn outline((x, y): Point, half: f32, depth: f32) -> [Point; 6] {
+        [(x - half, y), (x + half, y), (x, y), (x - half, y - depth), (x + half, y - depth), (x, y - depth)]
     }
 
     /// Whether there is nothing but water around the point.
     pub fn is_water(&self, (x, y): Point, half: f32) -> bool {
-        [(x - half, y), (x + half, y), (x, y - half), (x, y + half)].into_iter().all(|p| p.0 >= 0.0 && p.1 >= 0.0 && self.water[self.index(p)])
+        [(x - half, y), (x + half, y), (x, y - half), (x, y + half)].into_iter().all(|p| !self.is_outside(p) && self.water[self.index(p)])
+    }
+
+    fn is_outside(&self, (x, y): Point) -> bool {
+        x < 0.0 || y < 0.0 || x >= self.width as f32 * self.cell || y >= self.height() as f32 * self.cell
+    }
+
+    /// How far it is from here to the closest bank, or 0 on land.
+    pub fn depth(&self, at: Point) -> f32 {
+        self.depth[self.index(at)] as f32 * self.cell
+    }
+
+    /// Below the planks of a bridge.
+    pub fn is_below_bridge(&self, at: Point) -> bool {
+        let i = self.index(at);
+        self.water[i] && !self.walls[i]
     }
 
     fn is_open(&self, i: usize) -> bool {
@@ -221,8 +252,17 @@ mod tests {
     }
 
     #[test]
+    fn water_gets_deep_and_bridges_can_be_walked_and_swum_under() {
+        let rows = [".~~~~~.", ".~~~~~.", ".-----.", ".~~~~~."];
+        let grid = Grid::new(&rows, 4.0);
+        assert_eq!([2.0, 6.0, 14.0].map(|x| grid.depth((x, 2.0))), [0.0, 4.0, 12.0]);
+        assert!(!grid.blocks((14.0, 10.0), 1.0, 1.0) && grid.blocks((14.0, 2.0), 1.0, 1.0) && !grid.blocks_swimmer((14.0, 2.0), 1.0, 1.0));
+        assert!(grid.is_below_bridge((14.0, 10.0)) && !grid.is_below_bridge((14.0, 2.0)) && !grid.is_below_bridge((2.0, 10.0)));
+    }
+
+    #[test]
     fn paths_go_around_walls() {
-        let rows = ["..........", "..........", "########..", "########..", "..........", "..........", ".........."];
+        let rows = ["...........", "...........", "########...", "########...", "...........", "...........", "..........."];
         let grid = Grid::new(&rows, 4.0);
         let path = grid.path((4.0, 5.0), (4.0, 22.0)).unwrap();
         assert!(path.iter().any(|p| p.0 > 32.0));

@@ -23,7 +23,7 @@ const SOUNDS: &[(&str, f32)] = &[
     ("spice", 0.9), ("squirt", 0.5), ("dial", 0.7), ("cup_down", 0.85), ("pour_out", 0.7), ("sink", 0.55), ("rustle", 0.45),
     ("paper_found", 0.42), ("axe_hit", 0.8), ("pick_hit", 0.6), ("glint", 0.22), ("tree_creak", 0.6), ("tree_fall", 0.8), ("rock_break", 0.8), ("bounce", 0.5), ("anvil", 0.75), ("anvil_cold", 0.5), ("quench", 0.55),
     ("discover", 0.55), ("amb_meadow", 0.42), ("amb_forest", 0.42), ("amb_river", 0.34), ("amb_village", 0.38),
-    ("amb_night", 0.34), ("amb_cafe", 0.38), ("music_title", 1.0), ("music_morning", 1.0),
+    ("amb_night", 0.34), ("amb_rain", 0.36), ("amb_cafe", 0.38), ("music_title", 1.0), ("music_morning", 1.0),
     ("music_day", 1.0), ("music_evening", 1.0), ("music_night", 1.0), ("music_festival", 1.0),
 ];
 

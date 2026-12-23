@@ -9,6 +9,7 @@ use coffee_sim::{
 };
 
 use crate::{
+    bag::Backpack,
     Mode, Play,
     anim::Sheets,
     controls::{Control, Controls},
@@ -203,6 +204,7 @@ fn work(
     notches: Query<(Entity, &Notch)>,
     mut tools: ResMut<Tools>,
     mut play: ResMut<Play>,
+    pack: Res<Backpack>,
     mut player: Single<&mut Player>,
     mut fx: Fx,
 ) {
@@ -222,8 +224,9 @@ fn work(
     tools.blocks.values_mut().for_each(|block| block.rest(dt));
     let healed = |n: &Notch| tools.blocks.get(&Job::Tree(n.0)).is_some_and(|block| block.damage() == 0.0);
     notches.iter().filter(|(_, n)| healed(n)).for_each(|(entity, _)| fx.commands.entity(entity).despawn());
-    let held = controls.pressed(Control::Use) || mouse.pressed(MouseButton::Left);
-    tools.fresh |= !held;
+    let held = controls.pressed(Control::Use) || mouse.pressed(MouseButton::Left) && !pack.under_mouse;
+    // Somebody who still holds the button from picking things up does not start to chop.
+    tools.fresh = !held || tools.fresh && near.is_some();
     player.pose = None;
     match &mut tools.phase {
         Phase::Rest => {

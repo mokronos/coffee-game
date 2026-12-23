@@ -1,5 +1,8 @@
 use bevy::{prelude::*, sprite::Anchor};
-use coffee_sim::skills::{Perk, Stat};
+use coffee_sim::{
+    pastimes::Feeling,
+    skills::{Perk, Stat},
+};
 
 use crate::{
     Mode, Play, VIEW,
@@ -7,7 +10,8 @@ use crate::{
     controls::{Control, Controls},
     fx::{Fading, Fx, Puff, Shake},
     settings::Settings,
-    world::{Map, SpotKind, place},
+    ui::GOLD,
+    world::{FLOOR, Map, SpotKind, place},
 };
 
 const WALK: f32 = 82.0;
@@ -18,6 +22,16 @@ const DASH_REST: f32 = 0.45;
 const GHOST_SECONDS: f32 = 0.028;
 const SWIM: f32 = 46.0;
 const SWIM_FAST: f32 = 66.0;
+/// Where the water is deeper than this, in pixels from the bank, the ground is out of reach.
+const DEEP: f32 = 11.0;
+/// How far somebody sinks in before the water carries them.
+const LEGS: f32 = 9.0;
+const WADING: f32 = 0.62;
+/// A strong stroke, and the rest after it.
+const STROKE: f32 = 125.0;
+const STROKE_REST: f32 = 0.8;
+/// Seconds between the waves around somebody in the water.
+const WAVES: f32 = 0.42;
 /// How far two steps go. The feet move with the ground, however fast it passes.
 const WALK_CYCLE: f32 = 50.0;
 const RUN_CYCLE: f32 = 72.0;
@@ -55,7 +69,7 @@ impl Facing {
         }
     }
 
-    fn vector(self) -> Vec2 {
+    pub fn vector(self) -> Vec2 {
         [Vec2::Y, Vec2::NEG_Y, Vec2::NEG_X, Vec2::X][self as usize]
     }
 }
@@ -88,9 +102,19 @@ pub struct Player {
     /// A frame of the work animation, for swings that follow the button.
     pub pose: Option<usize>,
     pub rest: Option<Rest>,
-    /// Where to stand after getting up, and where the last swim began.
+    /// Where to stand after getting up.
     pub back: Vec2,
+    /// Somewhere between the banks, and not on a bridge.
+    pub in_water: bool,
+    /// Too deep to stand.
     pub swimming: bool,
+    /// Under the planks of a bridge.
+    pub hidden: bool,
+    /// How deep the legs are in the water, in pixels.
+    pub sunk: f32,
+    waves: f32,
+    /// Seconds until the next refusal to take the coffee for a swim.
+    refusal: f32,
     /// Seconds left under water.
     pub under: f32,
     /// Moves the picture, with y pointing up.
@@ -112,6 +136,21 @@ impl Player {
         if self.rest.take().is_some() {
             self.hop(self.back, 5.0);
         }
+    }
+
+    /// Whether there is a wall in the way, or water that is better left alone.
+    fn is_stopped(&self, map: &Map, to: Vec2, careful: bool) -> bool {
+        let grid = &map.grid;
+        // Below the planks there is only the way along the water.
+        if self.in_water && grid.is_below_bridge(self.at.into()) && grid.depth(to.into()) == 0.0 {
+            return true;
+        }
+        let dry = careful || !self.in_water && grid.is_below_bridge(self.at.into());
+        if !dry {
+            return grid.blocks_swimmer(to.into(), BODY.0, BODY.1);
+        }
+        // Whoever has just climbed out still hangs over the edge.
+        if grid.blocks(self.at.into(), BODY.0, BODY.1) { is_wet(map, to) || grid.blocks_swimmer(to.into(), BODY.0, BODY.1) } else { grid.blocks(to.into(), BODY.0, BODY.1) }
     }
 
     /// Jumps to a place in a small arc.
@@ -177,7 +216,12 @@ fn spawn(mut commands: Commands, sheets: Res<Sheets>, map: Res<Map>, mut focus: 
             pose: None,
             rest: None,
             back: at,
+            in_water: false,
             swimming: false,
+            hidden: false,
+            sunk: 0.0,
+            waves: 0.0,
+            refusal: 0.0,
             under: 0.0,
             offset: Vec2::ZERO,
             hop: (at, 0.0, 0.0),
@@ -207,6 +251,7 @@ fn walk(
     let sprinting = controls.pressed(Control::Sprint);
     if player.rest.is_some() {
         player.velocity = Vec2::ZERO;
+        (player.in_water, player.swimming, player.hidden, player.sunk) = (false, false, false, 0.0);
         if input != Vec2::ZERO {
             player.stand_up();
         }
@@ -222,7 +267,7 @@ fn walk(
             player.facing = Facing::towards(input);
         }
     }
-    if controls.just_pressed(Control::Space) && player.dash_rest <= 0.0 && !working && play.cup.is_none() && !player.swimming && !play.knows_how(Perk::LightFeet) {
+    if controls.just_pressed(Control::Space) && player.dash_rest <= 0.0 && !working && play.cup.is_none() && !player.in_water && !play.knows_how(Perk::LightFeet) {
         player.dash = if input == Vec2::ZERO { player.facing.vector() } else { input };
         player.dash_left = DASH_SECONDS;
         player.dash_rest = DASH_SECONDS + DASH_REST;
@@ -230,6 +275,17 @@ fn walk(
         fx.puff(Puff::Dust, player.at, 2.0, 12);
         fx.squash(entity);
         fx.sounds.play("dash");
+    }
+
+    if controls.just_pressed(Control::Space) && player.swimming && player.dash_rest <= 0.0 && !working {
+        let way = if input == Vec2::ZERO { player.facing.vector() } else { input };
+        player.velocity += way * STROKE;
+        player.dash_rest = STROKE_REST;
+        if !player.hidden {
+            fx.puff(Puff::Water, player.at, 2.0, 12);
+            fx.ring(player.at, "ring");
+        }
+        fx.sounds.play_at("splash", 0.35, 1.3);
     }
 
     if player.dash_left > 0.0 {
@@ -250,7 +306,7 @@ fn walk(
             (false, true) => SPRINT,
             (true, false) => SWIM,
             (true, true) => SWIM_FAST,
-        } * (1.0 + light + play.stat(Stat::Walk));
+        } * (1.0 + light + play.stat(Stat::Walk)) * play.bather.pace() * if player.sunk > 1.0 && !player.swimming { WADING } else { 1.0 };
         let target = if working { Vec2::ZERO } else { input * speed };
         let grip = match (player.swimming, target == Vec2::ZERO) {
             (true, true) => 2.2,
@@ -262,31 +318,35 @@ fn walk(
         player.velocity += (target - velocity) * (1.0 - (-grip * dt).exp());
     }
 
-    let step = player.velocity * dt;
+    let depth = if player.in_water { map.grid.depth(player.at.into()) } else { 0.0 };
+    // Whoever still touches the ground is only tugged at.
+    let hold = (depth / DEEP).clamp(0.0, 1.0).powi(2);
+    let step = (player.velocity + Vec2::from(map.river.flow(player.at.into())) * hold) * dt;
     let parts = (step.length() / 2.0).ceil().max(1.0);
+    let careful = play.cup.is_some();
     for _ in 0..parts as usize {
         for axis in [Vec2::X, Vec2::Y] {
             let to = player.at + step * axis / parts;
-            let blocked = if player.swimming { map.grid.blocks_swimmer(to.into(), BODY.0) } else { map.grid.blocks(to.into(), BODY.0, BODY.1) };
-            if !blocked {
+            if !player.is_stopped(&map, to, careful) {
                 player.at = to;
-            } else {
-                player.velocity *= Vec2::ONE - axis;
-                if !player.swimming {
-                    slide_around_corner(&map, &mut player, input, axis, dt);
-                }
+                // Whoever wades steps onto a bridge, whoever swims passes below it.
+                player.in_water = is_wet(&map, to) || (player.swimming || player.hidden) && map.grid.depth(to.into()) > 0.0;
+                continue;
             }
+            player.velocity *= Vec2::ONE - axis;
+            if player.in_water {
+                continue;
+            }
+            if careful && player.refusal <= 0.0 && input.dot(axis) != 0.0 && !map.grid.blocks_swimmer(to.into(), BODY.0, BODY.1) {
+                player.refusal = 4.0;
+                fx.text(player.at, "Not with the coffee!", GOLD);
+            }
+            slide_around_corner(&map, &mut player, input, axis, dt);
         }
     }
+    player.refusal -= dt;
+    get_wet(&map, &mut player, &mut play, &mut fx, dt);
 
-    if player.swimming && !map.grid.blocks(player.at.into(), BODY.0, BODY.1) {
-        player.swimming = false;
-        player.under = 0.0;
-        play.get_used_to("Swim");
-        fx.sounds.play_at("splash", 0.5, 1.2);
-        fx.puff(Puff::Water, player.at, 6.0, 14);
-        fx.squash(entity);
-    }
     let speed = player.velocity.length();
     if speed < STANDING {
         player.stride = 0.1;
@@ -296,13 +356,14 @@ fn walk(
     player.stride += speed * dt / if speed > RUNNING { RUN_CYCLE } else { WALK_CYCLE };
     // A foot comes down at the start and in the middle.
     if (before * 2.0).floor() != (player.stride * 2.0).floor() {
-        if player.swimming {
+        if player.sunk > 2.0 {
             fx.sounds.play_at("splash", 0.16, 1.5 + 0.3 * fx.dice.0.unit());
             fx.puff(Puff::Water, player.at, 1.0, 3);
         } else if player.dash_left <= 0.0 {
             fx.sounds.play_at(map.footstep(player.at), 0.5, 0.92 + 0.16 * fx.dice.0.unit());
             if play.bather.is_dripping() {
                 fx.sounds.play_at("sink", 0.12, 1.5 + 0.4 * fx.dice.0.unit());
+                leave_print(&mut fx, &player, player.stride >= 1.0);
             }
             if speed > RUNNING {
                 let heel = player.at - player.velocity.normalize() * 5.0;
@@ -311,6 +372,46 @@ fn walk(
         }
         player.stride %= 1.0;
     }
+}
+
+/// In the water, and not on a bridge over it.
+fn is_wet(map: &Map, at: Vec2) -> bool {
+    map.grid.depth(at.into()) > 0.0 && !map.grid.is_below_bridge(at.into())
+}
+
+/// Wading, swimming, and everything that splashes on the way.
+fn get_wet(map: &Map, player: &mut Player, play: &mut Play, fx: &mut Fx, dt: f32) {
+    let depth = if player.in_water { map.grid.depth(player.at.into()) } else { 0.0 };
+    let swims = depth > if player.swimming { DEEP - 3.0 } else { DEEP };
+    if swims != player.swimming {
+        player.swimming = swims;
+        player.under = 0.0;
+        fx.sounds.play_at("splash", if swims { 0.6 } else { 0.35 }, 1.2);
+        fx.puff(Puff::Water, player.at, 4.0, if swims { 18 } else { 8 });
+        if swims && play.is_new_to("Swim") {
+            fx.text(player.at, "Brrr!", GOLD);
+        }
+        if swims {
+            play.get_used_to("Swim");
+        }
+    }
+    player.hidden = player.in_water && map.grid.is_below_bridge(player.at.into());
+    let sunk = if swims { LEGS } else { LEGS * (depth / DEEP).min(1.0) };
+    player.sunk += (sunk - player.sunk) * (1.0 - (-14.0 * dt).exp());
+    player.waves -= dt * if player.velocity.length() > STANDING { 1.6 } else { 1.0 };
+    if player.sunk > 2.0 && player.waves <= 0.0 && player.under <= 0.0 && !player.hidden {
+        player.waves = WAVES;
+        fx.ring(player.at - Vec2::Y * 1.0, "ring");
+    }
+}
+
+/// Wet feet can be seen for a while.
+fn leave_print(fx: &mut Fx, player: &Player, left: bool) {
+    let way = player.velocity.normalize_or(Vec2::Y);
+    let at = player.at + way.perp() * if left { 2.5 } else { -2.5 };
+    let size = if way.x.abs() > way.y.abs() { Vec2::new(4.0, 2.0) } else { Vec2::new(2.0, 4.0) };
+    let print = Sprite::from_color(Color::srgba(0.12, 0.16, 0.28, 0.34), size);
+    fx.commands.spawn((print, Transform::from_xyz(at.x, -at.y, FLOOR + 0.05), Fading(0.05)));
 }
 
 /// Walking straight into the edge of something nudges you past it.
@@ -338,7 +439,7 @@ fn rest(mode: Res<State<Mode>>, player: Single<&Player>, mut time: ResMut<Time<V
     }
 }
 
-fn look(play: Res<Play>, mode: Res<State<Mode>>, window: Single<&Window>, player: Single<(&Player, &mut Animation, &mut Transform, &mut Sprite)>) {
+fn look(time: Res<Time>, sheets: Res<Sheets>, play: Res<Play>, mode: Res<State<Mode>>, window: Single<&Window>, player: Single<(&Player, &mut Animation, &mut Transform, &mut Sprite)>) {
     let (player, mut animation, mut transform, mut sprite) = player.into_inner();
     let speed = player.velocity.length();
     let facing = player.facing;
@@ -361,14 +462,24 @@ fn look(play: Res<Play>, mode: Res<State<Mode>>, window: Single<&Window>, player
     }
     animation.speed = if player.rest.is_some_and(|rest| rest.flies) { 1.0 / REST } else { 1.0 };
     let wet = play.bather.wet;
-    sprite.color = Color::srgba(1.0 - 0.16 * wet, 1.0 - 0.06 * wet, 1.0, if player.under > 0.0 { 0.0 } else { 1.0 });
+    let cold = play.bather.feeling() == Feeling::Cold;
+    let (blue, seen) = (0.16 * wet + 0.1 * cold as u8 as f32, player.under <= 0.0 && !player.hidden);
+    sprite.color = Color::srgba(1.0 - blue, 1.0 - 0.4 * blue, 1.0, seen as u8 as f32);
+    // What is under water cannot be seen. Whoever swims has a picture for that.
+    let sunk = if player.swimming || player.rest.is_some() { 0.0 } else { player.sunk.round() };
+    let whole = sheets.size("player");
+    let rect = (sunk > 0.0).then(|| Rect::new(0.0, 0.0, whole.x, whole.y - sunk));
+    if sprite.rect != rect {
+        sprite.rect = rect;
+    }
     let left = player.hop.2.clamp(0.0, 1.0);
     let (from, height, _) = player.hop;
     let arc = height * 4.0 * left * (1.0 - left);
     let at = player.at.lerp(from, left);
+    let shiver = if cold && seen { (time.elapsed_secs() * 74.0).sin() * 0.6 } else { 0.0 };
     let up = player.offset.y + arc + player.rest.map_or(0.0, |rest| rest.height) * (1.0 - left);
     let stands = place(player.at);
-    transform.translation = snapped(Vec3::new(at.x + player.offset.x, up - at.y, stands.z), &window);
+    transform.translation = snapped(Vec3::new(at.x + player.offset.x + shiver, up - at.y, stands.z), &window);
 }
 
 /// Rounds to whole screen pixels, which keeps pixel art crisp while it moves smoothly.

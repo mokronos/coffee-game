@@ -277,7 +277,7 @@ mod tests {
     #[test]
     fn a_good_smith_gets_every_shape() {
         for part in Part::ALL {
-            for (metal, fuel) in Metal::ALL.into_iter().zip(crate::gear::FUELS) {
+            for (metal, fuel) in Metal::ALL.into_iter().zip([Material::Wood, Material::Ironbark, Material::Moonwood]) {
                 let forge = smith(part, metal, fuel);
                 assert!(forge.score() > 0.75 && forge.blows <= 60, "{part:?} {metal:?}: {} after {} blows with {} cracks and {} burned", forge.score(), forge.blows, forge.cracks.len(), forge.burned);
             }

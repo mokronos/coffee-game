@@ -117,9 +117,9 @@ def forge_anvil():
 
 
 def forge_flames():
-    """One tag for every fire: wood, ironbark and moonwood."""
+    """One tag for every fire: wood, charcoal, ironbark and moonwood."""
     out = {}
-    for tag, cols, tall in (("wood", ("fire0", "fire1", "fire2", "fire3"), 22), ("ironbark", ("fire0", "fire1", "fire3", "fffaea"), 34), ("moonwood", ("5573b8", "8fb0e4", "d8ecff", "ffffff"), 46)):
+    for tag, cols, tall in (("wood", ("fire0", "fire1", "fire2", "fire3"), 22), ("charcoal", ("fire0", "fire1", "ffb035", "fff6c2"), 13), ("ironbark", ("fire0", "fire1", "fire3", "fffaea"), 34), ("moonwood", ("5573b8", "8fb0e4", "d8ecff", "ffffff"), 46)):
         frames = []
         for f in range(8):
             c = Canvas(290, 60)
@@ -178,34 +178,6 @@ def gear_icons():
         _tube(c, [(7, 26), (3, 29)], 1, (side, face)); _tube(c, [(23, 26), (28, 29)], 1, (side, face))
         out[f"frame_{metal}"] = c.outline()
     return {name: (1, [c]) for name, c in out.items()}
-
-
-def pack_scene():
-    """The grass at your feet, with the edge of the wood behind."""
-    c = Scene()
-    for y in range(-45, 150):
-        for x in range(-80, 560):
-            t = .5 + .3 * (y + 45) / 195 + .06 * math.sin(x * .05 + y * .03) + .05 * math.sin(x * .13)
-            c.px(x, y, _pick(("1d3b34", "24483a", "2b5a3c", "346a3e", "437a3f"), t - .25))
-    rnd = random.Random(8)
-    for i in range(26):
-        x, w = -80 + i * 26 + rnd.uniform(-9, 9), rnd.uniform(5, 13)
-        c.rect(int(x), -45, int(w), 150 + rnd.randrange(12), "1d3b34"); c.rect(int(x), -45, 2, 150, "24483a")
-    for i in range(420):
-        x, y, r = rnd.uniform(-80, 560), rnd.gauss(112, 18), rnd.uniform(4, 10)
-        c.ellipse(x, y, r, r * .7, lambda nx, ny, d=rnd.random(): "437a3f" if nx + ny < -.7 and d > .4 else "2b5a3c" if nx + ny < .3 else "1d3b34")
-    for y in range(140, 316):
-        for x in range(-80, 560):
-            t = .62 - .1 * abs(x - 240) / 320 + .09 * math.sin(x * .021 + y * .06) + .05 * math.sin(x * .11 - y * .2) - .25 * max(0, (y - 236) / 80)
-            c.px(x, y, _pick(("23543f", "3a7a45", "4e8f48", "69a34c", "86b752", "a5c95a"), t + (.06 if (x * 7 + y * 13) % 11 == 0 else 0)))
-    for _ in range(900):
-        x, y = rnd.randrange(-80, 560), rnd.randrange(142, 312)
-        h = 2 + (y - 140) // 22
-        c.line(x, y, x + rnd.choice((-1, 0, 1)), y - h, "a5c95a" if rnd.random() < .5 else "3a7a45")
-    for _ in range(46):
-        x, y = rnd.randrange(-80, 560), rnd.choice((rnd.randrange(150, 200), rnd.randrange(246, 300)))
-        col = rnd.choice(("fffaea", "ffe58a", "f0a3bb")); c.rect(x - 1, y, 3, 1, col); c.rect(x, y - 1, 1, 3, col); c.px(x, y, "gold2")
-    return {"scene": (1, [c])}
 
 
 ROOMS = {"none": (84, 54), "copper": (108, 64), "iron": (132, 76), "star": (158, 88)}
@@ -300,6 +272,20 @@ def pack_things():
     thing("iron", lump(7, 6, "iron", ((16, 9, "metal4"), (21, 12, "ore3"), (17, 13, "ore2"), (21, 8, "metal5")), 6))
     thing("skystone", lump(7.5, 7.5, "sky", ((16, 8, "sky5"), (21, 11, "sky4"), (17, 14, "sky5"), (22, 7, "sky3")), 7))
     thing("clay", lump(7.5, 6, "dirt", ((17, 9, "dirt5"),), 8)); thing("kaolin", lump(7.5, 6, "cream", ((17, 9, "cream4"),), 9))
+    thing("brick", lambda c: (c.rect(12, 8, 16, 8, "brick2"), c.rect(12, 8, 16, 2, "brick3"), c.rect(12, 14, 16, 2, "brick1"), c.rect(15, 11, 3, 1, "brick1"), c.rect(22, 12, 2, 1, "brick3")))
+    thing("charcoal", lambda c: (log(8, 5, "coal", "coal3", "coal2")(c), c.rect(14, 9, 3, 1, "8a86a0"), c.rect(20, 12, 2, 1, "8a86a0"), c.rect(18, 10, 1, 4, "17131c")))
+
+    def heap(pal, spots):
+        def draw(c):
+            for y in range(7, 18):
+                half = 5.6 * math.sin(math.pi * min(1, (y - 5) / 15) * .62 + .15)
+                for x in range(round(19.5 - half), round(19.5 + half) + 1):
+                    c.px(x, y, ramp(pal, max(.15, .85 - .05 * (y - 7) - .04 * (x - 15))))
+            for x, y, col in spots:
+                c.rect(x, y, 2, 1, col)
+        return draw
+    thing("ash", heap("stone", ((17, 12, "stone5"), (21, 14, "stone1"), (19, 9, "fffaea"), (16, 15, "stone1"))))
+    thing("compost", heap("wood", ((17, 12, "leaf3"), (21, 13, "red2"), (18, 15, "leaf4"), (20, 9, "coffee1"), (16, 14, "coffee1"))))
     thing("crystal", lambda c: _poly(c, [(19.5, 5), (22.6, 9), (22, 18), (17, 18), (16.4, 9)], lambda x, y: "gem4" if x < 18 else "gem3" if x < 20 else "gem2" if x < 22 else "gem1"))
     thing("flower", lambda c: (c.rect(19, 11, 2, 7, "leaf3"), c.rect(17, 14, 2, 1, "leaf4"), c.ellipse(19.5, 8, 2.8, 2.8, "bloom3"), c.rect(18, 6, 2, 2, "bloom5"), c.rect(19, 8, 2, 1, "gold2")))
     thing("berry", lambda c: (c.ellipse(19.5, 12, 3, 3, "red2"), c.rect(18, 10, 1, 2, "red4"), c.rect(19, 8, 2, 1, "leaf2")))
@@ -307,24 +293,7 @@ def pack_things():
     return out
 
 
-def pack_hand():
-    """A hand from above: open, then closed."""
-    frames = []
-    for closed in (False, True):
-        c = Canvas(24, 28)
-        skin, light, dark = "f0c39a", "ffe0bd", "c98d68"
-        c.rect(8, 0, 9, 9, "a5b26a"); c.rect(8, 0, 2, 9, "c0cb84"); c.rect(8, 8, 9, 2, "6f7f4a")
-        c.rect(7, 10, 11, 8, skin); c.rect(7, 10, 11, 2, light); c.rect(16, 11, 2, 7, dark)
-        for i, length in enumerate((5, 7, 7, 5)):
-            tall = 3 if closed else length
-            c.rect(7 + 3 * i, 18, 2, tall, light if i < 2 else skin); c.rect(7 + 3 * i, 17 + tall, 2, 1, dark)
-        c.rect(4 if not closed else 5, 12, 3, 6 if not closed else 5, skin)
-        frames.append(c.outline())
-    return {"hand": (1, frames)}
-
-
 SMITHY = {
-    "pack_hand": pack_hand,
     "forge": forge, "store_chest": store_chest, "forge_scene": forge_scene, "forge_anvil": forge_anvil, "forge_flames": forge_flames, "forge_hammer": forge_hammer, "gear_icons": gear_icons,
-    "pack_scene": pack_scene, "pack_back": pack_back, "pack_front": pack_front, "pack_things": pack_things,
+    "pack_back": pack_back, "pack_front": pack_front, "pack_things": pack_things,
 }

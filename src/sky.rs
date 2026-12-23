@@ -188,6 +188,7 @@ fn daylight(
     mut glows: Query<(&Glow, &mut Sprite, &mut Transform), Without<Camera2d>>,
 ) {
     let hour = moment.0.unwrap_or(play.hour);
+    let rain = if moment.0.is_some() { 0.0 } else { play.rain() };
     let i = HOURS.iter().rposition(|h| h[0] <= hour).unwrap_or(0).min(HOURS.len() - 2);
     let (a, b) = (HOURS[i], HOURS[i + 1]);
     let t = ((hour - a[0]) / (b[0] - a[0])).clamp(0.0, 1.0);
@@ -204,7 +205,7 @@ fn daylight(
     };
     near.sort_by(|a, b| a.0.total_cmp(&b.0));
     let light = Light {
-        ambient: Color::srgb(mix(1), mix(2), mix(3)).into(),
+        ambient: Color::srgb(mix(1) * (1.0 - 0.34 * rain), mix(2) * (1.0 - 0.24 * rain), mix(3) * (1.0 - 0.12 * rain)).into(),
         lamps: std::array::from_fn(|i| near.get(i).map_or(Vec4::ZERO, |(_, lamp)| Vec4::new(lamp.x, lamp.y, lamp.z * 1.7, 0.0))),
         // Without lamps nothing flickers.
         state: if shine > 0.0 { Vec4::new(shine, time.elapsed_secs(), 0.0, 0.0) } else { Vec4::ZERO },
@@ -242,7 +243,7 @@ fn flutter(time: Res<Time>, play: Res<Play>, mut butterflies: Query<(&Flutter, &
         let t = time.elapsed_secs() * 0.5 + flutter.phase;
         let at = flutter.home + Vec2::new((t * 0.9).sin() * 38.0 + (t * 2.3).sin() * 9.0, (t * 0.7).cos() * 24.0);
         transform.translation = place(at) + Vec3::Y * (14.0 + (t * 5.0).sin() * 4.0);
-        visibility.set_if_neq(if play.is_daylight() { Visibility::Inherited } else { Visibility::Hidden });
+        visibility.set_if_neq(if play.is_daylight() && play.rain() < 0.15 { Visibility::Inherited } else { Visibility::Hidden });
     }
 }
 
@@ -275,6 +276,7 @@ fn wander(
             (Kind::Bird, speed) if speed > 95.0 => 40.0,
             (Kind::Bird, speed) if speed > 20.0 => 22.0,
             (Kind::Hen, speed) if speed > 95.0 => 18.0,
+            (Kind::Duck, _) if player.sunk > 1.0 => 30.0,
             _ => 0.0,
         };
         let scared = player.at.distance(critter.at) < reach;
@@ -296,6 +298,7 @@ fn wander(
         let speed = match kind {
             Kind::Hen if scared => 60.0,
             Kind::Hen => 16.0,
+            Kind::Duck if scared => 34.0,
             Kind::Duck => 9.0,
             Kind::Bird => 95.0,
         };

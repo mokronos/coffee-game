@@ -27,6 +27,8 @@ RAMPS = {  # dark -> light, hue-shifted: shadows lean purple, lights lean yellow
     "dirt": ["7a4b35", "9c6643", "b98253", "cf9d68", "e0b782", "efcf9f"],
     "water": ["1f4a6e", "2a6a8f", "3a8bab", "5cb0c4", "93d3d6", "d6f3ea"],
     "slate": ["2b2a45", "3e4265", "566089", "7584a8", "9fb0c8"],
+    "brick": ["6b2a26", "8f3a2e", "b5533c", "d47a55", "eba77a"],
+    "coal": ["17131c", "231f29", "322d3a", "4a4556", "6d6a80"],
     "iron": ["1f1c2b", "332f42", "4c485e", "6d6a80", "9693a6"],
 }
 INK = "2b1a24"

@@ -90,7 +90,7 @@ fn build(mut commands: Commands, ui: Ui) {
         Keys,
         Node { position_type: PositionType::Absolute, bottom: px(14), left: px(18), padding: UiRect::axes(px(12), px(4)), ..default() },
         BackgroundColor(SHADE),
-        children![ui.text("E use    I backpack    J notebook    K skills    M map    B furnish    Esc menu", 22.0, SOFT)],
+        children![ui.text("E use    X throw    I backpack    J notebook    K skills    M map    B furnish    Esc menu", 22.0, SOFT)],
     ));
     commands.spawn((Hud, Node { position_type: PositionType::Absolute, top: px(150), width: percent(100), flex_direction: FlexDirection::Column, align_items: AlignItems::Center, ..default() })).with_children(|column| {
         column.spawn((Banner::default(), ui.text("", 54.0, Color::NONE), TextShadow { offset: Vec2::splat(4.0), color: Color::NONE }));

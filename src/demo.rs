@@ -1,5 +1,5 @@
 //! A scripted player for checking the game without a person:
-//! `COFFEE_DEMO=<folder> COFFEE_PART=<tour|farm|wild|beans|cafe|bench|pots|boiled|iced|screens|world|craft|gadgets|story|paper|festival|areas|growth|belts|pack|forge|hard|touch|fire|water|rain|melt|old|soak|speed> cargo dev` plays one part with real key presses,
+//! `COFFEE_DEMO=<folder> COFFEE_PART=<tour|farm|wild|beans|cafe|bench|pots|boiled|iced|screens|world|craft|gadgets|story|paper|festival|areas|growth|belts|pack|forge|hard|touch|solid|solid_too|fire|water|rain|melt|old|soak|speed> cargo dev` plays one part with real key presses,
 //! saves screenshots, reports text that reaches out of its box, logs frame rate and memory, and quits. Its save lives in the same folder, so use an empty one for each run.
 
 use std::collections::{HashSet, VecDeque};
@@ -47,6 +47,7 @@ use crate::{
 };
 
 mod film;
+mod solid;
 
 /// Runs every frame with the seconds since it started, until it returns true.
 type Step = Box<dyn FnMut(&mut World, f32) -> bool + Send + Sync>;
@@ -97,6 +98,8 @@ pub fn plugin(app: &mut App) {
         "forge" => forge(),
         "hard" => hard(),
         "touch" => touch(),
+        "solid" => solid::scene(0),
+        "solid_too" => solid::scene(1),
         "fire" => fire(),
         "water" => water(),
         "rain" => rain(),
@@ -597,8 +600,8 @@ fn areas() -> Vec<Step> {
     }
     steps.extend([tap(Control::Use), wait(1.2), shot("areas_spring"), hour(21.5), wait(1.2), shot("areas_spring_night"), hour(10.0), tap(Control::Use), wait(0.6)]);
     let scenes = [
-        ("areas_brook", 760.0, 2232.0), ("areas_arch", 2212.0, 1800.0), ("areas_oak", 1250.0, 1650.0), ("areas_swing", 470.0, 850.0), ("areas_cart", 900.0, 1280.0), ("areas_bees", 790.0, 1420.0),
-        ("areas_avenue", 2020.0, 806.0), ("areas_easel", 1720.0, 540.0), ("areas_lavender", 1020.0, 700.0), ("areas_shrine", 700.0, 250.0), ("areas_ring", 1360.0, 2030.0), ("areas_descent", 470.0, 2050.0),
+        ("areas_brook", 760.0, 2232.0), ("areas_arch", 2212.0, 1800.0), ("areas_oak", 2240.0, 1690.0), ("areas_swing", 480.0, 730.0), ("areas_cart", 790.0, 1310.0), ("areas_meadow", 900.0, 1050.0),
+        ("areas_avenue", 2020.0, 806.0), ("areas_easel", 1720.0, 540.0), ("areas_bees", 1040.0, 1080.0), ("areas_pond", 440.0, 1835.0), ("areas_ruins", 2264.0, 1120.0), ("areas_shrine", 700.0, 250.0), ("areas_ring", 1360.0, 2010.0), ("areas_descent", 470.0, 2050.0),
     ];
     for (name, x, y) in scenes {
         steps.extend([act(move |w| put(w, Vec2::new(x, y))), wait(1.2), shot(name)]);

@@ -63,6 +63,9 @@ struct Prop<'a> {
     flat: bool,
     /// Only there once this has been bought.
     upgrade: Option<Upgrade>,
+    /// Where it then stands in the way.
+    #[serde(default)]
+    feet: Vec<coffee_sim::map::Rect>,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -153,6 +156,8 @@ pub struct Map {
     /// Seats at the tables that stand in the cafe right now.
     pub seats: Vec<Vec2>,
     rows: Vec<&'static str>,
+    /// What stands in the way once it has been bought.
+    bought: Vec<(Shows, coffee_sim::map::Rect)>,
 }
 
 impl Map {
@@ -249,15 +254,25 @@ pub enum Shows {
     Sunbeam,
 }
 
+impl Shows {
+    fn is_owned(self, play: &Play) -> bool {
+        match self {
+            Self::Owned(upgrade) => play.has(upgrade),
+            Self::Sprinkler(plot) => play.has(Upgrade::Sprinkler) && plot < play.plots.len(),
+            _ => true,
+        }
+    }
+}
+
 /// A piece of the player's furniture, by its place in the list.
 #[derive(Component)]
 pub struct Furniture;
 
-/// Rustles when somebody walks through.
+/// Rustles when somebody brushes past.
 #[derive(Component)]
 struct Shrub {
     at: Vec2,
-    inside: bool,
+    touched: bool,
 }
 
 #[derive(Component)]
@@ -272,8 +287,6 @@ pub const FLOOR: f32 = 0.5;
 /// Pixels per second in the middle of the river. A quick swimmer still gets upstream.
 const CURRENT: f32 = 40.0;
 const COLOR_TAGS: [&str; decor::COLORS] = ["red", "teal", "blue", "gold"];
-/// The wind pump stands in the way once it has been built.
-const PUMP: coffee_sim::map::Rect = (742, 1232, 770, 1240);
 
 /// Stands something on the map; what is further south is drawn in front.
 pub fn place(at: Vec2) -> Vec3 {
@@ -293,7 +306,7 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) 
         counts[kind] += 1;
         counts[kind] - 1
     };
-    let mut things = Vec::new();
+    let (mut things, mut bought) = (Vec::new(), Vec::new());
     for (i, prop) in world.props.iter().enumerate() {
         let at = Vec2::new(prop.x, prop.y);
         let mut transform = Transform::from_translation(place(at));
@@ -310,7 +323,9 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) 
             things.push(Placed { thing, at, entity: entity.id(), tag: prop.tag.unwrap_or("") });
         }
         if let Some(upgrade) = prop.upgrade {
-            entity.insert(Shows::Owned(upgrade));
+            let shows = if prop.sheet == "sprinkler" { Shows::Sprinkler(next(4)) } else { Shows::Owned(upgrade) };
+            entity.insert(shows);
+            bought.extend(prop.feet.iter().map(|&foot| (shows, foot)));
         }
         match prop.sheet {
             "plot" => {
@@ -326,12 +341,11 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) 
             "drying_bed" => _ = entity.insert(Shows::Bed(next(1))),
             "wild_coffee" => _ = entity.insert(Shows::Wild(next(2))),
             "wares" => _ = entity.insert(Shows::Cup(next(3))),
-            "sprinkler" => _ = entity.insert(Shows::Sprinkler(next(4))),
             "standing_stone" => _ = entity.insert(Shows::Stone(next(5))),
             "rake_beetle" => _ = entity.insert(Shows::Beetle),
             "kiln" => _ = entity.insert(Shows::Kiln),
             "forge" => _ = entity.insert(Shows::Forge),
-            "bush" => _ = entity.insert(Shrub { at, inside: false }),
+            "bush" => _ = entity.insert(Shrub { at, touched: false }),
             "chalkboard" => _ = entity.insert(Shows::Sign),
             "water_mill" => _ = entity.insert(Station::Mill),
             "roaster" => _ = entity.insert(Station::Roaster),
@@ -373,6 +387,7 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) 
         things,
         seats: Vec::new(),
         rows: world.walls,
+        bought,
     });
 }
 
@@ -401,9 +416,9 @@ fn furnish(
     sheets: Res<Sheets>,
     mut map: ResMut<Map>,
     old: Query<Entity, With<Furniture>>,
-    mut last: Local<Option<(Vec<Piece>, bool, usize)>>,
+    mut last: Local<Option<(Vec<Piece>, Vec<coffee_sim::map::Rect>)>>,
 ) {
-    let now = (play.decor.clone(), play.has(Upgrade::Sprinkler), play.beds.len());
+    let now = (play.decor.clone(), walls(&map, &play));
     if last.as_ref() == Some(&now) {
         return;
     }
@@ -424,13 +439,17 @@ fn furnish(
 }
 
 /// Everything that has been put up and must be walked around.
-pub fn block(map: &mut Map, play: &Play) {
-    let pump = play.has(Upgrade::Sprinkler).then_some(PUMP);
+fn walls(map: &Map, play: &Play) -> Vec<coffee_sim::map::Rect> {
     let beds = (0..play.beds.len()).map(|i| {
         let at = map.spot(SpotKind::Bed, i).at().as_ivec2();
-        (at.x - 34, at.y - 11, at.x + 34, at.y)
+        (at.x - 36, at.y - 12, at.x + 36, at.y)
     });
-    let walls: Vec<_> = play.decor.iter().filter(|p| p.kind.is_solid()).map(Piece::rect).chain(pump).chain(beds).collect();
+    let bought = map.bought.iter().filter(|(shows, _)| shows.is_owned(play)).map(|&(_, foot)| foot);
+    decor::solid(&play.decor).chain(bought).chain(beds).collect()
+}
+
+pub fn block(map: &mut Map, play: &Play) {
+    let walls = walls(map, play);
     map.grid.furnish(walls.into_iter());
 }
 
@@ -503,9 +522,9 @@ fn show_state(
                 visible = i < play.cupboard.len();
                 frame = play.cupboard.get(i).map(|v| v.frame());
             }
-            Shows::Owned(upgrade) => visible = play.has(upgrade),
-            Shows::Sprinkler(i) => {
-                visible = play.has(Upgrade::Sprinkler) && i < play.plots.len();
+            Shows::Owned(_) => visible = shows.is_owned(&play),
+            Shows::Sprinkler(_) => {
+                visible = shows.is_owned(&play);
                 if let Some(mut animation) = animation {
                     // They only rain at dawn.
                     animation.play(if play.hour < 7.5 { "spray" } else { "idle" });
@@ -595,15 +614,15 @@ fn hum(mode: Res<State<Mode>>, play: Res<Play>, map: Res<Map>, player: Single<&P
 fn rustle(player: Single<&Player>, mut shrubs: Query<(Entity, &mut Shrub)>, mut fx: Fx) {
     for (entity, mut shrub) in &mut shrubs {
         let offset = shrub.at - player.at;
-        let inside = offset.x.abs() < 13.0 && (-5.0..9.0).contains(&offset.y);
-        if inside == shrub.inside {
+        let touched = offset.x.abs() < 20.0 && (-6.0..14.0).contains(&offset.y);
+        if touched == shrub.touched {
             continue;
         }
-        shrub.inside = inside;
+        shrub.touched = touched;
         if player.velocity.length() > 15.0 {
             fx.squash(entity);
             fx.sounds.play("rustle");
-            fx.puff(Puff::Leaf, shrub.at, 12.0, if inside { 4 } else { 2 });
+            fx.puff(Puff::Leaf, shrub.at, 12.0, if touched { 4 } else { 2 });
         }
     }
 }

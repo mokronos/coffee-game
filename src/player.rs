@@ -43,7 +43,8 @@ const RUNNING: f32 = 105.0;
 const HOP_SECONDS: f32 = 0.2;
 /// How fast time flies on a bench.
 const REST: f32 = 4.5;
-const BODY: (f32, f32) = (4.0, 3.0);
+/// Half the width and the depth of the feet.
+pub const BODY: (f32, f32) = (4.0, 3.0);
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub enum Facing {

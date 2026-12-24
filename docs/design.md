@@ -81,6 +81,9 @@ Decisions made by the player whose game this is. Check new work against them.
 - Open questions: should they branch, take beans out of a store instead of your bag, or wear out?
 
 ## Places
+- Nothing stands anywhere by chance. Objects fit the theme of their area and make up small scenes (the beekeeper's corner, the camp, the picnic by the pond). What has no reason to be there goes.
+- Paths look like what uses them, and between two places that do not match lies a strip of ground that belongs to both.
+- Nobody walks through objects or below what lies on the ground, but passing close by is easy.
 - New areas are part of the one valley. They begin with a transition (the ground changes, the light, the sounds) and have their own trees and stones.
 
 ## A world that answers

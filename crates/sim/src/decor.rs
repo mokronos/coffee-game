@@ -154,11 +154,6 @@ impl Kind {
             _ => &[],
         }
     }
-
-    /// Chairs can be squeezed past and rugs walked over.
-    pub fn is_solid(self) -> bool {
-        !self.is_flat() && self.seats().is_empty() && self != Self::Parasol
-    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
@@ -245,9 +240,14 @@ pub enum Misfit {
     InTheWay,
 }
 
+/// Where people have to walk around.
+pub fn solid(pieces: &[Piece]) -> impl Iterator<Item = Rect> {
+    pieces.iter().filter(|p| !p.kind.is_flat()).map(Piece::rect)
+}
+
 /// Blocks the floor for everything that people have to walk around.
 pub fn furnish(grid: &mut Grid, pieces: &[Piece]) {
-    grid.furnish(pieces.iter().filter(|p| p.kind.is_solid()).map(Piece::rect));
+    grid.furnish(solid(pieces));
 }
 
 /// Whether the piece can stand there, next to the others. `needed` are the points that must stay reachable from the first one.
@@ -259,7 +259,7 @@ pub fn fits(grid: &mut Grid, others: &[Piece], new: &Piece, needed: &[(f32, f32)
     if others.iter().filter(same_floor).any(|p| overlap(p.rect(), new.rect())) {
         return Err(Misfit::Taken);
     }
-    if !new.kind.is_solid() {
+    if new.kind.is_flat() {
         return Ok(());
     }
     let mut all = others.to_vec();

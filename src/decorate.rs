@@ -124,7 +124,7 @@ fn needed(map: &Map) -> Vec<(f32, f32)> {
 fn judge(piece: &Piece, play: &Play, map: &mut Map, people: &[Vec2]) -> Option<Refusal> {
     let (x0, y0, x1, y1) = piece.rect();
     let room = Rect::new(x0 as f32, y0 as f32, x1 as f32, y1 as f32).inflate(6.0);
-    if piece.kind.is_solid() && people.iter().any(|at| room.contains(*at)) {
+    if !piece.kind.is_flat() && people.iter().any(|at| room.contains(*at)) {
         return Some(Refusal::Person);
     }
     let needed = needed(map);

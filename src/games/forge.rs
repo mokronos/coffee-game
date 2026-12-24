@@ -12,7 +12,7 @@ use super::{
     scene::{Hands, Remarks, at, canvas, draw, footer, stage},
 };
 use crate::{
-    Mode, Play,
+    Eye, Mode, Play,
     controls::{Control, Controls},
     fx::{Fx, Puff},
     list::List,
@@ -128,7 +128,7 @@ fn list_parts(mut commands: Commands, ui: Ui, list: Res<List>, play: Res<Play>, 
     });
 }
 
-fn enter(mut commands: Commands, ui: Ui, bar: Res<Bar>, work: Res<Smithing>, camera: Single<Entity, With<Camera2d>>) {
+fn enter(mut commands: Commands, ui: Ui, bar: Res<Bar>, work: Res<Smithing>, camera: Single<Entity, With<Eye>>) {
     let flames = match work.fuel {
         Material::Moonwood => "moonwood",
         Material::Ironbark => "ironbark",

@@ -5,68 +5,68 @@
    "frame": {
     "x": 0,
     "y": 0,
-    "w": 92,
-    "h": 150
+    "w": 184,
+    "h": 300
    },
    "duration": 0
   },
   {
    "filename": "cedar 1.aseprite",
    "frame": {
-    "x": 92,
+    "x": 184,
     "y": 0,
-    "w": 92,
-    "h": 150
+    "w": 184,
+    "h": 300
    },
    "duration": 0
   },
   {
    "filename": "cedar 2.aseprite",
    "frame": {
-    "x": 184,
+    "x": 368,
     "y": 0,
-    "w": 92,
-    "h": 150
+    "w": 184,
+    "h": 300
    },
    "duration": 0
   },
   {
    "filename": "cedar 3.aseprite",
    "frame": {
-    "x": 276,
+    "x": 552,
     "y": 0,
-    "w": 92,
-    "h": 150
+    "w": 184,
+    "h": 300
    },
    "duration": 0
   },
   {
    "filename": "cedar 4.aseprite",
    "frame": {
-    "x": 368,
+    "x": 736,
     "y": 0,
-    "w": 92,
-    "h": 150
+    "w": 184,
+    "h": 300
    },
    "duration": 0
   },
   {
    "filename": "cedar 5.aseprite",
    "frame": {
-    "x": 460,
+    "x": 920,
     "y": 0,
-    "w": 92,
-    "h": 150
+    "w": 184,
+    "h": 300
    },
    "duration": 0
   },
   {
    "filename": "cedar 6.aseprite",
    "frame": {
-    "x": 552,
+    "x": 1104,
     "y": 0,
-    "w": 92,
-    "h": 150
+    "w": 184,
+    "h": 300
    },
    "duration": 0
   }
@@ -74,10 +74,10 @@
  "meta": {
   "image": "cedar.png",
   "size": {
-   "w": 644,
-   "h": 150
+   "w": 1288,
+   "h": 300
   },
-  "scale": "1",
+  "scale": "2",
   "frameTags": [
    {
     "name": "sway",

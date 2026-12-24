@@ -4,7 +4,7 @@ use bevy::prelude::*;
 
 use super::Bench;
 use crate::{
-    Mode,
+    Eye, Mode,
     controls::Control,
     fx::{Fx, Puff},
     games::{
@@ -32,7 +32,7 @@ pub fn plugin(app: &mut App) {
     app.add_systems(OnEnter(Mode::Toss), enter).add_systems(Update, throw.run_if(in_state(Mode::Toss)));
 }
 
-fn enter(mut commands: Commands, ui: Ui, camera: Single<Entity, With<Camera2d>>) {
+fn enter(mut commands: Commands, ui: Ui, camera: Single<Entity, With<Eye>>) {
     open_overlay(&mut commands, *camera, Mode::Toss).with_children(|scene| {
         scene.spawn((ui.sheets.still("pull_scene", 0), Transform::from_xyz(0.0, 0.0, 0.5)));
         for i in 0..PIECES {

@@ -18,8 +18,11 @@ type Span = (usize, usize, u32);
 
 #[derive(Deserialize)]
 struct SheetFile {
+    /// In pixels of the map.
     width: u32,
     height: u32,
+    /// Texels for every pixel of the map.
+    density: u32,
     frames: u32,
     tags: HashMap<String, Span>,
 }
@@ -86,7 +89,7 @@ fn load(mut commands: Commands, assets: Res<AssetServer>, mut layouts: ResMut<As
         let size = UVec2::new(file.width, file.height);
         let sheet = Sheet {
             image: picture(&assets, format!("{name}.png")),
-            layout: layouts.add(TextureAtlasLayout::from_grid(size, file.frames, 1, None, None)),
+            layout: layouts.add(TextureAtlasLayout::from_grid(size * file.density, file.frames, 1, None, None)),
             size: size.as_vec2(),
             tags: file.tags,
         };
@@ -119,12 +122,12 @@ impl Sheets {
     /// A single frame, centred on its transform.
     pub fn still(&self, sheet: &str, index: usize) -> Sprite {
         let sheet = &self.0[sheet];
-        Sprite::from_atlas_image(sheet.image.clone(), TextureAtlas { layout: sheet.layout.clone(), index })
+        Sprite { custom_size: Some(sheet.size), ..Sprite::from_atlas_image(sheet.image.clone(), TextureAtlas { layout: sheet.layout.clone(), index }) }
     }
 
     /// The first frame of a tag, centred on its transform.
     pub fn tagged(&self, sheet: &str, tag: &str) -> Sprite {
-        Sprite::from_atlas_image(self.image(sheet), self.atlas(sheet, tag))
+        self.still(sheet, self.0[sheet].tags[tag].0)
     }
 
     /// A looping animation standing on its transform.
@@ -163,7 +166,7 @@ fn brush(at: Vec2, height: f32, walker: Vec2) -> f32 {
 }
 
 /// Only what is in sight moves. The map holds thousands of plants.
-fn animate(player: Single<&Player>, time: Res<Time>, clock: Res<Time<Real>>, sheets: Res<Sheets>, mut query: Query<(&mut Animation, &mut Sprite, &GlobalTransform, &ViewVisibility)>) {
+pub fn animate(player: Single<&Player>, time: Res<Time>, clock: Res<Time<Real>>, sheets: Res<Sheets>, mut query: Query<(&mut Animation, &mut Sprite, &GlobalTransform, &ViewVisibility)>) {
     for (mut animation, mut sprite, transform, seen) in &mut query {
         if !seen.get() {
             continue;

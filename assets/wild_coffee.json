@@ -5,88 +5,88 @@
    "frame": {
     "x": 0,
     "y": 0,
-    "w": 40,
-    "h": 40
+    "w": 80,
+    "h": 80
    },
    "duration": 167
   },
   {
    "filename": "wild_coffee 1.aseprite",
    "frame": {
-    "x": 40,
+    "x": 80,
     "y": 0,
-    "w": 40,
-    "h": 40
+    "w": 80,
+    "h": 80
    },
    "duration": 167
   },
   {
    "filename": "wild_coffee 2.aseprite",
    "frame": {
-    "x": 80,
+    "x": 160,
     "y": 0,
-    "w": 40,
-    "h": 40
+    "w": 80,
+    "h": 80
    },
    "duration": 167
   },
   {
    "filename": "wild_coffee 3.aseprite",
    "frame": {
-    "x": 120,
+    "x": 240,
     "y": 0,
-    "w": 40,
-    "h": 40
+    "w": 80,
+    "h": 80
    },
    "duration": 167
   },
   {
    "filename": "wild_coffee 4.aseprite",
    "frame": {
-    "x": 160,
+    "x": 320,
     "y": 0,
-    "w": 40,
-    "h": 40
+    "w": 80,
+    "h": 80
    },
    "duration": 167
   },
   {
    "filename": "wild_coffee 5.aseprite",
    "frame": {
-    "x": 200,
+    "x": 400,
     "y": 0,
-    "w": 40,
-    "h": 40
+    "w": 80,
+    "h": 80
    },
    "duration": 167
   },
   {
    "filename": "wild_coffee 6.aseprite",
    "frame": {
-    "x": 240,
+    "x": 480,
     "y": 0,
-    "w": 40,
-    "h": 40
+    "w": 80,
+    "h": 80
    },
    "duration": 167
   },
   {
    "filename": "wild_coffee 7.aseprite",
    "frame": {
-    "x": 280,
+    "x": 560,
     "y": 0,
-    "w": 40,
-    "h": 40
+    "w": 80,
+    "h": 80
    },
    "duration": 167
   },
   {
    "filename": "wild_coffee 8.aseprite",
    "frame": {
-    "x": 320,
+    "x": 640,
     "y": 0,
-    "w": 40,
-    "h": 40
+    "w": 80,
+    "h": 80
    },
    "duration": 1000
   }
@@ -94,10 +94,10 @@
  "meta": {
   "image": "wild_coffee.png",
   "size": {
-   "w": 360,
-   "h": 40
+   "w": 720,
+   "h": 80
   },
-  "scale": "1",
+  "scale": "2",
   "frameTags": [
    {
     "name": "ripe",

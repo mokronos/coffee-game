@@ -8,7 +8,7 @@ use coffee_sim::{
 
 use super::{Bench, Held};
 use crate::{
-    Mode,
+    Eye, Mode,
     controls::Control,
     fx::{Fx, Puff},
     games::{
@@ -91,7 +91,7 @@ fn enter(
     ui: Ui,
     bench: Res<Bench>,
     pictures: Res<Pictures>,
-    camera: Single<Entity, With<Camera2d>>,
+    camera: Single<Entity, With<Eye>>,
     mut book: ResMut<Book>,
     mut cursor: Single<&mut bevy::window::CursorOptions, With<PrimaryWindow>>,
 ) {

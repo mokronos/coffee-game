@@ -5,28 +5,28 @@
    "frame": {
     "x": 0,
     "y": 0,
-    "w": 92,
-    "h": 150
+    "w": 184,
+    "h": 300
    },
    "duration": 1000
   },
   {
    "filename": "moonwood 1.aseprite",
    "frame": {
-    "x": 92,
+    "x": 184,
     "y": 0,
-    "w": 92,
-    "h": 150
+    "w": 184,
+    "h": 300
    },
    "duration": 1000
   },
   {
    "filename": "moonwood 2.aseprite",
    "frame": {
-    "x": 184,
+    "x": 368,
     "y": 0,
-    "w": 92,
-    "h": 150
+    "w": 184,
+    "h": 300
    },
    "duration": 1000
   }
@@ -34,10 +34,10 @@
  "meta": {
   "image": "moonwood.png",
   "size": {
-   "w": 276,
-   "h": 150
+   "w": 552,
+   "h": 300
   },
-  "scale": "1",
+  "scale": "2",
   "frameTags": [
    {
     "name": "timber",

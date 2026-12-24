@@ -5,7 +5,7 @@ use coffee_sim::brew::{GLASS, MOST_BAR};
 
 use super::{Bench, Held, color, ground_color};
 use crate::{
-    Mode,
+    Eye, Mode,
     controls::Control,
     fx::{Fx, Puff},
     games::{
@@ -42,7 +42,7 @@ pub fn plugin(app: &mut App) {
     app.add_systems(OnEnter(Mode::Lever), enter).add_systems(Update, (work, show).chain().run_if(in_state(Mode::Lever)));
 }
 
-fn enter(mut commands: Commands, ui: Ui, bench: Res<Bench>, camera: Single<Entity, With<Camera2d>>) {
+fn enter(mut commands: Commands, ui: Ui, bench: Res<Bench>, camera: Single<Entity, With<Eye>>) {
     let Some(lever) = &bench.lever else { return };
     let coffee = color(ground_color(&lever.charge));
     let loose = lever.tamped.is_none();

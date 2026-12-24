@@ -22,6 +22,7 @@ from px import WIND
 from people import PEOPLE
 from props import PROPS
 from smithy import SMITHY
+from sculpt import SHEETS
 from sprites import HEROES
 from town import TOWN
 from ui import UI
@@ -54,11 +55,12 @@ def build(name):
 def merge():
     """One small index of all sheets for the game."""
     merged = {}
-    for name in ALL:
+    for name in [*ALL, *SHEETS]:
         sheet = json.loads((ROOT / "assets" / f"{name}.json").read_text())
         first = sheet["frames"][0]["frame"]
         tags = {t["name"]: [t["from"], t["to"], sheet["frames"][t["from"]]["duration"]] for t in sheet["meta"]["frameTags"]}
-        merged[name] = {"width": first["w"], "height": first["h"], "frames": len(sheet["frames"]), "tags": tags}
+        density = int(sheet["meta"]["scale"])
+        merged[name] = {"width": first["w"] // density, "height": first["h"] // density, "density": density, "frames": len(sheet["frames"]), "tags": tags}
     (ROOT / "assets" / "sheets.json").write_text(json.dumps(merged, separators=(",", ":")))
 
 

@@ -5,28 +5,28 @@
    "frame": {
     "x": 0,
     "y": 0,
-    "w": 40,
-    "h": 28
+    "w": 80,
+    "h": 56
    },
    "duration": 1000
   },
   {
    "filename": "rock 1.aseprite",
    "frame": {
-    "x": 40,
+    "x": 80,
     "y": 0,
-    "w": 40,
-    "h": 28
+    "w": 80,
+    "h": 56
    },
    "duration": 1000
   },
   {
    "filename": "rock 2.aseprite",
    "frame": {
-    "x": 80,
+    "x": 160,
     "y": 0,
-    "w": 40,
-    "h": 28
+    "w": 80,
+    "h": 56
    },
    "duration": 1000
   }
@@ -34,10 +34,10 @@
  "meta": {
   "image": "rock.png",
   "size": {
-   "w": 120,
-   "h": 28
+   "w": 240,
+   "h": 56
   },
-  "scale": "1",
+  "scale": "2",
   "frameTags": [
    {
     "name": "rocks",

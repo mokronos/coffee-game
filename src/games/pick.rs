@@ -11,7 +11,7 @@ use super::{
     scene::{Hands, Remarks, at, canvas, draw, footer, stage, turned},
 };
 use crate::{
-    Mode, Play,
+    Eye, Mode, Play,
     anim::Animation,
     controls::Control,
     fx::{Dice, Fx, Puff},
@@ -53,7 +53,7 @@ pub fn plugin(app: &mut App) {
         .add_systems(Update, (pick, show).chain().run_if(in_state(Mode::Pick)));
 }
 
-fn enter(mut commands: Commands, ui: Ui, play: Res<Play>, mut dice: ResMut<Dice>, wood: Res<Wood>, camera: Single<Entity, With<Camera2d>>) {
+fn enter(mut commands: Commands, ui: Ui, play: Res<Play>, mut dice: ResMut<Dice>, wood: Res<Wood>, camera: Single<Entity, With<Eye>>) {
     let branch = Branch::new(&mut dice.0, play.knows_how(Perk::LongBranch), play.knows_how(Perk::NoBirds));
     open_overlay(&mut commands, *camera, Mode::Pick).with_children(|scene| {
         scene.spawn((ui.sheets.still("pick_scene", 0), Transform::from_xyz(0.0, 0.0, 0.5)));

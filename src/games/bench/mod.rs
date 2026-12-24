@@ -26,7 +26,7 @@ use super::{
     scene::{Hands, Remarks, at, footer, forget, node, stage},
 };
 use crate::{
-    Mode, Play,
+    Eye, Mode, Play,
     anim::{Animation, Sheets},
     controls::Control,
     fx::{Fx, Puff},
@@ -135,7 +135,7 @@ fn owned(tool: Tool, play: &Play) -> bool {
     }
 }
 
-fn enter(mut commands: Commands, ui: Ui, play: Res<Play>, camera: Single<Entity, With<Camera2d>>, mut bench: ResMut<Bench>) {
+fn enter(mut commands: Commands, ui: Ui, play: Res<Play>, camera: Single<Entity, With<Eye>>, mut bench: ResMut<Bench>) {
     if !owned(bench.on, &play) {
         bench.on = Tool::Grinder;
     }

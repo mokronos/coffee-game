@@ -5,7 +5,7 @@ use coffee_sim::{
 };
 
 use crate::{
-    Mode, Play, VIEW,
+    Eye, Mode, Play, VIEW,
     anim::{Animation, Sheets},
     controls::{Control, Controls},
     fx::{Fading, Fx, Puff, Shake},
@@ -496,7 +496,7 @@ fn follow(
     mut focus: ResMut<Focus>,
     mut shake: ResMut<Shake>,
     settings: Res<Settings>,
-    camera: Single<(&mut Transform, &mut Projection), (With<Camera2d>, Without<Player>)>,
+    camera: Single<(&mut Transform, &mut Projection), (With<Eye>, Without<Player>)>,
 ) {
     let dt = time.delta_secs();
     let (mut transform, mut projection) = camera.into_inner();

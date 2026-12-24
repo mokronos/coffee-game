@@ -5,28 +5,28 @@
    "frame": {
     "x": 0,
     "y": 0,
-    "w": 64,
-    "h": 44
+    "w": 128,
+    "h": 88
    },
    "duration": 1000
   },
   {
    "filename": "slab 1.aseprite",
    "frame": {
-    "x": 64,
+    "x": 128,
     "y": 0,
-    "w": 64,
-    "h": 44
+    "w": 128,
+    "h": 88
    },
    "duration": 1000
   },
   {
    "filename": "slab 2.aseprite",
    "frame": {
-    "x": 128,
+    "x": 256,
     "y": 0,
-    "w": 64,
-    "h": 44
+    "w": 128,
+    "h": 88
    },
    "duration": 1000
   }
@@ -34,10 +34,10 @@
  "meta": {
   "image": "slab.png",
   "size": {
-   "w": 192,
-   "h": 44
+   "w": 384,
+   "h": 88
   },
-  "scale": "1",
+  "scale": "2",
   "frameTags": [
    {
     "name": "stones",

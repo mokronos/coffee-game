@@ -15,7 +15,7 @@ use super::{
     scene::{Remarks, footer, stage},
 };
 use crate::{
-    Mode, Play,
+    Eye, Mode, Play,
     controls::{Control, Controls},
     fx::{Fx, Puff},
     list::List,
@@ -158,7 +158,7 @@ fn show(mut commands: Commands, ui: Ui, plan: Res<Plan>, play: Res<Play>, panel:
     });
 }
 
-fn enter(mut commands: Commands, ui: Ui, plan: Res<Plan>, clay: Res<Clay>, camera: Single<Entity, With<Camera2d>>, mut focus: ResMut<Focus>) {
+fn enter(mut commands: Commands, ui: Ui, plan: Res<Plan>, clay: Res<Clay>, camera: Single<Entity, With<Eye>>, mut focus: ResMut<Focus>) {
     focus.on = None;
     let cup = plan.vessel(0.0);
     commands.insert_resource(Throwing { wheel: Wheel::new(cup.shape, cup.body), width: 0.6, spin: 0.0, done: false });
@@ -174,7 +174,7 @@ fn shape(
     controls: Res<Controls>,
     motion: Res<AccumulatedMouseMotion>,
     window: Single<&Window, With<PrimaryWindow>>,
-    camera: Single<(&Camera, &GlobalTransform)>,
+    camera: Single<(&Camera, &GlobalTransform), With<Eye>>,
     plan: Res<Plan>,
     ui: Ui,
     mut game: ResMut<Throwing>,

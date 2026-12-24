@@ -2,7 +2,7 @@
 
 use bevy::{prelude::*, sprite::Anchor};
 
-use crate::{Mode, Play, VIEW, fx::Fx, world::{GLOW_LAYER, Map}};
+use crate::{Eye, Mode, Play, VIEW, fx::Fx, world::{GLOW_LAYER, Map}};
 
 const DROPS: usize = 130;
 /// Pixels per second, with y pointing up.
@@ -32,7 +32,7 @@ fn spawn(mut commands: Commands, mut fx: Fx) {
     }
 }
 
-fn fall(time: Res<Time>, map: Res<Map>, mode: Res<State<Mode>>, play: Res<Play>, camera: Single<&Transform, (With<Camera2d>, Without<Drop>)>, mut drops: Query<(&mut Drop, &mut Transform, &mut Visibility, &mut Sprite)>) {
+fn fall(time: Res<Time>, map: Res<Map>, mode: Res<State<Mode>>, play: Res<Play>, camera: Single<&Transform, (With<Eye>, Without<Drop>)>, mut drops: Query<(&mut Drop, &mut Transform, &mut Visibility, &mut Sprite)>) {
     let rain = if matches!(**mode, Mode::Title | Mode::Story | Mode::Loading) { 0.0 } else { play.rain() };
     let tile = VIEW + 2.0 * MARGIN;
     let corner = camera.translation.truncate() - tile / 2.0;
@@ -50,7 +50,7 @@ fn fall(time: Res<Time>, map: Res<Map>, mode: Res<State<Mode>>, play: Res<Play>,
     }
 }
 
-fn splash(time: Res<Time>, map: Res<Map>, play: Res<Play>, camera: Single<&Transform, With<Camera2d>>, mut owed: Local<f32>, mut fx: Fx) {
+fn splash(time: Res<Time>, map: Res<Map>, play: Res<Play>, camera: Single<&Transform, With<Eye>>, mut owed: Local<f32>, mut fx: Fx) {
     *owed += play.rain() * SPLASHES * time.delta_secs();
     while *owed > 1.0 {
         *owed -= 1.0;

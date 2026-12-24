@@ -16,7 +16,7 @@ use super::{
     scene::{Hands, Remarks, at, canvas, footer, stage},
 };
 use crate::{
-    Mode, Play,
+    Eye, Mode, Play,
     controls::Control,
     fx::{Fx, Puff},
     player::Focus,
@@ -77,7 +77,7 @@ fn next_fuel(play: &Play, last: Option<Material>) -> Material {
     (0..FUELS.len()).map(|k| FUELS[(from + k) % FUELS.len()]).find(|&f| play.materials(f) > 0).unwrap_or(Material::Wood)
 }
 
-fn open(mut commands: Commands, ui: Ui, drum: Res<Drum>, game: Res<Roasting>, camera: Single<Entity, With<Camera2d>>) {
+fn open(mut commands: Commands, ui: Ui, drum: Res<Drum>, game: Res<Roasting>, camera: Single<Entity, With<Eye>>) {
     open_overlay(&mut commands, *camera, Mode::Roast).with_children(|scene| {
         scene.spawn((ui.sheets.still("roast_scene", 0), Transform::from_xyz(0.0, 0.0, 0.5)));
         for (level, x) in RoastLevel::ALL.into_iter().zip([8.0, 46.0, 84.0]) {

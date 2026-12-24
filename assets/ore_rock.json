@@ -5,38 +5,38 @@
    "frame": {
     "x": 0,
     "y": 0,
-    "w": 64,
-    "h": 52
+    "w": 128,
+    "h": 104
    },
    "duration": 1000
   },
   {
    "filename": "ore_rock 1.aseprite",
    "frame": {
-    "x": 64,
+    "x": 128,
     "y": 0,
-    "w": 64,
-    "h": 52
+    "w": 128,
+    "h": 104
    },
    "duration": 1000
   },
   {
    "filename": "ore_rock 2.aseprite",
    "frame": {
-    "x": 128,
+    "x": 256,
     "y": 0,
-    "w": 64,
-    "h": 52
+    "w": 128,
+    "h": 104
    },
    "duration": 1000
   },
   {
    "filename": "ore_rock 3.aseprite",
    "frame": {
-    "x": 192,
+    "x": 384,
     "y": 0,
-    "w": 64,
-    "h": 52
+    "w": 128,
+    "h": 104
    },
    "duration": 1000
   }
@@ -44,10 +44,10 @@
  "meta": {
   "image": "ore_rock.png",
   "size": {
-   "w": 256,
-   "h": 52
+   "w": 512,
+   "h": 104
   },
-  "scale": "1",
+  "scale": "2",
   "frameTags": [
    {
     "name": "ore",

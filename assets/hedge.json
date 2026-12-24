@@ -5,158 +5,158 @@
    "frame": {
     "x": 0,
     "y": 0,
-    "w": 40,
-    "h": 34
+    "w": 80,
+    "h": 68
    },
    "duration": 333
   },
   {
    "filename": "hedge 1.aseprite",
    "frame": {
-    "x": 40,
+    "x": 80,
     "y": 0,
-    "w": 40,
-    "h": 34
+    "w": 80,
+    "h": 68
    },
    "duration": 333
   },
   {
    "filename": "hedge 2.aseprite",
    "frame": {
-    "x": 80,
+    "x": 160,
     "y": 0,
-    "w": 40,
-    "h": 34
+    "w": 80,
+    "h": 68
    },
    "duration": 333
   },
   {
    "filename": "hedge 3.aseprite",
    "frame": {
-    "x": 120,
+    "x": 240,
     "y": 0,
-    "w": 40,
-    "h": 34
+    "w": 80,
+    "h": 68
    },
    "duration": 333
   },
   {
    "filename": "hedge 4.aseprite",
    "frame": {
-    "x": 160,
+    "x": 320,
     "y": 0,
-    "w": 40,
-    "h": 34
+    "w": 80,
+    "h": 68
    },
    "duration": 333
   },
   {
    "filename": "hedge 5.aseprite",
    "frame": {
-    "x": 200,
+    "x": 400,
     "y": 0,
-    "w": 40,
-    "h": 34
+    "w": 80,
+    "h": 68
    },
    "duration": 333
   },
   {
    "filename": "hedge 6.aseprite",
    "frame": {
-    "x": 240,
+    "x": 480,
     "y": 0,
-    "w": 40,
-    "h": 34
+    "w": 80,
+    "h": 68
    },
    "duration": 333
   },
   {
    "filename": "hedge 7.aseprite",
    "frame": {
-    "x": 280,
+    "x": 560,
     "y": 0,
-    "w": 40,
-    "h": 34
+    "w": 80,
+    "h": 68
    },
    "duration": 333
   },
   {
    "filename": "hedge 8.aseprite",
    "frame": {
-    "x": 320,
+    "x": 640,
     "y": 0,
-    "w": 40,
-    "h": 34
+    "w": 80,
+    "h": 68
    },
    "duration": 333
   },
   {
    "filename": "hedge 9.aseprite",
    "frame": {
-    "x": 360,
+    "x": 720,
     "y": 0,
-    "w": 40,
-    "h": 34
+    "w": 80,
+    "h": 68
    },
    "duration": 333
   },
   {
    "filename": "hedge 10.aseprite",
    "frame": {
-    "x": 400,
+    "x": 800,
     "y": 0,
-    "w": 40,
-    "h": 34
+    "w": 80,
+    "h": 68
    },
    "duration": 333
   },
   {
    "filename": "hedge 11.aseprite",
    "frame": {
-    "x": 440,
+    "x": 880,
     "y": 0,
-    "w": 40,
-    "h": 34
+    "w": 80,
+    "h": 68
    },
    "duration": 333
   },
   {
    "filename": "hedge 12.aseprite",
    "frame": {
-    "x": 480,
+    "x": 960,
     "y": 0,
-    "w": 40,
-    "h": 34
+    "w": 80,
+    "h": 68
    },
    "duration": 333
   },
   {
    "filename": "hedge 13.aseprite",
    "frame": {
-    "x": 520,
+    "x": 1040,
     "y": 0,
-    "w": 40,
-    "h": 34
+    "w": 80,
+    "h": 68
    },
    "duration": 333
   },
   {
    "filename": "hedge 14.aseprite",
    "frame": {
-    "x": 560,
+    "x": 1120,
     "y": 0,
-    "w": 40,
-    "h": 34
+    "w": 80,
+    "h": 68
    },
    "duration": 333
   },
   {
    "filename": "hedge 15.aseprite",
    "frame": {
-    "x": 600,
+    "x": 1200,
     "y": 0,
-    "w": 40,
-    "h": 34
+    "w": 80,
+    "h": 68
    },
    "duration": 333
   }
@@ -164,10 +164,10 @@
  "meta": {
   "image": "hedge.png",
   "size": {
-   "w": 640,
-   "h": 34
+   "w": 1280,
+   "h": 68
   },
-  "scale": "1",
+  "scale": "2",
   "frameTags": [
    {
     "name": "red",

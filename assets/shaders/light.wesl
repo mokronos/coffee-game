@@ -1,33 +1,94 @@
-// Multiplies the light of the hour and of the lamps onto the finished picture.
+// Multiplies the light of the sky, the sun and the lamps onto the finished picture.
+//
+// Places are east, south and up in map pixels. A pixel at the height h stands on the ground h further south than it is seen.
 
-struct Light {
-    ambient: vec4<f32>,
-    // x, y, radius, unused
+struct Shine {
+    sky: vec4<f32>,
+    sun: vec4<f32>,
+    // towards the sun for every pixel upwards, strength of the lamps, time
+    slant: vec4<f32>,
+    // left, top, width, height
+    sight: vec4<f32>,
+    ground: vec4<f32>,
+    // east, south, radius, height
     lamps: array<vec4<f32>, 32>,
-    // strength of the lamps, time
-    state: vec4<f32>,
 }
 
-@group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> light: Light;
+@group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> shine: Shine;
+@group(constants::MATERIAL_BIND_GROUP) @binding(1) var relief: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(2) var shadows: texture_2d<f32>;
 
-const BAYER = array<f32, 16>(0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
-const WARM = vec3<f32>(1.0, 0.74, 0.4);
-const STEPS = 7.0;
+const WARM = vec3<f32>(1.0, 0.56, 0.2);
+const FINE = 2.0;
+const HALF = 0.7071;
+const STEPS = 18;
+
+// What is seen at a place on the map: right, up, height.
+fn look(at: vec2<f32>) -> vec3<f32> {
+    let texel = textureLoad(relief, vec2<i32>((at - shine.sight.xy) * FINE), 0);
+    return vec3<f32>((texel.rg * 255.0 - 128.0) / 127.0, texel.b * 255.0);
+}
+
+// How high the shadow reaches above a place on the ground.
+fn cover(at: vec2<f32>) -> f32 {
+    return textureLoad(shadows, vec2<i32>((at - shine.ground.xy) * FINE), 0).b * 255.0;
+}
+
+fn sunlit(stand: vec3<f32>) -> f32 {
+    let foot = stand.xy - shine.slant.xy * stand.z;
+    let gap = cover(foot) - stand.z;
+    let soft = clamp(gap * 0.035, 0.5, 2.5);
+    var open = 0.0;
+    for (var i = 0; i < 5; i++) {
+        let side = vec2<f32>(f32(i % 3 - 1), f32(i / 3 * 2 - 1) * select(1.0, 0.0, i == 4)) * soft;
+        open += select(0.0, 0.2, cover(foot + side) < stand.z + 5.0);
+    }
+    return open;
+}
+
+fn hidden(stand: vec3<f32>, lamp: vec3<f32>, shift: f32) -> f32 {
+    let way = lamp - stand;
+    for (var i = 0; i < STEPS; i++) {
+        let on = stand + way * (f32(i) + shift) / f32(STEPS);
+        let there = look(vec2<f32>(on.x, on.y - on.z));
+        let foot = on.y - on.z + there.z;
+        let own = abs(foot - stand.y) < 3.0;
+        let post = abs(foot - lamp.y) < 4.0 && abs(on.x - lamp.x) < 12.0;
+        if there.z > 2.0 && abs(there.z - on.z) < 5.0 && !own && !post {
+            return 0.0;
+        }
+    }
+    return 1.0;
+}
 
 @fragment
 fn fragment(@location(0) world_position: vec4<f32>) -> @location(0) vec4<f32> {
-    let texel = floor(world_position.xy);
-    var glow = 0.0;
-    for (var i = 0; i < 32; i++) {
-        let lamp = light.lamps[i];
-        if lamp.z > 0.0 {
-            let flicker = 1.0 + 0.03 * sin(light.state.y * 2.3 + lamp.x);
-            let near = clamp(1.0 - distance(texel, lamp.xy) / (lamp.z * flicker), 0.0, 1.0);
-            glow += near * near * (3.0 - 2.0 * near);
+    let at = (floor(vec2<f32>(world_position.x, -world_position.y) * FINE) + 0.5) / FINE;
+    let seen = look(at);
+    let faces = vec3<f32>(seen.xy, sqrt(max(0.0, 1.0 - dot(seen.xy, seen.xy))));
+    let stand = vec3<f32>(at.x, at.y + seen.z, seen.z);
+
+    let sun = normalize(vec3<f32>(shine.slant.x, (1.0 - shine.slant.y) * HALF, (1.0 + shine.slant.y) * HALF));
+    let straight = max(dot(faces, sun), 0.0);
+    var light = shine.sky.rgb * (0.86 + 0.2 * faces.y);
+    if straight > 0.0 {
+        light += shine.sun.rgb * straight * sunlit(stand);
+    }
+
+    if shine.slant.z > 0.0 {
+        let shift = fract(dot(floor(at * FINE), vec2<f32>(0.7549, 0.5698)));
+        for (var i = 0; i < 32; i++) {
+            let lamp = shine.lamps[i];
+            if lamp.z <= 0.0 { break; }
+            let way = vec3<f32>(lamp.xy, lamp.w) - stand;
+            let far = length(way * vec3<f32>(1.0, 1.0, 0.5)) / (lamp.z * (1.0 + 0.03 * sin(shine.slant.w * 2.3 + lamp.x)));
+            if far < 1.0 {
+                let to = normalize(vec3<f32>(way.x, (way.z - way.y) * HALF, (way.z + way.y) * HALF));
+                let fall = (1.0 - far) * (1.0 - far);
+                let turned = 0.2 + 1.3 * max(dot(faces, to), 0.0);
+                light += WARM * 2.4 * fall * turned * shine.slant.z * hidden(stand, vec3<f32>(lamp.xy, lamp.w), shift);
+            }
         }
     }
-    let cell = vec2<u32>(vec2<i32>(texel) & vec2<i32>(3, 3));
-    let dither = (BAYER[cell.y * 4u + cell.x] + 0.5) / 16.0;
-    let stepped = min(floor(glow * STEPS + dither) / STEPS, 1.25) * light.state.x;
-    return vec4<f32>(min(light.ambient.rgb + WARM * stepped, vec3<f32>(1.0)), 1.0);
+    return vec4<f32>(min(light, vec3<f32>(2.0)) * 0.5, 1.0);
 }

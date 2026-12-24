@@ -11,7 +11,8 @@ use crate::{
     guests::Guest,
     interact::{Action, Offer},
     player::{Player, Rest},
-    sky::{Critter, Lamp},
+    light::Lamp,
+    sky::Critter,
     world::{Map, SpotKind},
 };
 
@@ -37,7 +38,7 @@ pub struct Placed {
 
 /// Lamps that somebody has put out, with their old radius.
 #[derive(Resource, Default)]
-pub struct PutOut(HashMap<usize, (Entity, f32)>);
+pub struct PutOut(HashMap<usize, (Entity, Lamp)>);
 
 /// The oak with the player on its swing.
 #[derive(Resource)]
@@ -195,14 +196,14 @@ fn react(fx: &mut Fx, map: &Map, player: &mut Player, placed: &Placed) {
 
 /// Lights a lantern, or puts it out until somebody lights it again.
 fn switch(fx: &mut Fx, out: &mut PutOut, i: usize, at: Vec2, lamps: &Query<(Entity, &Lamp, &Transform)>) -> bool {
-    if let Some((entity, radius)) = out.0.remove(&i) {
-        fx.commands.entity(entity).insert(Lamp(radius));
+    if let Some((entity, lamp)) = out.0.remove(&i) {
+        fx.commands.entity(entity).insert(lamp);
         fx.puff(Puff::Ember, at, 36.0, 6);
         return true;
     }
-    let near = lamps.iter().find(|(_, _, t)| (t.translation.x - at.x).abs() < 2.0 && (0.0..60.0).contains(&(t.translation.y + at.y)));
+    let near = lamps.iter().find(|(_, _, t)| (t.translation.x - at.x).abs() < 2.0 && (-2.0..60.0).contains(&(t.translation.y + at.y)));
     if let Some((entity, lamp, _)) = near {
-        out.0.insert(i, (entity, lamp.0));
+        out.0.insert(i, (entity, *lamp));
         fx.commands.entity(entity).remove::<Lamp>();
         fx.puff(Puff::Smoke, at, 36.0, 3);
     }

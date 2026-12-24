@@ -5,68 +5,68 @@
    "frame": {
     "x": 0,
     "y": 0,
-    "w": 100,
-    "h": 100
+    "w": 200,
+    "h": 200
    },
    "duration": 0
   },
   {
    "filename": "willow 1.aseprite",
    "frame": {
-    "x": 100,
+    "x": 200,
     "y": 0,
-    "w": 100,
-    "h": 100
+    "w": 200,
+    "h": 200
    },
    "duration": 0
   },
   {
    "filename": "willow 2.aseprite",
    "frame": {
-    "x": 200,
+    "x": 400,
     "y": 0,
-    "w": 100,
-    "h": 100
+    "w": 200,
+    "h": 200
    },
    "duration": 0
   },
   {
    "filename": "willow 3.aseprite",
    "frame": {
-    "x": 300,
+    "x": 600,
     "y": 0,
-    "w": 100,
-    "h": 100
+    "w": 200,
+    "h": 200
    },
    "duration": 0
   },
   {
    "filename": "willow 4.aseprite",
    "frame": {
-    "x": 400,
+    "x": 800,
     "y": 0,
-    "w": 100,
-    "h": 100
+    "w": 200,
+    "h": 200
    },
    "duration": 0
   },
   {
    "filename": "willow 5.aseprite",
    "frame": {
-    "x": 500,
+    "x": 1000,
     "y": 0,
-    "w": 100,
-    "h": 100
+    "w": 200,
+    "h": 200
    },
    "duration": 0
   },
   {
    "filename": "willow 6.aseprite",
    "frame": {
-    "x": 600,
+    "x": 1200,
     "y": 0,
-    "w": 100,
-    "h": 100
+    "w": 200,
+    "h": 200
    },
    "duration": 0
   }
@@ -74,10 +74,10 @@
  "meta": {
   "image": "willow.png",
   "size": {
-   "w": 700,
-   "h": 100
+   "w": 1400,
+   "h": 200
   },
-  "scale": "1",
+  "scale": "2",
   "frameTags": [
    {
     "name": "sway",

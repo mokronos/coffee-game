@@ -9,7 +9,7 @@ use crate::{
     player::Focus,
     save,
     settings::{STEPS, Settings, TEXT_SPEEDS},
-    sky::Moment,
+    light::Moment,
     sound::Sounds,
     ui::{CREAM, GOLD, INK, SHADE, SOFT, Ui, spacer},
 };

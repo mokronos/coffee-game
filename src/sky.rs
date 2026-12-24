@@ -1,15 +1,6 @@
-//! Light, weather and small animals.
+//! Clouds, fog and small animals.
 
-use bevy::{
-    mesh::MeshVertexBufferLayoutRef,
-    prelude::*,
-    reflect::TypePath,
-    render::render_resource::{
-        AsBindGroup, BlendComponent, BlendFactor, BlendOperation, BlendState, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
-    },
-    shader::ShaderRef,
-    sprite_render::{AlphaMode2d, Material2d, Material2dKey, Material2dPipeline, Material2dPlugin},
-};
+use bevy::prelude::*;
 
 use coffee_sim::rng::Rng;
 
@@ -17,63 +8,12 @@ use crate::{
     Play,
     anim::{Animation, Sheets},
     fx::Dice,
+    light::Moment,
     player::Player,
     sound::Sounds,
     world::{GLOW_LAYER, Map, place},
 };
 
-/// Lamps that shine at the same time: the ones closest to the camera.
-const LAMPS: usize = 32;
-
-/// Something that shines at night, with its radius.
-#[derive(Component)]
-pub struct Lamp(pub f32);
-
-/// Another hour than that of the game, for the title and the story.
-#[derive(Resource, Default)]
-pub struct Moment(pub Option<f32>);
-
-#[derive(ShaderType, Clone, Debug, PartialEq)]
-struct Light {
-    ambient: LinearRgba,
-    lamps: [Vec4; LAMPS],
-    state: Vec4,
-}
-
-/// Darkens the picture by multiplying, so colours stay rich at night.
-#[derive(Asset, TypePath, AsBindGroup, Clone, Debug)]
-struct Daylight {
-    #[uniform(0)]
-    light: Light,
-}
-
-impl Material2d for Daylight {
-    fn fragment_shader() -> ShaderRef {
-        "shaders/light.wesl".into()
-    }
-
-    fn alpha_mode(&self) -> AlphaMode2d {
-        AlphaMode2d::Blend
-    }
-
-    fn specialize(
-        _: &Material2dPipeline,
-        descriptor: &mut RenderPipelineDescriptor,
-        _: &MeshVertexBufferLayoutRef,
-        _: Material2dKey<Self>,
-    ) -> Result<(), SpecializedMeshPipelineError> {
-        let multiply = BlendComponent { src_factor: BlendFactor::Dst, dst_factor: BlendFactor::Zero, operation: BlendOperation::Add };
-        let targets = descriptor.fragment.iter_mut().flat_map(|f| f.targets.iter_mut().flatten());
-        targets.for_each(|target| target.blend = Some(BlendState { color: multiply, alpha: BlendComponent::OVER }));
-        Ok(())
-    }
-}
-
-#[derive(Component)]
-struct Dusk;
-/// The halo of one of the lamps in sight.
-#[derive(Component)]
-struct Glow(usize);
 /// Drifts across the map and starts over.
 #[derive(Component)]
 struct Drift {
@@ -119,17 +59,11 @@ impl Critter {
 }
 
 pub fn plugin(app: &mut App) {
-    app.init_resource::<Moment>().add_plugins(Material2dPlugin::<Daylight>::default()).add_systems(PostStartup, spawn).add_systems(Update, (daylight, drift, flutter, blink, wander));
+    app.add_systems(PostStartup, spawn).add_systems(Update, (drift, flutter, blink, wander));
 }
 
-fn spawn(mut commands: Commands, sheets: Res<Sheets>, map: Res<Map>, mut dice: ResMut<Dice>, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<Daylight>>) {
+fn spawn(mut commands: Commands, sheets: Res<Sheets>, map: Res<Map>, mut dice: ResMut<Dice>) {
     let dice = &mut dice.0;
-    let light = Light { ambient: LinearRgba::WHITE, lamps: [Vec4::ZERO; LAMPS], state: Vec4::ZERO };
-    let whole_map = Transform::from_xyz(map.size.x / 2.0, -map.size.y / 2.0, GLOW_LAYER - 20.0);
-    commands.spawn((Dusk, Mesh2d(meshes.add(Rectangle::from_size(map.size + 2000.0))), MeshMaterial2d(materials.add(Daylight { light })), whole_map));
-    for slot in 0..LAMPS {
-        commands.spawn((Glow(slot), sheets.still("glow", 0), Transform::default()));
-    }
     for i in 0..7 {
         let mut sprite = sheets.still("cloud_shadow", 0);
         sprite.color = Color::srgba(1.0, 1.0, 1.0, 0.8);
@@ -161,71 +95,6 @@ fn spawn(mut commands: Commands, sheets: Res<Sheets>, map: Res<Map>, mut dice: R
         };
         let critter = Critter { home: at, at, to: at, rest: dice.range(0.0, 5.0), kind };
         commands.spawn((critter, sheets.looping_from(sheet, tag, dice.unit()), Transform::from_translation(place(at))));
-    }
-}
-
-/// Colour of the daylight by hour: hour, red, green, blue.
-const HOURS: [[f32; 4]; 9] = [
-    [0.0, 0.24, 0.29, 0.6],
-    [5.0, 0.36, 0.38, 0.68],
-    [6.4, 1.0, 0.82, 0.74],
-    [8.0, 1.0, 1.0, 1.0],
-    [16.5, 1.0, 1.0, 1.0],
-    [18.0, 1.0, 0.84, 0.64],
-    [19.2, 0.86, 0.58, 0.6],
-    [20.6, 0.4, 0.4, 0.72],
-    [24.0, 0.24, 0.29, 0.6],
-];
-
-fn daylight(
-    time: Res<Time>,
-    play: Res<Play>,
-    moment: Res<Moment>,
-    camera: Single<&Transform, With<Camera2d>>,
-    lamps: Query<(&Lamp, &Transform), Without<Glow>>,
-    dusk: Single<&MeshMaterial2d<Daylight>, With<Dusk>>,
-    mut materials: ResMut<Assets<Daylight>>,
-    mut glows: Query<(&Glow, &mut Sprite, &mut Transform), Without<Camera2d>>,
-) {
-    let hour = moment.0.unwrap_or(play.hour);
-    let rain = if moment.0.is_some() { 0.0 } else { play.rain() };
-    let i = HOURS.iter().rposition(|h| h[0] <= hour).unwrap_or(0).min(HOURS.len() - 2);
-    let (a, b) = (HOURS[i], HOURS[i + 1]);
-    let t = ((hour - a[0]) / (b[0] - a[0])).clamp(0.0, 1.0);
-    let mix = |k: usize| a[k] + (b[k] - a[k]) * t;
-    let shine = match hour {
-        h if h < 7.0 => (7.0 - h).clamp(0.0, 1.0),
-        h => ((h - 17.6) / 1.6).clamp(0.0, 1.0),
-    };
-    let eye = camera.translation.truncate();
-    let mut near: Vec<(f32, Vec3)> = if shine > 0.0 {
-        lamps.iter().map(|(lamp, at)| (at.translation.truncate().distance(eye) - lamp.0, at.translation.truncate().extend(lamp.0))).collect()
-    } else {
-        Vec::new()
-    };
-    near.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let light = Light {
-        ambient: Color::srgb(mix(1) * (1.0 - 0.34 * rain), mix(2) * (1.0 - 0.24 * rain), mix(3) * (1.0 - 0.12 * rain)).into(),
-        lamps: std::array::from_fn(|i| near.get(i).map_or(Vec4::ZERO, |(_, lamp)| Vec4::new(lamp.x, lamp.y, lamp.z * 1.7, 0.0))),
-        // Without lamps nothing flickers.
-        state: if shine > 0.0 { Vec4::new(shine, time.elapsed_secs(), 0.0, 0.0) } else { Vec4::ZERO },
-    };
-    if materials.get(&dusk.0).is_some_and(|m| m.light != light)
-        && let Some(mut material) = materials.get_mut(&dusk.0)
-    {
-        material.light = light;
-    }
-    for (glow, mut sprite, mut transform) in &mut glows {
-        let Some((_, lamp)) = near.get(glow.0) else {
-            if sprite.color != Color::NONE {
-                sprite.color = Color::NONE;
-            }
-            continue;
-        };
-        let flicker = 0.93 + 0.07 * (time.elapsed_secs() * 2.3 + lamp.x).sin();
-        sprite.color = Color::srgba(1.0, 1.0, 1.0, 0.4 * shine * flicker);
-        sprite.custom_size = Some(Vec2::splat(lamp.z * 2.0));
-        transform.translation = lamp.truncate().extend(GLOW_LAYER);
     }
 }
 

@@ -4,7 +4,7 @@ use bevy::{prelude::*, sprite::Anchor};
 
 use super::{Bench, Held};
 use crate::{
-    Mode,
+    Eye, Mode,
     controls::Control,
     fx::{Fx, Puff},
     games::{
@@ -37,7 +37,7 @@ pub fn plugin(app: &mut App) {
         .add_systems(Update, (steam, show).chain().run_if(in_state(Mode::Steam)));
 }
 
-fn enter(mut commands: Commands, ui: Ui, milky: Res<Milky>, camera: Single<Entity, With<Camera2d>>) {
+fn enter(mut commands: Commands, ui: Ui, milky: Res<Milky>, camera: Single<Entity, With<Eye>>) {
     open_overlay(&mut commands, *camera, Mode::Steam).with_children(|scene| {
         scene.spawn((ui.sheets.still("steam_scene", 0), Transform::from_xyz(0.0, 0.0, 0.5)));
         scene.spawn((Jug(100.0), ui.sheets.still("milk_big", 0), Anchor::TOP_LEFT, at(LEFT, 100.0, 1.0))).with_child((

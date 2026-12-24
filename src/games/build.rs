@@ -11,7 +11,7 @@ use super::{
     scene::{Remarks, footer, stage, turned},
 };
 use crate::{
-    Mode, Play,
+    Eye, Mode, Play,
     controls::{Control, Controls},
     fx::{Fx, Puff},
     list::List,
@@ -113,7 +113,7 @@ fn nail_at(i: usize) -> Vec2 {
     Vec2::new((i as f32 - (NAILS - 1) as f32 / 2.0) * NAIL_GAP, NAIL_LINE)
 }
 
-fn enter(mut commands: Commands, ui: Ui, camera: Single<Entity, With<Camera2d>>) {
+fn enter(mut commands: Commands, ui: Ui, camera: Single<Entity, With<Eye>>) {
     open_overlay(&mut commands, *camera, Mode::Hammer).with_children(|scene| {
         scene.spawn((ui.sheets.still("bench_scene", 0), Transform::from_xyz(0.0, 0.0, 0.5)));
         for i in 0..NAILS {
@@ -128,7 +128,7 @@ fn hammer(
     time: Res<Time>,
     button: Button,
     ui: Ui,
-    view: Single<&GlobalTransform, With<Camera2d>>,
+    view: Single<&GlobalTransform, With<Eye>>,
     mut work: ResMut<Work>,
     mut play: ResMut<Play>,
     mut remarks: Remarks,

@@ -11,7 +11,7 @@ use bevy::{
 };
 
 use crate::{
-    Mode, VIEW,
+    Eye, Mode, VIEW,
     controls::{Control, Controls},
     ui::{CREAM, INK, Ui, set_text},
 };
@@ -105,7 +105,7 @@ pub struct Hands<'w, 's> {
     pub keys: Res<'w, Controls>,
     motion: Res<'w, AccumulatedMouseMotion>,
     window: Single<'w, 's, &'static Window, With<PrimaryWindow>>,
-    camera: Single<'w, 's, (&'static Camera, &'static GlobalTransform)>,
+    camera: Single<'w, 's, (&'static Camera, &'static GlobalTransform), With<Eye>>,
 }
 
 impl Hands<'_, '_> {

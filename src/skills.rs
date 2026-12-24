@@ -164,7 +164,7 @@ fn open(
     play: Res<Play>,
     map: Res<Map>,
     player: Single<&Player>,
-    camera: Single<Entity, With<Camera2d>>,
+    camera: Single<Entity, With<crate::Eye>>,
     night: Option<Res<Night>>,
     mut images: ResMut<Assets<Image>>,
     mut eye: ResMut<Eye>,
@@ -457,13 +457,14 @@ fn redraw(
         if scale < CLOSE_ENOUGH {
             return;
         }
+        let ripe = eye.may_grow() && play.skills.points(which) > 0;
         for (i, node) in tree.nodes.iter().enumerate() {
             let size = match node.size {
                 Size::Bud => ["bud_shut", "bud_open", "bud_full"],
                 Size::Blossom => ["blossom_shut", "blossom_open", "blossom_full"],
                 Size::Lantern => ["lantern_shut", "lantern_open", "lantern_full"],
             };
-            let state = if taken.contains(&node.id) { 2 } else { tree.can_take(i, taken) as usize };
+            let state = if taken.contains(&node.id) { 2 } else { (ripe && tree.can_take(i, taken)) as usize };
             let feet = Vec2::from(node.at) + Vec2::new(0.0, 13.0 / scale);
             crown.spawn((sheets.looping_from("growth", size[state], i as f32 * 0.31), on(feet, 5.0)));
             if state == 2 {
@@ -560,8 +561,8 @@ fn verdict(eye: &Eye, play: &Play, taken: &BTreeSet<u16>) -> (String, bool) {
     let points = play.skills.points(eye.which) as usize;
     let cost = if steps == 1 { "1 point".to_string() } else { format!("{steps} points along the lights") };
     match () {
-        _ if !eye.may_grow() => (format!("{cost}. The great tree only grows at the six stones."), false),
-        _ if steps == 1 && points > 0 => ("E: let it grow (1 point)".into(), true),
+        _ if !eye.may_grow() => ("Not from here. Walk to the six stones and press E there.".into(), false),
+        _ if steps == 1 && points > 0 => ("E or click: let it grow (1 point)".into(), true),
         _ if points == 0 => (format!("{cost}. You have none left."), false),
         _ if points < steps => (format!("{cost}. You have {points}."), false),
         _ => (format!("{cost}. Start where they begin."), false),
@@ -626,7 +627,8 @@ fn write(
         }
         let (text, good) = verdict(&eye, &play, taken);
         let color = if good { Color::srgb_u8(0x2f, 0x6b, 0x3a) } else { RUST };
-        card.spawn((ui.text(text, 24.0, color), Node { margin: px(8).top(), ..default() }));
+        let sign = Node { margin: px(8).top(), padding: UiRect::axes(px(12), px(6)), ..default() };
+        card.spawn((sign, BackgroundColor(color))).with_child(ui.text(text, 24.0, CREAM));
     });
 
     commands.entity(*header).despawn_children().with_children(|header| {
@@ -646,6 +648,7 @@ fn write(
         let left = match points {
             _ if full => "Everything here has grown.".into(),
             0 => format!("{} of {} to the next point", level.done, level.step),
+            _ if !eye.may_grow() => format!("{points} to spend at the six stones"),
             1 => "1 point to spend".into(),
             n => format!("{n} points to spend"),
         };
@@ -655,7 +658,7 @@ fn write(
             Which::Great if eye.near => "It grows from everything you live through. The stones are listening.".into(),
             Which::Great => {
                 let way = Map::bearing(player.at, map.spot(SpotKind::Stones, 0).at());
-                format!("It grows from everything you live through, but only at the six stones, {way} of here.")
+                format!("You can only spend its points at the six stones, {way} of here. The small trees below grow anywhere.")
             }
         };
         header.spawn(ui.text(how, 22.0, SOFT));

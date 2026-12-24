@@ -5,18 +5,18 @@
    "frame": {
     "x": 0,
     "y": 0,
-    "w": 36,
-    "h": 48
+    "w": 72,
+    "h": 96
    },
    "duration": 1000
   },
   {
    "filename": "cairn 1.aseprite",
    "frame": {
-    "x": 36,
+    "x": 72,
     "y": 0,
-    "w": 36,
-    "h": 48
+    "w": 72,
+    "h": 96
    },
    "duration": 1000
   }
@@ -24,10 +24,10 @@
  "meta": {
   "image": "cairn.png",
   "size": {
-   "w": 72,
-   "h": 48
+   "w": 144,
+   "h": 96
   },
-  "scale": "1",
+  "scale": "2",
   "frameTags": [
    {
     "name": "stones",

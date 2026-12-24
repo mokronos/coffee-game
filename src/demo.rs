@@ -90,6 +90,7 @@ pub fn plugin(app: &mut App) {
         "paper" => paper(),
         "festival" => festival(),
         "areas" => areas(),
+        "light" => light(),
         "growth" => growth(),
         "belts" => belts(),
         "pack" => pack(),
@@ -606,6 +607,21 @@ fn areas() -> Vec<Step> {
         steps.extend([hour(21.5), act(move |w| put(w, Vec2::new(x, y))), wait(1.4), shot(name)]);
     }
     steps.extend([tap(Control::Map), until(Mode::Chart), wait(0.8), shot("areas_chart"), wait(0.4)]);
+    steps
+}
+
+/// The same places in the light of different hours.
+fn light() -> Vec<Step> {
+    let mut steps = after_start(vec![]);
+    let scenes = [
+        ("cafe", 1380.0, 850.0), ("river", 1860.0, 830.0), ("birches", 470.0, 950.0), ("village", 2290.0, 830.0), ("timber", 1200.0, 2250.0), ("spring", 440.0, 2220.0), ("quarry", 2220.0, 2230.0), ("orchard", 1000.0, 1640.0),
+    ];
+    for (time, at) in [("morning", 7.3), ("noon", 11.0), ("evening", 18.2), ("night", 22.0)] {
+        for (name, x, y) in scenes {
+            let name: &'static str = format!("light_{name}_{time}").leak();
+            steps.extend([hour(at), act(move |w| put(w, Vec2::new(x, y))), wait(1.5), shot(name)]);
+        }
+    }
     steps
 }
 

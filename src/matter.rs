@@ -12,7 +12,7 @@ use crate::{
     anim::{Animation, Sheets},
     fx::{Fx, Puff},
     player::Player,
-    sky::Lamp,
+    light::Lamp,
     sound::Loops,
     world::{Map, nearness, place},
 };
@@ -159,7 +159,7 @@ fn show(
         });
         if thing.burning && now.flames.is_none() {
             let flames = commands.spawn((sheets.looping_from("flare", "burn", thing.id as f32 * 0.13), Transform::from_xyz(0.0, -2.0, 0.02))).id();
-            commands.entity(now.entity).add_child(flames).insert(Lamp(46.0));
+            commands.entity(now.entity).add_child(flames).insert(Lamp { radius: 46.0, height: 10.0 });
             now.flames = Some(flames);
         } else if !thing.burning
             && let Some(flames) = now.flames.take()
@@ -204,7 +204,7 @@ fn campfires(mut commands: Commands, play: Res<Play>, map: Res<Map>, mut fires: 
         let Ok((mut animation, shines)) = fires.get_mut(placed.entity) else { continue };
         if lit != shines {
             let mut fire = commands.entity(placed.entity);
-            if lit { fire.insert(Lamp(80.0)) } else { fire.remove::<Lamp>() };
+            if lit { fire.insert(Lamp { radius: 80.0, height: 14.0 }) } else { fire.remove::<Lamp>() };
         }
         if (animation.tag() == "fire") != lit {
             animation.play(if lit { "fire" } else { "cold" });

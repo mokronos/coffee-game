@@ -9,7 +9,7 @@ use coffee_sim::{
 
 use super::{Bench, Held, ground_color};
 use crate::{
-    Mode, Play,
+    Eye, Mode, Play,
     controls::Control,
     fx::{Fx, Puff},
     games::{
@@ -55,7 +55,7 @@ fn bags(play: &Play) -> Vec<Beans> {
     play.pantry.stacks(|f| matches!(f, Form::Roasted(_) | Form::Cherry | Form::Unripe))
 }
 
-fn enter(mut commands: Commands, ui: Ui, play: Res<Play>, glass: Res<Glass>, camera: Single<Entity, With<Camera2d>>, mut sack: ResMut<Sack>) {
+fn enter(mut commands: Commands, ui: Ui, play: Res<Play>, glass: Res<Glass>, camera: Single<Entity, With<Eye>>, mut sack: ResMut<Sack>) {
     sack.bags = bags(&play);
     sack.row = sack.row.min(sack.bags.len().saturating_sub(1));
     open_overlay(&mut commands, *camera, Mode::Grind).with_children(|scene| {

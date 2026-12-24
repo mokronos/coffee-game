@@ -13,7 +13,7 @@ use crate::{
     fx::Dice,
     player::{Focus, Player},
     save,
-    sky::Moment,
+    light::Moment,
     sound::Sounds,
     talk::Typed,
     ui::{CREAM, INK, SOFT, Ui},

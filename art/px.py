@@ -136,3 +136,9 @@ def steam(c, x, y, height, t, seed=0.0, color="fffaea", width=2):
         w = width if 0.12 < k < 0.72 else 1
         for d in range(w):
             c.px(int(round(sx)) + d, y - i, color, alpha if d == 0 else int(alpha * 0.6))
+
+
+def pack(right, up, height):
+    """Which way pixels face and how high they are, as the light reads it. relief.py explains the channels."""
+    byte = lambda v: np.clip(np.round(v * 127 + 128), 0, 255).astype(np.uint8)
+    return np.dstack([byte(right), byte(up), np.clip(np.round(height), 0, 255).astype(np.uint8), np.full(right.shape, 255, np.uint8)])

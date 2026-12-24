@@ -929,8 +929,9 @@ def preview(img, grid, out, show_grid=False):
 
     def sprite(sheet, frame):
         if (sheet, frame) not in cut:
-            w, h = sheets[sheet]["width"], sheets[sheet]["height"]
-            cut[sheet, frame] = Image.open(ROOT / "assets" / f"{sheet}.png").convert("RGBA").crop((frame * w, 0, (frame + 1) * w, h))
+            size, density = (sheets[sheet]["width"], sheets[sheet]["height"]), sheets[sheet]["density"]
+            w, h = (side * density for side in size)
+            cut[sheet, frame] = Image.open(ROOT / "assets" / f"{sheet}.png").convert("RGBA").crop((frame * w, 0, (frame + 1) * w, h)).resize(size, Image.BOX)
         return cut[sheet, frame]
 
     finds = [{"sheet": "forage", "tag": s["item"], "x": s["x"], "y": s["y"]} for s in spots if s["kind"] == "Forage"]
@@ -958,12 +959,12 @@ if __name__ == "__main__":
         print("narrow gap at", gap)
     grid = collision(ground)
     Image.fromarray(img).save(ROOT / "assets" / "ground.png")
-    lights = [[p["x"], p["y"] - 44, 58] for p in props if p["sheet"] == "lantern"]
+    lights = [[p["x"], p["y"] - 44, 58, 44] for p in props if p["sheet"] == "lantern"]
     cx, cy = CAFE
-    lights += [[cx - 121, cy - 103, 54], [cx + 121, cy - 103, 54], [cx, cy + 50, 130], [303, 614, 40], [369, 614, 40], [824, 626, 48], [2200, 732, 60], [2270, 1320, 70]]
+    lights += [[cx - 121, cy - 103, 54, 60], [cx + 121, cy - 103, 54, 60], [cx, cy + 50, 130, 50], [303, 614, 40, 40], [369, 614, 40, 40], [824, 626, 48, 30], [2200, 732, 60, 40], [2270, 1320, 70, 40]]
     shine = {"stone_lantern": (24, 40), "crystal": (18, 34), "mine_mouth": (54, 56), "fairy_ring": (16, 40)}
-    lights += [[p["x"], p["y"] - shine[p["sheet"]][0], shine[p["sheet"]][1]] for p in props if p["sheet"] in shine]
-    lights += [[p["x"] + (19 if p["sheet"] != "house_green" else -19), p["y"] - 30, 36] for p in props if p["sheet"].startswith("house")]
+    lights += [[p["x"], p["y"] - shine[p["sheet"]][0], shine[p["sheet"]][1], shine[p["sheet"]][0]] for p in props if p["sheet"] in shine]
+    lights += [[p["x"] + (19 if p["sheet"] != "house_green" else -19), p["y"] - 30, 36, 30] for p in props if p["sheet"].startswith("house")]
     (ROOT / "assets" / "world.json").write_text(json.dumps({
         "width": W, "height": H, "cell": CELL, "walls": rows(grid, water, path, field),
         "props": props, "spots": spots, "lights": lights, "critters": critters,

@@ -5,7 +5,7 @@ use coffee_sim::brew::{BED, SERVER};
 
 use super::{Bench, Held, ground_color};
 use crate::{
-    Mode,
+    Eye, Mode,
     controls::Control,
     fx::{Fx, Puff},
     games::{
@@ -38,7 +38,7 @@ pub fn plugin(app: &mut App) {
         .add_systems(Update, (water, show).chain().run_if(in_state(Mode::Drip)));
 }
 
-fn enter(mut commands: Commands, ui: Ui, bed: Res<Bed>, camera: Single<Entity, With<Camera2d>>) {
+fn enter(mut commands: Commands, ui: Ui, bed: Res<Bed>, camera: Single<Entity, With<Eye>>) {
     open_overlay(&mut commands, *camera, Mode::Drip).with_children(|scene| {
         scene.spawn((ui.sheets.still("filter_scene", 0), Transform::from_xyz(0.0, 0.0, 0.5)));
         scene.spawn((Sprite::from_image(bed.0.clone()), Transform::from_xyz(0.0, 0.0, 1.0)));

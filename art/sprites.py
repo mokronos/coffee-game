@@ -313,13 +313,6 @@ def _plant(stage, sway=0.0, fruit="red"):
     return c
 
 
-def coffee_plant():
-    return {
-        "grow": (1.5, [_plant(s) for s in range(5)]),
-        "sway": (WIND, [_plant(4, f / 3 - 1) for f in range(7)]),
-    }
-
-
 # --- drum roaster ----------------------------------------------------------
 
 def _bean(c, x, y, i):
@@ -570,7 +563,6 @@ def cafe_corner():
 
 HEROES = {
     "espresso_machine": espresso_machine,
-    "coffee_plant": coffee_plant,
     "roaster": roaster,
     "latte": latte,
     "cafe_corner": cafe_corner,

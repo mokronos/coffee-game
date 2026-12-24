@@ -4,7 +4,7 @@ use bevy::{input::mouse::AccumulatedMouseMotion, prelude::*, window::PrimaryWind
 use coffee_sim::decor::{self, COLORS, GROUNDS, Misfit, Piece};
 
 use crate::{
-    Mode, Play,
+    Eye, Mode, Play,
     controls::{Control, Controls},
     fx::{Fx, Puff},
     games::portrait,
@@ -71,7 +71,7 @@ fn aim(
     controls: Res<Controls>,
     motion: Res<AccumulatedMouseMotion>,
     window: Single<&Window, With<PrimaryWindow>>,
-    camera: Single<(&Camera, &GlobalTransform)>,
+    camera: Single<(&Camera, &GlobalTransform), With<Eye>>,
     time: Res<Time>,
     mut state: ResMut<Decorating>,
     mut focus: ResMut<Focus>,

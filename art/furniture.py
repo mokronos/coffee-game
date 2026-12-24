@@ -173,25 +173,6 @@ def planter():
     return tags
 
 
-def hedge():
-    tags = {}
-    for color, bits in (("red", "red3"), ("teal", None), ("blue", "9d8fe0"), ("gold", "gold3")):
-        frames = []
-        for f in range(4):
-            c = Canvas(40, 34)
-            _shadow(c, 20, 30, 18, 3)
-            s = round(math.sin(TAU * f / 4) * 0.6)
-            _canopy(c, [(8 + s, 21, 8), (20, 21, 9), (32 + s, 21, 8), (13 + s, 13, 8), (27 + s, 13, 8)], "leaf", 7)
-            if bits:
-                rnd = random.Random(2)
-                for _ in range(11):
-                    x, y = 5 + rnd.randrange(30), 7 + rnd.randrange(18)
-                    c.rect(x + s, y, 2, 2, bits); c.px(x + s, y, "fffaea")
-            frames.append(c)
-        tags[color] = (3, frames)
-    return tags
-
-
 def lamp():
     tags = {}
     for color in COLORS:
@@ -368,5 +349,5 @@ def potted_plant():
 
 FURNITURE = {
     "chair": chair, "stool": stool, "bench": bench, "table": round_table, "square_table": square_table, "barrel_table": barrel_table, "parasol": parasol, "rug": rug, "planter": planter,
-    "hedge": hedge, "lamp": lamp, "bookshelf": bookshelf, "bird_bath": bird_bath, "phonograph": phonograph, "potted_plant": potted_plant,
+    "lamp": lamp, "bookshelf": bookshelf, "bird_bath": bird_bath, "phonograph": phonograph, "potted_plant": potted_plant,
 }

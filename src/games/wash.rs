@@ -12,7 +12,7 @@ use super::{
     scene::{Hands, Remarks, at, canvas, footer, stage},
 };
 use crate::{
-    Mode, Play,
+    Eye, Mode, Play,
     controls::Control,
     fx::{Fx, Puff},
     player::Focus,
@@ -61,7 +61,7 @@ fn enter(mut commands: Commands, time: Res<Time>, play: Res<Play>, map: Res<Map>
     commands.insert_resource(Washing { mill, variety: stack.variety, gate: 0.0, quiet: 0.0, spray: 0.0 });
 }
 
-fn open(mut commands: Commands, ui: Ui, stream: Res<Stream>, camera: Single<Entity, With<Camera2d>>) {
+fn open(mut commands: Commands, ui: Ui, stream: Res<Stream>, camera: Single<Entity, With<Eye>>) {
     open_overlay(&mut commands, *camera, Mode::Wash).with_children(|scene| {
         scene.spawn((ui.sheets.still("wash_scene", 0), Transform::from_xyz(0.0, 0.0, 0.5)));
         scene.spawn((Part::Wheel, ui.sheets.still("wash_wheel", 0), at(WHEEL[0] + 0.5, WHEEL[1] + 0.5, 1.0)));

@@ -5,68 +5,68 @@
    "frame": {
     "x": 0,
     "y": 0,
-    "w": 116,
-    "h": 116
+    "w": 232,
+    "h": 232
    },
    "duration": 0
   },
   {
    "filename": "hollow_oak 1.aseprite",
    "frame": {
-    "x": 116,
+    "x": 232,
     "y": 0,
-    "w": 116,
-    "h": 116
+    "w": 232,
+    "h": 232
    },
    "duration": 0
   },
   {
    "filename": "hollow_oak 2.aseprite",
    "frame": {
-    "x": 232,
+    "x": 464,
     "y": 0,
-    "w": 116,
-    "h": 116
+    "w": 232,
+    "h": 232
    },
    "duration": 0
   },
   {
    "filename": "hollow_oak 3.aseprite",
    "frame": {
-    "x": 348,
+    "x": 696,
     "y": 0,
-    "w": 116,
-    "h": 116
+    "w": 232,
+    "h": 232
    },
    "duration": 0
   },
   {
    "filename": "hollow_oak 4.aseprite",
    "frame": {
-    "x": 464,
+    "x": 928,
     "y": 0,
-    "w": 116,
-    "h": 116
+    "w": 232,
+    "h": 232
    },
    "duration": 0
   },
   {
    "filename": "hollow_oak 5.aseprite",
    "frame": {
-    "x": 580,
+    "x": 1160,
     "y": 0,
-    "w": 116,
-    "h": 116
+    "w": 232,
+    "h": 232
    },
    "duration": 0
   },
   {
    "filename": "hollow_oak 6.aseprite",
    "frame": {
-    "x": 696,
+    "x": 1392,
     "y": 0,
-    "w": 116,
-    "h": 116
+    "w": 232,
+    "h": 232
    },
    "duration": 0
   }
@@ -74,10 +74,10 @@
  "meta": {
   "image": "hollow_oak.png",
   "size": {
-   "w": 812,
-   "h": 116
+   "w": 1624,
+   "h": 232
   },
-  "scale": "1",
+  "scale": "2",
   "frameTags": [
    {
     "name": "sway",

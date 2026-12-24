@@ -26,18 +26,7 @@ def _canopy(c, blobs, pal, seed, rim=None):
     c.blit(layer.outline(rim or f"{pal}0"))
 
 
-def _trunk(c, x, top, base, w):
-    for y in range(top, base + 1):
-        k = (y - top) / max(1, base - top)
-        half = w / 2 + 2.4 * max(0, k - 0.72) / 0.28
-        for i in range(int(-half), int(half) + 1):
-            c.px(x + i, y, "wood1" if i > half * 0.35 else "wood3" if i < -half * 0.4 else "wood2")
-        if y % 5 == 0:
-            c.px(x, y, "wood0")
-    c.px(x + 1, top + 6, "wood0"); c.px(x + 2, top + 6, "wood0")
-
-
-def _shadow(c, cx, cy, rx, ry, alpha=80):
+def _shadow(c, cx, cy, rx, ry, alpha=34):
     s = Canvas(c.w, c.h)
     s.ellipse(cx, cy, rx, ry, "1c2a3a")
     s.a[s.a[:, :, 3] > 0, 3] = alpha
@@ -47,129 +36,6 @@ def _shadow(c, cx, cy, rx, ry, alpha=80):
 def bent(draw, frames=7):
     """Pictures from bent all the way to the left to all the way to the right. The game picks one for the wind of the moment."""
     return WIND, [draw(math.pi * (f / (frames - 1) - 0.5)) for f in range(frames)]
-
-
-def broadleaf(pal, seed):
-    def frame(t):
-        c = Canvas(72, 88)
-        _shadow(c, 36, 82, 21, 5)
-        t1 = Canvas(72, 88)
-        _trunk(t1, 36, 46, 82, 7)
-        t1.line(36, 58, 24, 46, "wood2"); t1.line(37, 60, 49, 48, "wood1")
-        c.blit(t1.outline())
-        rnd = random.Random(seed)
-        blobs = [(36, 22, 15), (22, 30, 14), (50, 30, 14), (36, 36, 17), (17, 44, 12), (55, 44, 12), (28, 50, 12), (45, 51, 12)]
-        moved = []
-        for i, (x, y, r) in enumerate(blobs):
-            x += rnd.randint(-2, 2); y += rnd.randint(-2, 2)
-            sway = math.sin(t + i * 0.7) * (1.5 - y / 60)
-            moved.append((round(x + sway), round(y + 0.6 * math.sin(t + i * 1.9)), r))
-        _canopy(c, moved, pal, seed)
-        return c
-    return lambda: {"sway": bent(frame)}
-
-
-def pine():
-    def frame(t):
-        c = Canvas(56, 100)
-        _shadow(c, 28, 94, 16, 4)
-        tr = Canvas(56, 100)
-        _trunk(tr, 28, 74, 94, 5)
-        c.blit(tr.outline())
-        tiers = [(82, 25), (68, 22), (54, 18), (40, 14), (27, 10)]
-        for i, (base, half) in enumerate(tiers):
-            l = Canvas(56, 100)
-            sway = round(math.sin(t - i * 0.5) * (0.3 + i * 0.35))
-            height = 24
-            for y in range(height):
-                k = y / (height - 1)
-                w = half * k ** 0.85
-                jag = 2.2 * abs(((y * 0.42) % 1) - 0.5) * 2
-                for x in range(int(-w - jag), int(w + jag) + 1):
-                    drop = abs(x) * 0.16
-                    v = 0.72 - 0.42 * k - 0.35 * x / max(6, half) + (0.16 if (x * 3 + y * 5) % 7 == 0 else 0)
-                    if y > height - 4 and (x + i) % 5 in (1, 2):
-                        continue
-                    l.px(28 + x + sway, base - height + y + drop, ramp("pine", max(0.17, min(0.95, v))))
-            c.blit(l.outline("pine0"))
-        return c
-    return {"sway": bent(frame)}
-
-
-def bush():
-    def frame(t):
-        c = Canvas(40, 32)
-        _shadow(c, 20, 28, 15, 3)
-        s = math.sin(t)
-        _canopy(c, [(12 + round(s), 17, 8), (28 + round(s), 17, 8), (20 + round(s * 1.2), 13, 9), (20, 21, 9)], "leaf", 5)
-        for i, (x, y) in enumerate(((12, 15), (20, 9), (27, 16), (19, 20), (31, 21), (9, 22))):
-            c.px(x + round(s), y, "bloom4"); c.px(x + 1 + round(s), y, "bloom3"); c.px(x + round(s), y + 1, "bloom2")
-        return c
-    return {"sway": bent(frame, 5)}
-
-
-def tuft():
-    out = {}
-    for name, flower in (("grass", None), ("daisy", ("fffaea", "gold2")), ("poppy", ("e5735a", "5c1a2b")), ("bell", ("9d8fe0", "fbd0d6")), ("wheat", ("efcf9f", "cf9d68"))):
-        def frame(t):
-            c = Canvas(18, 18)
-            s = math.sin(t)
-            for i, (x, h, lean) in enumerate(((5, 7, -2), (7, 10, -1), (9, 12, 0), (11, 10, 1), (13, 7, 2))):
-                if flower and i in (0, 4):
-                    h -= 2
-                for k in range(h):
-                    u = k / h
-                    c.px(x + (lean + s * 1.6) * u * u * 1.3, 16 - k, "leaf4" if u > 0.6 else "leaf3" if u > 0.25 else "leaf1")
-            if flower:
-                for x, h, lean in ((7, 10, -1), (9, 13, 0), (12, 9, 1)):
-                    fx, fy = round(x + (lean + s * 1.6) * 1.3), 16 - h
-                    for dx, dy in ((0, -1), (-1, 0), (1, 0), (0, 1)):
-                        c.px(fx + dx, fy + dy, flower[0])
-                    c.px(fx, fy, flower[1])
-            return c
-        out[name] = bent(frame, 5)
-    return out
-
-
-def reeds():
-    def frame(t):
-        c = Canvas(24, 32)
-        s = math.sin(t)
-        for i, (x, h) in enumerate(((4, 16), (7, 23), (11, 27), (14, 20), (18, 24), (20, 14))):
-            lean = (i - 2.5) * 0.6 + s * 2
-            for k in range(h):
-                c.px(x + lean * (k / h) ** 2, 30 - k, "leaf3" if k > h * 0.4 else "leaf1")
-            if h > 19:
-                tx = x + lean
-                for k in range(6):
-                    c.px(tx, 30 - h + k, "wood2"); c.px(tx + 1, 30 - h + k, "wood1")
-        return c
-    return {"sway": bent(frame, 5)}
-
-
-def rock():
-    out = []
-    for w, h, seed in ((22, 15, 1), (34, 22, 2), (16, 11, 3)):
-        c = Canvas(40, 28)
-        cx, cy = 20, 25 - h // 2
-        _shadow(c, 20, 25, w / 2 + 2, 3)
-        rnd = random.Random(seed)
-        bumps = [rnd.uniform(0.86, 1.04) for _ in range(9)]
-        l = Canvas(40, 28)
-        for y in range(28):
-            for x in range(40):
-                nx, ny = (x - cx) / (w / 2), (y - cy) / (h / 2)
-                a = (math.atan2(ny, nx) / TAU + 0.5) * 9
-                r = bumps[int(a) % 9] * (1 - a % 1) + bumps[(int(a) + 1) % 9] * (a % 1)
-                if math.hypot(nx, ny) < r:
-                    facet = 0.12 if nx + ny * 0.4 < -0.1 else -0.12 if nx > 0.3 else 0
-                    l.px(x, y, ramp("stone", max(0.2, min(0.95, 0.52 - 0.42 * ny - 0.12 * nx + facet))))
-        for i in range(3):
-            l.px(cx - 4 + i, cy + 2 + i, "stone1")
-        for i in range(w // 3):
-            l.px(cx - w // 4 + i, cy - h // 2 + 2 + (i % 2), "leaf3")
-        out.append(c.blit(l.outline("stone0")))
-    return {"rocks": (1, out)}
 
 
 def mushrooms():
@@ -360,30 +226,8 @@ def cloud_shadow():
     return {"shadow": (1, [c])}
 
 
-def wild_coffee():
-    from sprites import _cherry, _leaf
-    frames = []
-    for f in range(8):
-        c = Canvas(40, 40)
-        s = math.sin(TAU * f / 8)
-        _shadow(c, 20, 36, 11, 3)
-        for k, (ang, ln) in enumerate(((-160, 14), (-20, 14), (-130, 15), (-50, 15), (-95, 15), (165, 11), (15, 11))):
-            _leaf(c, 20, 30, math.radians(ang + s * 4), ln, 3.6, -1 if k > 4 else 0)
-        for x, y in ((14, 24), (24, 22), (19, 17), (28, 28)):
-            _cherry(c, x + round(s * 0.7), y, "gold")
-        for i in range(3):
-            k = (f / 8 + i / 3) % 1
-            c.px(10 + i * 10, 26 - 22 * k, "ffe58a", int(255 * (1 - k)))
-        frames.append(c)
-    empty = Canvas(40, 40)
-    _shadow(empty, 20, 36, 9, 3)
-    _leaf(empty, 20, 34, math.radians(-150), 9, 2.6, -1); _leaf(empty, 20, 34, math.radians(-30), 9, 2.6, -1); _leaf(empty, 20, 34, math.radians(-90), 8, 2.4, 0)
-    return {"ripe": (6, frames), "picked": (1, [empty])}
-
-
 NATURE = {
-    "oak": broadleaf("leaf", 1), "birch": broadleaf("leaf", 9), "blossom": broadleaf("bloom", 4), "maple": broadleaf("amber", 6),
-    "pine": pine, "bush": bush, "tuft": tuft, "reeds": reeds, "rock": rock, "mushrooms": mushrooms, "lily": lily,
+    "mushrooms": mushrooms, "lily": lily,
     "ripple": ripple, "waterfall": waterfall, "butterfly": butterfly, "bird": bird, "hen": hen, "duck": duck, "fog": fog,
-    "cloud_shadow": cloud_shadow, "wild_coffee": wild_coffee,
+    "cloud_shadow": cloud_shadow,
 }

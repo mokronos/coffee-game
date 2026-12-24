@@ -10,7 +10,7 @@ use coffee_sim::{
 };
 
 use crate::{
-    Mode, Play,
+    Eye, Mode, Play,
     controls::{Control, Controls},
     fx::{Fx, Puff},
     games::scene::{Hands, at},
@@ -105,7 +105,7 @@ pub fn plugin(app: &mut App) {
         .add_systems(OnExit(Mode::World), |mut pack: ResMut<Backpack>| pack.bag.let_go());
 }
 
-fn build(mut commands: Commands, ui: Ui, play: Res<Play>, camera: Single<Entity, With<Camera2d>>) {
+fn build(mut commands: Commands, ui: Ui, play: Res<Play>, camera: Single<Entity, With<Eye>>) {
     let frame = play.gear(Part::Frame);
     commands.insert_resource(Backpack { bag: Bag::new(frame, &play.pack), frame, open: false, linger: 0.0, shown: 0.0, next: 0.0, full: None, unwanted: Vec::new(), under_mouse: false, speed: Vec2::ZERO });
     commands.spawn((Panel, ChildOf(*camera), Transform::from_xyz(0.0, 0.0, GLOW_LAYER + 40.0), Visibility::Hidden));
@@ -236,7 +236,7 @@ fn throw(controls: Res<Controls>, map: Res<Map>, player: Single<&Player>, mut pa
 }
 
 /// The mouse takes hold of things in the pack and lays them somewhere else, or throws them out.
-fn hands_in(hands: Hands, map: Res<Map>, player: Single<&Player>, camera: Single<&Transform, With<Camera2d>>, mut pack: ResMut<Backpack>, mut play: ResMut<Play>, mut airborne: ResMut<Airborne>, mut fx: Fx) {
+fn hands_in(hands: Hands, map: Res<Map>, player: Single<&Player>, camera: Single<&Transform, With<Eye>>, mut pack: ResMut<Backpack>, mut play: ResMut<Play>, mut airborne: ResMut<Airborne>, mut fx: Fx) {
     let Some(pointer) = hands.pointer().filter(|_| pack.shown > 0.5 && pack.bag.holds(&play.pack)) else {
         pack.under_mouse = false;
         return;

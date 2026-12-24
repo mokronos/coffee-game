@@ -5,68 +5,68 @@
    "frame": {
     "x": 0,
     "y": 0,
-    "w": 56,
-    "h": 100
+    "w": 112,
+    "h": 200
    },
    "duration": 0
   },
   {
    "filename": "pine 1.aseprite",
    "frame": {
-    "x": 56,
+    "x": 112,
     "y": 0,
-    "w": 56,
-    "h": 100
+    "w": 112,
+    "h": 200
    },
    "duration": 0
   },
   {
    "filename": "pine 2.aseprite",
    "frame": {
-    "x": 112,
+    "x": 224,
     "y": 0,
-    "w": 56,
-    "h": 100
+    "w": 112,
+    "h": 200
    },
    "duration": 0
   },
   {
    "filename": "pine 3.aseprite",
    "frame": {
-    "x": 168,
+    "x": 336,
     "y": 0,
-    "w": 56,
-    "h": 100
+    "w": 112,
+    "h": 200
    },
    "duration": 0
   },
   {
    "filename": "pine 4.aseprite",
    "frame": {
-    "x": 224,
+    "x": 448,
     "y": 0,
-    "w": 56,
-    "h": 100
+    "w": 112,
+    "h": 200
    },
    "duration": 0
   },
   {
    "filename": "pine 5.aseprite",
    "frame": {
-    "x": 280,
+    "x": 560,
     "y": 0,
-    "w": 56,
-    "h": 100
+    "w": 112,
+    "h": 200
    },
    "duration": 0
   },
   {
    "filename": "pine 6.aseprite",
    "frame": {
-    "x": 336,
+    "x": 672,
     "y": 0,
-    "w": 56,
-    "h": 100
+    "w": 112,
+    "h": 200
    },
    "duration": 0
   }
@@ -74,10 +74,10 @@
  "meta": {
   "image": "pine.png",
   "size": {
-   "w": 392,
-   "h": 100
+   "w": 784,
+   "h": 200
   },
-  "scale": "1",
+  "scale": "2",
   "frameTags": [
    {
     "name": "sway",

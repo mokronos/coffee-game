@@ -17,7 +17,7 @@ use crate::{
     fx::{Fx, Puff},
     games::Smithing,
     player::Player,
-    sky::Lamp,
+    light::Lamp,
     sound::{Loops, Mood},
     tools::Tools,
     touch::Placed,
@@ -33,7 +33,8 @@ struct WorldFile<'a> {
     #[serde(borrow)]
     props: Vec<Prop<'a>>,
     spots: Vec<Spot>,
-    lights: Vec<(f32, f32, f32)>,
+    /// Where they are seen, their radius, and how high they hang.
+    lights: Vec<(f32, f32, f32, f32)>,
     #[serde(borrow)]
     critters: Vec<(&'a str, f32, f32)>,
     #[serde(borrow)]
@@ -355,8 +356,8 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) 
         let transform = Transform::from_translation(place(spot.at() + Vec2::Y) + Vec3::new(6.0, 5.0, 0.0));
         commands.spawn((Shows::Page(spot.index), sheets.looping_from("paper_find", "glint", spot.index as f32 * 0.7), transform));
     }
-    for &(x, y, radius) in &world.lights {
-        commands.spawn((Lamp(radius), Transform::from_xyz(x, -y, 0.0)));
+    for &(x, y, radius, height) in &world.lights {
+        commands.spawn((Lamp { radius, height }, Transform::from_xyz(x, -y - height, 0.0)));
     }
     let vendor = world.spots.iter().find(|s| s.kind == SpotKind::Vendor).expect("the map has a vendor");
     commands.spawn((sheets.looping("basil", "idle"), Transform::from_translation(place(vendor.at()))));
@@ -413,7 +414,7 @@ fn furnish(
         commands.entity(entity).insert(Furniture);
         let at = Vec2::new(piece.x as f32, piece.y as f32);
         match piece.kind {
-            Kind::Lamp => _ = commands.spawn((Furniture, Lamp(56.0), Transform::from_xyz(at.x, 44.0 - at.y, 0.0))),
+            Kind::Lamp => _ = commands.spawn((Furniture, Lamp { radius: 56.0, height: 44.0 }, Transform::from_xyz(at.x, -at.y, 0.0))),
             Kind::Parasol => _ = commands.entity(entity).insert(Canopy { at, size: sheets.size("parasol") }),
             _ => {}
         }
@@ -493,7 +494,7 @@ fn show_state(
                     animation.play(if lit { "lit" } else { "dark" });
                 }
                 if lit && lamp.is_none() {
-                    commands.entity(entity).insert(Lamp(38.0));
+                    commands.entity(entity).insert(Lamp { radius: 38.0, height: 20.0 });
                 } else if !lit && lamp.is_some() {
                     commands.entity(entity).remove::<Lamp>();
                 }

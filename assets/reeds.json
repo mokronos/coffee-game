@@ -5,48 +5,48 @@
    "frame": {
     "x": 0,
     "y": 0,
-    "w": 24,
-    "h": 32
+    "w": 48,
+    "h": 64
    },
    "duration": 0
   },
   {
    "filename": "reeds 1.aseprite",
    "frame": {
-    "x": 24,
+    "x": 48,
     "y": 0,
-    "w": 24,
-    "h": 32
+    "w": 48,
+    "h": 64
    },
    "duration": 0
   },
   {
    "filename": "reeds 2.aseprite",
    "frame": {
-    "x": 48,
+    "x": 96,
     "y": 0,
-    "w": 24,
-    "h": 32
+    "w": 48,
+    "h": 64
    },
    "duration": 0
   },
   {
    "filename": "reeds 3.aseprite",
    "frame": {
-    "x": 72,
+    "x": 144,
     "y": 0,
-    "w": 24,
-    "h": 32
+    "w": 48,
+    "h": 64
    },
    "duration": 0
   },
   {
    "filename": "reeds 4.aseprite",
    "frame": {
-    "x": 96,
+    "x": 192,
     "y": 0,
-    "w": 24,
-    "h": 32
+    "w": 48,
+    "h": 64
    },
    "duration": 0
   }
@@ -54,10 +54,10 @@
  "meta": {
   "image": "reeds.png",
   "size": {
-   "w": 120,
-   "h": 32
+   "w": 240,
+   "h": 64
   },
-  "scale": "1",
+  "scale": "2",
   "frameTags": [
    {
     "name": "sway",

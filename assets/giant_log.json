@@ -5,8 +5,8 @@
    "frame": {
     "x": 0,
     "y": 0,
-    "w": 128,
-    "h": 52
+    "w": 256,
+    "h": 104
    },
    "duration": 1000
   }
@@ -14,10 +14,10 @@
  "meta": {
   "image": "giant_log.png",
   "size": {
-   "w": 128,
-   "h": 52
+   "w": 256,
+   "h": 104
   },
-  "scale": "1",
+  "scale": "2",
   "frameTags": [
    {
     "name": "log",

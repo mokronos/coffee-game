@@ -7,66 +7,6 @@ from px import Canvas, ramp, steam
 from town import GLOW, TAU, _beam, _planks, _shingles, _window
 
 
-def birch_tree():
-    """White bark, airy crown."""
-    def frame(t):
-        c = Canvas(64, 96)
-        _shadow(c, 32, 90, 16, 4)
-        tr = Canvas(64, 96)
-        rnd = random.Random(5)
-        for y in range(34, 91):
-            half = 2.4 + 1.4 * max(0, (y - 82) / 8)
-            for x in range(int(-half), int(half) + 1):
-                tr.px(32 + x, y, "cream4" if x < 0 else "stone5" if x < 2 else "stone3")
-        for _ in range(12):
-            y, w = 40 + rnd.randrange(46), rnd.randrange(1, 4)
-            tr.rect(30 + rnd.randrange(3), y, w, 1, "stone0")
-        tr.line(32, 54, 21, 42, "stone5"); tr.line(33, 58, 43, 45, "stone4")
-        c.blit(tr.outline("stone0"))
-        rnd = random.Random(8)
-        blobs = [(32, 16, 12), (22, 25, 11), (42, 26, 11), (31, 32, 13), (17, 38, 9), (47, 39, 9), (25, 45, 9), (40, 47, 8)]
-        moved = [(round(x + rnd.randint(-1, 1) + math.sin(t + i * 0.8) * (1.8 - y / 50)), round(y + 0.6 * math.sin(t + i * 1.7)), r) for i, (x, y, r) in enumerate(blobs)]
-        _canopy(c, moved, "birch", 12)
-        return c
-    return {"sway": bent(frame)}
-
-
-def stump():
-    c = Canvas(28, 24)
-    _shadow(c, 14, 20, 11, 3)
-    b = Canvas(28, 24)
-    for y in range(9, 20):
-        half = 7 + max(0, y - 15) * 0.5
-        for x in range(int(14 - half), int(14 + half) + 1):
-            b.px(x, y, "wood1" if (x * 3 + y) % 5 == 0 else "wood2" if x > 15 else "wood3")
-    b.ellipse(14, 9, 7.6, 3.4, "wood4"); b.ellipse(14, 9, 5, 2.2, "wood5"); b.ellipse(14, 9, 2.4, 1.1, "wood4")
-    c.blit(b.outline())
-    c.rect(5, 17, 4, 2, "leaf3"); c.rect(18, 15, 4, 2, "leaf3"); c.px(6, 16, "leaf4")
-    return {"stump": (1, [c])}
-
-
-def log():
-    c = Canvas(56, 26)
-    _shadow(c, 28, 22, 24, 3)
-    b = Canvas(56, 26)
-    for x in range(6, 48):
-        for y in range(8, 20):
-            k = (y - 8) / 12
-            b.px(x, y + (1 if x > 40 else 0), "wood4" if k < 0.18 else "wood3" if k < 0.5 else "wood2" if k < 0.8 else "wood1")
-        if x % 7 == 0:
-            b.rect(x, 10 + x % 5, 4, 1, "wood1")
-    b.ellipse(48, 14.5, 4.4, 6.2, "wood4"); b.ellipse(48, 14.5, 2.6, 4, "wood5"); b.ellipse(48, 14.5, 1.2, 2, "wood3")
-    b.rect(20, 3, 4, 6, "wood2"); b.rect(20, 3, 1, 6, "wood3")
-    c.blit(b.outline())
-    rnd = random.Random(3)
-    for i in range(16):
-        x = 8 + rnd.randrange(28)
-        c.rect(x, 8 + rnd.randrange(3), 3, 1, "leaf3" if i % 3 else "leaf4")
-    for x, y in ((14, 17), (17, 18), (30, 18)):
-        c.rect(x, y, 3, 1, "gold2"); c.px(x + 1, y + 1, "cream3")
-    return {"log": (1, [c])}
-
-
 FORAGE = ("wood", "stone", "flower", "berry", "glowcap", "clay", "kaolin")
 
 
@@ -554,7 +494,7 @@ def boat():
 
 
 VALLEY = {
-    "birch_tree": birch_tree, "stump": stump, "log": log, "forage": forage, "house_blue": house("slate", "cream3", "red", 3), "house_green": house("teal", "cream2", "amber", 4),
+    "forage": forage, "house_blue": house("slate", "cream3", "red", 3), "house_green": house("teal", "cream2", "amber", 4),
     "house_red": house("red", "cream3", "teal", 7), "fountain": fountain, "workshop": workshop, "workbench": workbench, "woodpile": woodpile, "kiln": kiln,
     "potters_wheel": potters_wheel, "pot_shelf": pot_shelf, "scarecrow": scarecrow, "hay": hay, "coop": coop, "laundry": laundry, "mailbox": mailbox, "veg_bed": veg_bed,
     "ruin": ruin, "standing_stone": standing_stone, "boat": boat,

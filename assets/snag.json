@@ -5,8 +5,8 @@
    "frame": {
     "x": 0,
     "y": 0,
-    "w": 60,
-    "h": 80
+    "w": 120,
+    "h": 160
    },
    "duration": 1000
   }
@@ -14,10 +14,10 @@
  "meta": {
   "image": "snag.png",
   "size": {
-   "w": 60,
-   "h": 80
+   "w": 120,
+   "h": 160
   },
-  "scale": "1",
+  "scale": "2",
   "frameTags": [
    {
     "name": "snag",

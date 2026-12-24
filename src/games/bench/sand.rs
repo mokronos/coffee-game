@@ -8,7 +8,7 @@ use coffee_sim::{
 
 use super::{Bench, Held, ground_color};
 use crate::{
-    Mode,
+    Eye, Mode,
     controls::Control,
     fx::{Fx, Puff},
     games::{
@@ -42,7 +42,7 @@ pub fn plugin(app: &mut App) {
         .add_systems(Update, (cook, show).chain().run_if(in_state(Mode::Sand)));
 }
 
-fn enter(mut commands: Commands, ui: Ui, brew: Res<Brew>, camera: Single<Entity, With<Camera2d>>) {
+fn enter(mut commands: Commands, ui: Ui, brew: Res<Brew>, camera: Single<Entity, With<Eye>>) {
     open_overlay(&mut commands, *camera, Mode::Sand).with_children(|scene| {
         scene.spawn((ui.sheets.still("stove_scene", 0), Transform::from_xyz(0.0, 0.0, 0.5)));
         scene.spawn((Pot, ui.sheets.still("pot_big", 0), Anchor::TOP_LEFT, at(LEFT, 78.0, 1.0))).with_child((Sprite::from_image(brew.0.clone()), Anchor::TOP_LEFT, Transform::from_xyz(0.0, 0.0, 0.1)));

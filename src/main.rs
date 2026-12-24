@@ -11,6 +11,7 @@ mod games;
 mod guests;
 mod hud;
 mod interact;
+mod light;
 mod list;
 mod matter;
 mod menu;
@@ -91,8 +92,20 @@ pub enum Mode {
     Skills,
 }
 
+impl Mode {
+    /// Whether nothing of the valley can be seen behind it.
+    pub fn hides_valley(self) -> bool {
+        use Mode::*;
+        matches!(self, Pick | Wash | Roast | Bench | Grind | Lever | Sand | Drip | Steam | Toss | Pour | Throw | Hammer | Forge | Skills)
+    }
+}
+
 #[derive(Resource, Deref, DerefMut)]
 pub struct Play(pub Game);
+
+/// The camera of the player.
+#[derive(Component)]
+pub struct Eye;
 
 fn main() {
     let mut app = App::new();
@@ -116,7 +129,7 @@ fn main() {
     .add_systems(OnExit(Mode::Night), tidy_up)
     .add_systems(Update, pass_time.run_if(in_state(Mode::World)))
     .add_plugins((anim::plugin, ui::plugin, fx::plugin, world::plugin, player::plugin, interact::plugin, guests::plugin))
-    .add_plugins((hud::plugin, menu::plugin, talk::plugin, sky::plugin, games::plugin, save::plugin))
+    .add_plugins((hud::plugin, menu::plugin, talk::plugin, sky::plugin, light::plugin, games::plugin, save::plugin))
     .add_plugins((controls::plugin, list::plugin, settings::plugin, sound::plugin, title::plugin, story::plugin, notebook::plugin, chart::plugin, decorate::plugin, skills::plugin, belts::plugin, tools::plugin, touch::plugin, prompt::plugin))
     .add_plugins((matter::plugin, bag::plugin, stream::plugin, rain::plugin))
     .add_systems(Update, fulfil.run_if(in_state(Mode::World)));
@@ -133,6 +146,7 @@ fn graphics() -> RenderPlugin {
 
 fn setup(mut commands: Commands) {
     commands.spawn((
+        Eye,
         Camera2d,
         Msaa::Off,
         Projection::Orthographic(OrthographicProjection {

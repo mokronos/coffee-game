@@ -1,6 +1,7 @@
 //! The copper pot in hot sand: push it down and it heats up, lift it and it calms down.
 
 use bevy::{prelude::*, sprite::Anchor};
+use coffee_text::tr;
 use coffee_sim::{
     beans::Form,
     brew::{Extra, POT, RISEN},
@@ -49,7 +50,7 @@ fn enter(mut commands: Commands, ui: Ui, brew: Res<Brew>, camera: Single<Entity,
         scene.spawn((Tap, rect(Color::srgb_u8(0xa9, 0xdc, 0xe6), 237.0, 0.0, 5.0, 100.0, 1.5), Visibility::Hidden));
         scene.spawn((ui.sheets.still("sand_front", 0), Anchor::TOP_LEFT, at(32.0, 170.0, 3.0)));
     });
-    stage(&mut commands, Mode::Sand).with_children(|stage| footer(stage, &ui, "Hold Space or left mouse: push it into the sand    Hold W or right mouse: water    E: pour it out    Esc: back"));
+    stage(&mut commands, Mode::Sand).with_children(|stage| footer(stage, &ui, tr!("sand-keys")));
 }
 
 fn cook(
@@ -88,7 +89,7 @@ fn cook(
         fx.shake.0 = 0.5;
         fx.puff(Puff::Soil, hands.over(LEFT + 36.0, brim + 20.0), 10.0, 14);
         fx.puff(Puff::Steam, hands.over(LEFT + 62.0, brim), 0.0, 12);
-        remarks.say("Over the edge! The sand hisses.");
+        remarks.say(tr!("sand-over"));
     }
     if foam <= RISEN && pot.foam > RISEN {
         fx.sounds.play("foam_rise");

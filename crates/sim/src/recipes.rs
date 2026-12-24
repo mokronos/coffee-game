@@ -1,5 +1,6 @@
 //! Every coffee that has a name: what makes it that coffee, where its recipe turns up, and what the page says.
 
+use coffee_text::{self as text, tr};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -75,19 +76,15 @@ pub enum Source {
 /// What is on the page.
 #[derive(Clone, Copy, Debug)]
 pub enum Page {
-    Words(&'static str),
+    Words,
     /// Drawn without a word: pictures, and how many of each.
     Drawing(&'static [(&'static str, u8)]),
 }
 
 pub struct Recipe {
     pub drink: Drink,
-    pub name: &'static str,
     pub icon: &'static str,
-    pub origin: &'static str,
     pub source: Source,
-    /// What somebody says who hands the page over.
-    pub told: &'static str,
     pub page: Page,
     pub brewer: Brewer,
     pub wants: &'static [Want],
@@ -108,12 +105,9 @@ const fn espresso_and(more: Want, another: Want) -> [Want; 5] {
 pub const RECIPES: [Recipe; 20] = [
     Recipe {
         drink: Drink::Espresso,
-        name: "Espresso",
         icon: "espresso",
-        origin: "Italy",
         source: Source::Start,
-        told: "",
-        page: Page::Words("Fine, but not dust. Two and a half spoons, pressed flat. Then lean on the lever until the needle sits in the green, and keep it there. Stop when the glass is not quite half full.\n\nIf it gushes, grind finer. If it only drips, you went too far. Everybody goes too far once."),
+        page: Page::Words,
         brewer: Brewer::Machine,
         wants: &ESPRESSO,
         worth: 8.0,
@@ -121,12 +115,9 @@ pub const RECIPES: [Recipe; 20] = [
     },
     Recipe {
         drink: Drink::Latte,
-        name: "Latte",
         icon: "latte",
-        origin: "Italy",
         source: Source::Start,
-        told: "",
-        page: Page::Words("An espresso, and then milk up to the brim. Let the wand sip a little air at the top, only until the milk has grown by a finger. Then sink it and let it spin, until the jug is almost too hot to hold.\n\nPour with a quiet hand. The picture is optional. The quiet hand isn't."),
+        page: Page::Words,
         brewer: Brewer::Machine,
         wants: &espresso_and(About(Milk, 95.0, 160.0, 35.0), About(Foam, 0.18, 0.4, 0.14)),
         worth: 12.0,
@@ -134,11 +125,8 @@ pub const RECIPES: [Recipe; 20] = [
     },
     Recipe {
         drink: Drink::Cappuccino,
-        name: "Cappuccino",
         icon: "cappuccino",
-        origin: "Italy",
         source: Source::Friend("tobi", 1),
-        told: "Do you know what I'd like one day? A latte wearing a hat. A proper hat. Half of it hat. Here, I drew it on a flour bag.",
         page: Page::Drawing(&[("do_grind_fine", 1), ("do_lever", 1), ("do_foam", 3), ("do_milk", 2)]),
         brewer: Brewer::Machine,
         wants: &espresso_and(About(Milk, 80.0, 160.0, 35.0), About(Foam, 0.5, 0.78, 0.14)),
@@ -147,12 +135,9 @@ pub const RECIPES: [Recipe; 20] = [
     },
     Recipe {
         drink: Drink::Cortado,
-        name: "Cortado",
         icon: "cortado",
-        origin: "Spain",
         source: Source::Friend("wren", 1),
-        told: "I once lived in Madrid for a winter. They cut their coffee there. Not with a knife. As much milk as coffee, no more, and hardly any clouds in it.",
-        page: Page::Words("\"Cortado\" means cut.\n\nOne part night, one part milk, the same amount of each. No clouds. If you see clouds, it's a different painting."),
+        page: Page::Words,
         brewer: Brewer::Machine,
         wants: &espresso_and(About(Milk, 26.0, 52.0, 18.0), About(Foam, 0.0, 0.18, 0.14)),
         worth: 12.0,
@@ -160,12 +145,9 @@ pub const RECIPES: [Recipe; 20] = [
     },
     Recipe {
         drink: Drink::Ristretto,
-        name: "Ristretto",
         icon: "ristretto",
-        origin: "Italy",
         source: Source::Friend("juno", 1),
-        told: "You know what's wrong with espresso? Too long! Same coffee, half the glass, stop early! Finer, maybe! I wrote it on a parcel slip, gotta go!",
-        page: Page::Words("ESPRESSO BUT FASTER!!\nsame coffee. grind = a bit finer. STOP at half of the usual. do not wait. never wait."),
+        page: Page::Words,
         brewer: Brewer::Machine,
         wants: &[About(Size, 0.0, 0.22, 0.25), About(Spoons, 2.0, 3.2, 1.0), About(Coffee, 13.0, 23.0, 7.0)],
         worth: 10.0,
@@ -173,11 +155,8 @@ pub const RECIPES: [Recipe; 20] = [
     },
     Recipe {
         drink: Drink::Americano,
-        name: "Americano",
         icon: "americano",
-        origin: "Italy, for homesick soldiers",
         source: Source::Traveller,
-        told: "My grandfather was a soldier in Italy. Their coffee was too strong for him, so he made it long. He said the trick is to do the obvious thing.",
         page: Page::Drawing(&[("do_grind_fine", 1), ("do_lever", 1), ("do_drop", 3)]),
         brewer: Brewer::Machine,
         wants: &[ESPRESSO[0], ESPRESSO[1], ESPRESSO[2], Add(Water, 2, 3)],
@@ -186,12 +165,9 @@ pub const RECIPES: [Recipe; 20] = [
     },
     Recipe {
         drink: Drink::SandCoffee,
-        name: "Sand coffee",
         icon: "sand_coffee",
-        origin: "Turkey",
         source: Source::Friend("marlo", 1),
-        told: "Knew a cook from Izmir. Made coffee in hot sand. Said the foam has to look over the edge three times. If it jumps, start again.",
-        page: Page::Words("Dust. Finer than you think. One spoon, one small cup of water, all in the pot together.\nInto the sand.\nIt comes up. Take it out. It calms down. Again.\nThree times. It must never jump, and it must never boil.\nSugar if you must. Before, not after."),
+        page: Page::Words,
         brewer: Brewer::Pot,
         wants: &[About(Size, 0.0, 0.1, 0.22), About(Spoons, 0.7, 1.5, 0.9), About(Coffee, 45.0, 85.0, 30.0), About(Rises, 3.0, 3.0, 2.2), About(Boiled, 0.0, 0.8, 4.0), Add(Sugar, 0, 2)],
         worth: 13.0,
@@ -199,12 +175,9 @@ pub const RECIPES: [Recipe; 20] = [
     },
     Recipe {
         drink: Drink::HandDrip,
-        name: "Hand drip",
         icon: "hand_drip",
-        origin: "Japan",
         source: Source::Market(35),
-        told: "",
-        page: Page::Words("The coffee is a garden.\nWater every part of it.\nSlowly, in circles, never in one place.\n\nNeither sand nor gravel. A good two spoons. Stop before the glass is full, and before you grow impatient."),
+        page: Page::Words,
         brewer: Brewer::Filter,
         wants: &[About(Size, 0.37, 0.63, 0.25), About(Spoons, 1.9, 2.8, 1.1), About(Coffee, 135.0, 180.0, 45.0)],
         worth: 14.0,
@@ -212,11 +185,8 @@ pub const RECIPES: [Recipe; 20] = [
     },
     Recipe {
         drink: Drink::IcedPhin,
-        name: "Ca phe sua da",
         icon: "iced_phin",
-        origin: "Vietnam",
         source: Source::Traveller,
-        told: "Where I'm from it's too hot for hot coffee. We drink it upside down: sweet and white below, black above, and a lot of ice. I'll draw you the glass.",
         page: Page::Drawing(&[("do_sweet_milk", 1), ("do_grind_medium", 1), ("do_spoon", 3), ("do_kettle", 1), ("do_ice", 3)]),
         brewer: Brewer::Filter,
         wants: &[First(SweetMilk), Add(SweetMilk, 1, 2), About(Size, 0.4, 0.75, 0.22), About(Spoons, 2.7, 3.9, 1.0), About(Coffee, 40.0, 85.0, 30.0), Add(Ice, 2, 4)],
@@ -225,11 +195,8 @@ pub const RECIPES: [Recipe; 20] = [
     },
     Recipe {
         drink: Drink::PulledCoffee,
-        name: "Kopi tarik",
         icon: "pulled_coffee",
-        origin: "Malaysia",
         source: Source::Market(50),
-        told: "",
         page: Page::Drawing(&[("do_grind_coarse", 1), ("do_spoon", 4), ("do_kettle", 2), ("do_sweet_milk", 2), ("do_pull", 3)]),
         brewer: Brewer::Filter,
         wants: &[About(Size, 0.6, 1.0, 0.25), About(Spoons, 3.0, 5.0, 1.0), About(Coffee, 80.0, 145.0, 35.0), Add(SweetMilk, 1, 2), About(Froth, 0.55, 1.0, 0.45)],
@@ -238,12 +205,9 @@ pub const RECIPES: [Recipe; 20] = [
     },
     Recipe {
         drink: Drink::CafeDeOlla,
-        name: "Cafe de olla",
         icon: "cafe_de_olla",
-        origin: "Mexico",
         source: Source::Friend("pia", 1),
-        told: "My aunt Rosario married a Mexican. The marriage was so-so. But his coffee, amore! From the pot, with cinnamon. Here, from my recipe tin.",
-        page: Page::Words("For cold mornings and for guests who stay too long.\n\nThe coarsest coffee you have, two spoons or three. A big pot of water. Cinnamon, one stick, maybe two, I'm not your mother. Sugar until it feels wrong, then stop.\n\nLet it bubble while you say one Ave Maria. Not the whole rosary!"),
+        page: Page::Words,
         brewer: Brewer::Pot,
         wants: &[About(Size, 0.75, 1.0, 0.25), About(Spoons, 1.8, 3.3, 1.0), About(Coffee, 120.0, 180.0, 40.0), Add(Cinnamon, 1, 2), Add(Sugar, 2, 3), About(Boiled, 3.0, 9.0, 4.0)],
         worth: 14.0,
@@ -251,12 +215,9 @@ pub const RECIPES: [Recipe; 20] = [
     },
     Recipe {
         drink: Drink::Buna,
-        name: "Buna",
         icon: "buna",
-        origin: "Ethiopia",
         source: Source::Friend("ilse", 1),
-        told: "Coffee comes from the forests of Ethiopia, dear. Wild, in the fog, like ours. They drink it there as a ceremony. I wrote down how, in ninety-one.",
-        page: Page::Words("Field note. Only the wild coffee of the cloud forest will do; the others were not invited.\nCrushed in a mortar: finer than gravel, coarser than sand. Two to three spoons in a full clay pot. One waits until it has boiled, briefly, and only once. Nothing is added. One then talks for two hours.\nThe talking appears to be part of the recipe."),
+        page: Page::Words,
         brewer: Brewer::Pot,
         wants: &[From(Variety::Cloud), About(Size, 0.37, 0.7, 0.2), About(Spoons, 1.8, 3.3, 1.0), About(Coffee, 100.0, 180.0, 40.0), About(Boiled, 0.6, 3.0, 2.5)],
         worth: 15.0,
@@ -264,12 +225,9 @@ pub const RECIPES: [Recipe; 20] = [
     },
     Recipe {
         drink: Drink::Qishr,
-        name: "Qishr",
         icon: "qishr",
-        origin: "Yemen",
         source: Source::Hidden(1),
-        told: "",
-        page: Page::Words("...the beans went to the merchants, and nobody wanted what was wrapped around them. So we boiled the red fruit itself, with a stick of cinnamon, for as long as it takes to mend a sandal strap. It is the colour of a fox. We kept that one for ourselves."),
+        page: Page::Words,
         brewer: Brewer::Pot,
         wants: &[Fruit(Form::Cherry), About(Coffee, 95.0, 180.0, 40.0), Add(Cinnamon, 1, 2), Add(Sugar, 0, 1), About(Boiled, 3.0, 11.0, 4.0)],
         worth: 13.0,
@@ -277,11 +235,8 @@ pub const RECIPES: [Recipe; 20] = [
     },
     Recipe {
         drink: Drink::Shakerato,
-        name: "Shakerato",
         icon: "shakerato",
-        origin: "Italy, in August",
         source: Source::Traveller,
-        told: "In Rimini in August, the barman throws the espresso back and forth with ice until it's a cloud. Then he winks. The wink costs extra.",
         page: Page::Drawing(&[("do_grind_fine", 1), ("do_lever", 1), ("do_sugar", 1), ("do_ice", 3), ("do_pull", 3)]),
         brewer: Brewer::Machine,
         wants: &[ESPRESSO[0], ESPRESSO[1], ESPRESSO[2], Add(Sugar, 1, 2), Add(Ice, 2, 4), About(Froth, 0.55, 1.0, 0.45)],
@@ -290,12 +245,9 @@ pub const RECIPES: [Recipe; 20] = [
     },
     Recipe {
         drink: Drink::Bombon,
-        name: "Bombon",
         icon: "bombon",
-        origin: "Valencia",
         source: Source::Traveller,
-        told: "In Valencia the coffee sits on something sweet, and you're supposed to look at it for a while before you stir. I never manage.",
-        page: Page::Words("First the sweet, then the bitter.\nNot the other way round.\nTwo colours, one small glass, and nothing else."),
+        page: Page::Words,
         brewer: Brewer::Machine,
         wants: &[First(SweetMilk), Add(SweetMilk, 1, 2), ESPRESSO[0], ESPRESSO[1], ESPRESSO[2]],
         worth: 13.0,
@@ -303,12 +255,9 @@ pub const RECIPES: [Recipe; 20] = [
     },
     Recipe {
         drink: Drink::GreenLantern,
-        name: "Green lantern",
         icon: "green_lantern",
-        origin: "This valley",
         source: Source::Hidden(1),
-        told: "",
-        page: Page::Words("Impatient, they called me, because I picked them early.\nI am the fruit before the red. Give me a flower and a warm bath, no knife, no mill.\nLeave me in the warmth for ten slow breaths. But if I ever see a bubble, I turn bitter and forget how to glow."),
+        page: Page::Words,
         brewer: Brewer::Pot,
         wants: &[Fruit(Form::Unripe), About(Coffee, 95.0, 180.0, 40.0), Add(Flower, 1, 2), About(Steeped, 6.0, 16.0, 5.0), About(Boiled, 0.0, 0.3, 1.5)],
         worth: 20.0,
@@ -316,11 +265,8 @@ pub const RECIPES: [Recipe; 20] = [
     },
     Recipe {
         drink: Drink::ForestFog,
-        name: "Forest fog",
         icon: "forest_fog",
-        origin: "This valley",
         source: Source::Hidden(1),
-        told: "",
         page: Page::Drawing(&[("do_moon", 1), ("do_glowcap", 1), ("do_grind_medium", 1), ("do_kettle", 2), ("do_foam", 3)]),
         brewer: Brewer::Filter,
         wants: &[From(Variety::Cloud), Add(Glowcap, 1, 2), About(Size, 0.37, 0.63, 0.25), About(Spoons, 1.7, 3.2, 1.0), About(Coffee, 75.0, 140.0, 35.0), About(Milk, 25.0, 90.0, 20.0), About(Foam, 0.45, 0.9, 0.2)],
@@ -329,12 +275,9 @@ pub const RECIPES: [Recipe; 20] = [
     },
     Recipe {
         drink: Drink::LanternCoffee,
-        name: "Alma's lantern coffee",
         icon: "lantern_coffee",
-        origin: "Alma's own",
         source: Source::Hidden(3),
-        told: "",
-        page: Page::Words("Berries at the bottom, two, for the sweetness of being wrong. | Ember, roasted as dark as the way home, ground to dust, and risen three times in the sand. | One flower on top. For whoever comes back."),
+        page: Page::Words,
         brewer: Brewer::Pot,
         wants: &[
             From(Variety::Ember),
@@ -353,12 +296,9 @@ pub const RECIPES: [Recipe; 20] = [
     },
     Recipe {
         drink: Drink::StillWater,
-        name: "Still water",
         icon: "still_water",
-        origin: "Kyoto, or a dream of it",
         source: Source::Friend("wren", 3),
-        told: "I drank it once and have tried to paint it ever since. You could see the bottom of the cup. You could see the bottom of everything. I don't think it can be made. Here.",
-        page: Page::Words("The wild one from the fog, hardly roasted at all.\nMore than for the garden, three spoons and a half, and as coarse as that. A small glass.\n\nIt hides nothing. One speck of dust and it is a puddle. One bad bean and it is a puddle that knows it."),
+        page: Page::Words,
         brewer: Brewer::Filter,
         wants: &[From(Variety::Cloud), Roast(RoastLevel::Light), About(Size, 0.37, 0.63, 0.2), About(Spoons, 3.2, 4.0, 0.7), About(Coffee, 95.0, 130.0, 30.0)],
         worth: 46.0,
@@ -366,12 +306,9 @@ pub const RECIPES: [Recipe; 20] = [
     },
     Recipe {
         drink: Drink::BlackHoney,
-        name: "Black honey",
         icon: "black_honey",
-        origin: "Nobody admits it",
         source: Source::Friend("marlo", 3),
-        told: "Ship's engineer made it. On the ship's boiler. Four spoons of dust, and it still ran, slow as honey. No kitchen machine holds out that long. His did.",
-        page: Page::Words("Dust. Four spoons. Pressed flat.\nThen push, and keep pushing. It comes in a thread. Do not stop when it gets heavy.\nA third of a glass.\nNeeds a boiler with long breath."),
+        page: Page::Words,
         brewer: Brewer::Machine,
         wants: &[About(Size, 0.0, 0.13, 0.12), About(Spoons, 3.5, 4.6, 0.6), About(Coffee, 26.0, 40.0, 9.0)],
         worth: 38.0,
@@ -380,6 +317,24 @@ pub const RECIPES: [Recipe; 20] = [
 ];
 
 impl Recipe {
+    pub fn name(&self) -> &'static str {
+        text::name("recipe", self.drink)
+    }
+
+    pub fn origin(&self) -> &'static str {
+        text::said("recipe", self.drink, "origin")
+    }
+
+    /// What somebody says who hands the page over.
+    pub fn told(&self) -> &'static str {
+        text::said("recipe", self.drink, "told")
+    }
+
+    /// What somebody wrote on the page.
+    pub fn words(&self) -> &'static str {
+        text::said("recipe", self.drink, "page")
+    }
+
     /// What is left of a cup when its flaws come through.
     fn shows(&self, purity: f32) -> f32 {
         purity.clamp(0.0, 1.0).powf(3.0 * self.fuss)
@@ -398,7 +353,12 @@ impl Drink {
     }
 
     pub fn name(self) -> &'static str {
-        self.recipe().map_or("House blend", |r| r.name)
+        text::name("recipe", self)
+    }
+
+    /// Under which name the first cup is remembered.
+    pub fn memory(self) -> String {
+        format!("{self:?}")
     }
 
     pub fn icon(self) -> &'static str {
@@ -410,6 +370,10 @@ impl Drink {
     }
 
     /// Coffee fruit is never roasted.
+    pub fn is_iced(self) -> bool {
+        matches!(self, Self::IcedPhin | Self::Shakerato)
+    }
+
     pub fn has_roast(self) -> bool {
         !matches!(self, Self::Qishr | Self::GreenLantern)
     }
@@ -489,8 +453,8 @@ impl Cup {
 
     /// What somebody notices who drinks it.
     pub fn taste(&self, drink: Drink) -> Vec<&'static str> {
-        let Some(coffee) = &self.coffee else { return vec!["There is no coffee in it."] };
-        let Some(recipe) = drink.recipe() else { return vec!["Nobody has a name for this yet. It is drinkable, in its own way."] };
+        let Some(coffee) = &self.coffee else { return vec![tr!("taste-empty")] };
+        let Some(recipe) = drink.recipe() else { return vec![tr!("taste-nameless")] };
         let mut notes: Vec<(f32, &str)> = recipe
             .wants
             .iter()
@@ -499,50 +463,50 @@ impl Cup {
                 let met = self.meets(want);
                 let low = self.measure(of) < lo;
                 Some((met, match (of, low) {
-                    (Size, true) => "Muddy, with a bitter edge.",
-                    (Size, false) => "Thin and a little sour, as if it had run through too easily.",
-                    (Spoons, true) => "It tastes of water that once met a bean.",
-                    (Spoons, false) => "So strong that the spoon stands up.",
-                    (Coffee, true) => "Gone in one sip.",
-                    (Coffee, false) => "Stretched too long.",
-                    (Rises, _) => "The foam on it is thin.",
-                    (Boiled, true) => "It could have bubbled longer.",
-                    (Boiled, false) => "It tastes boiled.",
-                    (Steeped, true) => "Pale. It wanted more time in the warmth.",
-                    (Steeped, false) => "Tired. It sat in the warmth too long.",
-                    (Milk, true) => "The milk hardly gets a word in.",
-                    (Milk, false) => "Mostly milk.",
-                    (Foam, true) => "Flat on top.",
-                    (Foam, false) => "More cloud than drink.",
-                    (Froth, _) => "Not much froth.",
+                    (Size, true) => tr!("taste-too-fine"),
+                    (Size, false) => tr!("taste-too-coarse"),
+                    (Spoons, true) => tr!("taste-few-spoons"),
+                    (Spoons, false) => tr!("taste-many-spoons"),
+                    (Coffee, true) => tr!("taste-short"),
+                    (Coffee, false) => tr!("taste-long"),
+                    (Rises, _) => tr!("taste-rises"),
+                    (Boiled, true) => tr!("taste-boiled-short"),
+                    (Boiled, false) => tr!("taste-boiled-long"),
+                    (Steeped, true) => tr!("taste-steeped-short"),
+                    (Steeped, false) => tr!("taste-steeped-long"),
+                    (Milk, true) => tr!("taste-little-milk"),
+                    (Milk, false) => tr!("taste-much-milk"),
+                    (Foam, true) => tr!("taste-little-foam"),
+                    (Foam, false) => tr!("taste-much-foam"),
+                    (Froth, _) => tr!("taste-froth"),
                 }))
             })
             .filter(|(met, _)| *met < 0.85)
             .collect();
         if coffee.care < 0.6 {
             notes.push((coffee.care, match coffee.brewer {
-                Brewer::Machine => "Harsh. The pressure went up and down like a goat.",
-                Brewer::Pot => "Some of it ended up in the sand.",
-                Brewer::Filter => "Half of the coffee never met the water.",
+                Brewer::Machine => tr!("taste-machine"),
+                Brewer::Pot => tr!("taste-pot"),
+                Brewer::Filter => tr!("taste-filter"),
             }));
         }
         let clear = recipe.shows(self.purity());
         if clear < 0.8 {
             notes.push((clear, if coffee.charge.even < coffee.charge.quality {
-                "Cloudy. There is dust among the grounds, and this coffee hides nothing."
+                tr!("taste-dust")
             } else {
-                "The beans have small flaws, and this coffee hides nothing."
+                tr!("taste-flaws")
             }));
         }
         if self.milk > 8.0 && self.milk_care < 0.6 {
-            notes.push((self.milk_care, "The milk is coarse, or not quite warm, or too hot."));
+            notes.push((self.milk_care, tr!("taste-coarse-milk")));
         }
         if self.lost > 0.15 {
-            notes.push((0.5, "A good part of it is on the floor."));
+            notes.push((0.5, tr!("taste-spilled")));
         }
         notes.sort_by(|a, b| a.0.total_cmp(&b.0));
         notes.truncate(2);
-        if notes.is_empty() { vec!["Everything is where it belongs."] } else { notes.into_iter().map(|n| n.1).collect() }
+        if notes.is_empty() { vec![tr!("taste-perfect")] } else { notes.into_iter().map(|n| n.1).collect() }
     }
 }
 
@@ -550,6 +514,12 @@ impl Cup {
 mod tests {
     use super::*;
     use crate::brew::{Brewed, Charge, Extras};
+
+    #[test]
+    fn whoever_shares_a_recipe_has_a_story_to_it() {
+        let shared: Vec<&Recipe> = RECIPES.iter().filter(|r| matches!(r.source, Source::Friend(..) | Source::Traveller)).collect();
+        assert!(shared.len() > 5 && shared.iter().all(|r| !r.told().is_empty()));
+    }
 
     /// A cup made exactly as the recipe wants it.
     fn ideal(recipe: &Recipe) -> Cup {
@@ -593,9 +563,9 @@ mod tests {
             let cup = ideal(recipe);
             let (drink, score) = cup.name();
             assert_eq!(drink, recipe.drink);
-            assert!(score > 0.97, "{}: {score}", recipe.name);
-            assert!(cup.volume() <= crate::brew::CUP * 1.12, "{} holds {}", recipe.name, cup.volume());
-            assert_eq!(cup.taste(drink), ["Everything is where it belongs."]);
+            assert!(score > 0.97, "{}: {score}", recipe.name());
+            assert!(cup.volume() <= crate::brew::CUP * 1.12, "{} holds {}", recipe.name(), cup.volume());
+            assert_eq!(cup.taste(drink), [tr!("taste-perfect")]);
         }
     }
 

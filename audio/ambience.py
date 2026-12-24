@@ -77,4 +77,23 @@ def amb_rain(r):
     return hiss + 0.25 * drops
 
 
-AMBIENCE = {f.__name__: f for f in (amb_meadow, amb_forest, amb_river, amb_village, amb_night, amb_cafe, amb_rain)}
+def amb_downpour(r):
+    """Rain that means it, on a roof and on leaves."""
+    seconds = 46
+    return ring(clip("downpour", 0.5, 54, 160, 4500), seconds) + 0.5 * ring(clip("downpour", 3, 54, 700, 5500), seconds)[::-1]
+
+
+def amb_wind(r):
+    """Tall trees that lean and come back. The gusts are those of the recording."""
+    seconds = 58
+    return ring(clip("wind_trees", 0.5, 67, 140, 3400), seconds)
+
+
+def amb_heat(r):
+    """Cicadas in a pine, a few trees away."""
+    seconds = 38
+    song = ring(clip("cicadas", 16, 45, 1800, 5200), seconds)
+    return 0.5 * far(r, song * drift(r, seconds, 0.1), 0.6, 1.2, 3400)
+
+
+AMBIENCE = {f.__name__: f for f in (amb_meadow, amb_forest, amb_river, amb_village, amb_night, amb_cafe, amb_rain, amb_downpour, amb_wind, amb_heat)}

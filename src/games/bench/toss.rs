@@ -1,5 +1,6 @@
 //! Pulling: coffee thrown from one tin jug into the other, as far apart as you dare.
 
+use coffee_text::tr;
 use bevy::prelude::*;
 
 use super::Bench;
@@ -42,7 +43,7 @@ fn enter(mut commands: Commands, ui: Ui, camera: Single<Entity, With<Eye>>) {
         scene.spawn((Lower, ui.sheets.still("jug_big", 0), at(240.0, BELOW, 3.0)));
         scene.spawn((Upper, ui.sheets.still("jug_big", 0), at(240.0, 120.0, 4.0)));
     });
-    stage(&mut commands, Mode::Toss).with_children(|stage| footer(stage, &ui, "Hold Space or mouse: raise and pour    A/D or mouse: move the lower jug    Let go: next throw    E: back into the cup    Esc: back"));
+    stage(&mut commands, Mode::Toss).with_children(|stage| footer(stage, &ui, tr!("toss-keys")));
 }
 
 fn throw(

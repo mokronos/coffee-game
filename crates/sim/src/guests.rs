@@ -1,5 +1,6 @@
 //! Who comes for coffee, what they like, and what they say about it.
 
+use coffee_text::{self as text, tr};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -54,9 +55,9 @@ impl Coffee {
 
     pub fn name(&self) -> String {
         if self.drink.has_roast() {
-            format!("{}, {} {}", self.drink.name(), self.variety.name(), self.roast.name())
+            tr!("cup-roasted", drink = self.drink.name(), variety = self.variety.name(), roast = self.roast.name())
         } else {
-            format!("{}, {}", self.drink.name(), self.variety.name())
+            tr!("cup-fruit", drink = self.drink.name(), variety = self.variety.name())
         }
     }
 }
@@ -143,18 +144,9 @@ pub fn judge(coffee: &Coffee, taste: &Taste, waited: f32, table: Table) -> Verdi
 
 pub struct Villager {
     pub id: &'static str,
-    pub name: &'static str,
-    pub role: &'static str,
     pub taste: Taste,
     /// Usual hour of the visit.
     pub hour: f32,
-    pub order: [&'static str; 2],
-    /// How they ask for their other drink.
-    pub other_order: &'static str,
-    /// Polite, pleased, delighted.
-    pub reactions: [&'static str; 3],
-    /// Small talk, by growing friendship.
-    pub talk: [[&'static str; 3]; 3],
 }
 
 impl Villager {
@@ -162,8 +154,31 @@ impl Villager {
         (points / 40).min(5) as usize
     }
 
+    pub fn name(&self) -> &'static str {
+        text::name("villager", self.id)
+    }
+
+    pub fn role(&self) -> &'static str {
+        text::said("villager", self.id, "role")
+    }
+
+    pub fn order(&self, rng: &mut Rng) -> &'static str {
+        rng.choose(&text::lines("villager", self.id, "order"))
+    }
+
+    /// How they ask for their other drink.
+    pub fn other_order(&self) -> &'static str {
+        text::said("villager", self.id, "other-order")
+    }
+
+    pub fn reaction(&self, mood: Mood) -> &'static str {
+        text::lines("villager", self.id, "reactions")[mood as usize]
+    }
+
+    /// Small talk, by growing friendship.
     pub fn line(&self, points: u32, rng: &mut Rng) -> &'static str {
-        rng.choose(&self.talk[(Self::friendship_level(points) / 2).min(2)])
+        let talk = ["talk-new", "talk-known", "talk-close"][(Self::friendship_level(points) / 2).min(2)];
+        rng.choose(&text::lines("villager", self.id, talk))
     }
 }
 
@@ -174,93 +189,33 @@ const fn taste(drink: Drink, other: Drink, roast: RoastLevel, favourite: Variety
 pub const VILLAGERS: [Villager; 6] = [
     Villager {
         id: "tobi",
-        name: "Tobi",
-        role: "baker who has been up since three",
         taste: taste(Drink::Latte, Drink::Cappuccino, RoastLevel::Medium, Variety::Valley, Glaze::Sun, 0.4, 0.3, 1.0),
         hour: 7.4,
-        order: ["Morning! Or is it evening? A latte, medium roast. Please.", "Big latte, medium roast. My dough is resting. I am not."],
-        other_order: "Today I feel like a hat. A cappuccino, medium roast. Tall hat.",
-        reactions: ["It's warm and it's coffee. That's two good things.", "Oh, that's nice. I can feel my eyebrows again.", "Marry this with a cinnamon roll and I'll cry. In a good way."],
-        talk: [
-            ["I've named my sourdough Gertrud. She's older than my shoes.", "If you smell burning, that's me. If you don't, also me.", "I used to sleep eight hours. I read about it once."],
-            ["I tried coffee in the bread. Tried bread in the coffee. The first one wins.", "The cat on your terrace took a croissant. We've agreed on a payment plan.", "You close when it's dark, right? That's when I put my apron on."],
-            ["You're the first person I talk to each day. Good choice on my part.", "My gran ran the bakery before me. She'd have liked your place.", "I'm thinking of taking a Sunday off. Say it slowly with me. Sunday."],
-        ],
     },
     Villager {
         id: "juno",
-        name: "Juno",
-        role: "courier, always almost late",
         taste: taste(Drink::Espresso, Drink::Ristretto, RoastLevel::Medium, Variety::Ember, Glaze::Natural, 0.0, 1.0, 1.5),
         hour: 9.0,
-        order: ["Espresso, medium, quick quick quick!", "One espresso! Medium! I'm parked in a hedge!"],
-        other_order: "The short one! Ristretto! Medium! You remember, it's faster!",
-        reactions: ["Down it goes. Next stop!", "Ha! That's got some kick. Gotta run!", "Whoa. I could deliver the MOUNTAIN right now."],
-        talk: [
-            ["Can't chat! Okay, a little chat!", "Three parcels, one bridge, no brakes.", "I know every shortcut here. Two of them are rivers."],
-            ["Someone ordered forty rubber ducks. No name on it. I have theories.", "I timed it. Your terrace is exactly nine minutes from everywhere.", "You can dash too, huh? Race you to the bridge one day."],
-            ["This is the only stop where I sit down. Don't tell the others.", "I keep your first receipt in my cap. For luck.", "One day I'll deliver something to the sea and just stay a week."],
-        ],
     },
     Villager {
         id: "ilse",
-        name: "Ilse",
-        role: "retired botanist",
         taste: taste(Drink::Espresso, Drink::Buna, RoastLevel::Light, Variety::Cloud, Glaze::Sky, 0.0, 0.0, 1.0),
         hour: 10.6,
-        order: ["An espresso, lightly roasted. One wants to taste the plant.", "Light roast, please. Espresso. I brought my own spoon."],
-        other_order: "Would you make me a buna, dear? Light roast. I have two hours for the talking.",
-        reactions: ["Hm. The plant tried its best.", "Bright. A little jasmine. Yes, very decent.", "There it is! Bergamot, and the hillside after rain. Remarkable."],
-        talk: [
-            ["Wild coffee still grows above the stairs. It likes fog and being left alone. So do I.", "Pick only the red ones, dear. Green is impatience.", "I catalogued every moss in this valley. Twice, because I enjoyed it."],
-            ["Turn your drying beans. Fermentation is a guest who won't leave.", "There's a birch by the pond I consider a colleague.", "I once crossed two varieties by accident and got tenure for it."],
-            ["I'm leaving my field notes to someone. I've been watching who waters properly.", "You remind me of my students. The good ones, who came late but came muddy.", "Sit a moment. The butterflies come at this hour."],
-        ],
     },
     Villager {
         id: "wren",
-        name: "Wren",
-        role: "painter looking for the right light",
         taste: taste(Drink::Latte, Drink::Cortado, RoastLevel::Light, Variety::Cloud, Glaze::Sky, 1.0, 0.0, 1.2),
         hour: 13.0,
-        order: ["A latte, light roast. And... surprise me on top?", "Light roast latte, please. I only drink things worth looking at."],
-        other_order: "A cortado, light roast. I'm in a half-and-half mood.",
-        reactions: ["It's a very honest brown.", "Oh, there's a shape in there. I'll let it drift a while.", "I can't drink this. I'm going to draw it first."],
-        talk: [
-            ["The river changed colour at noon. Did you see? Nobody ever sees.", "I'm painting the fog. It's mostly waiting.", "Your roof is exactly the green I mixed wrong last year."],
-            ["I sold a painting! To Marlo. It's of Marlo. Marlo doesn't know.", "Pour from higher at first, then come down low. It's the same with ink.", "I've stopped signing things. The good ones don't need it."],
-            ["I painted your terrace at dusk. You're in it, very small, carrying something.", "When I moved here I'd stopped painting. Then somebody gave me a heart in a cup.", "If you ever want a mural, I'm cheap. I work for tulips."],
-        ],
     },
     Villager {
         id: "marlo",
-        name: "Marlo",
-        role: "ferry keeper without a ferry",
         taste: taste(Drink::Espresso, Drink::SandCoffee, RoastLevel::Dark, Variety::Ember, Glaze::Natural, 0.0, 0.1, 0.8),
         hour: 15.2,
-        order: ["Espresso. Dark. Like the river in November.", "Dark one. Small cup. No flowers on it."],
-        other_order: "Sand coffee. Dark. Mind the foam.",
-        reactions: ["Wet. Hot. Fine.", "Hm. That'll hold a rope.", "...Don't tell anyone I smiled."],
-        talk: [
-            ["Used to run the ferry. Then they built the bridge. Nice bridge.", "Fish aren't biting. Suits me. I don't like fish.", "Weather's coming. It always is."],
-            ["The mill wheel squeaks on the fourth paddle. I like it. Leave it.", "Wren keeps staring at me. Think I've got something on my face.", "My boat's called Second Opinion."],
-            ["Kept the ferry bell. If you ever need it, it's yours.", "Quiet here. The good kind. You did that.", "Bought a painting. Fella in it looks like he knows a thing or two."],
-        ],
     },
     Villager {
         id: "pia",
-        name: "Pia",
-        role: "grandmother of half the valley",
         taste: taste(Drink::Latte, Drink::CafeDeOlla, RoastLevel::Dark, Variety::Ember, Glaze::Rose, 0.5, 0.2, 1.3),
         hour: 16.6,
-        order: ["A latte, dark roast, amore. Strong enough to argue with.", "Dark roast. With milk. And stand up straight, you're the boss here."],
-        other_order: "Cafe de olla, amore. Dark roast, like Rosario's husband made it. Better than him, please.",
-        reactions: ["I've had worse. At my own wedding.", "Now we're talking. Who taught you? I want to thank them.", "Mamma mia. Put this one on the wall!"],
-        talk: [
-            ["You're too thin. Everyone's too thin. Eat something.", "In my day we roasted in a pan and burned the curtains.", "Seven grandchildren and not one can make coffee. You see my hope in you."],
-            ["Juno drives like my late husband danced. All elbows.", "I play cards on Thursdays. I cheat. Everyone knows. It's a tradition.", "Dark roast isn't burnt. Burnt is burnt. You understand the difference now."],
-            ["I put you in my prayers, between the knees and the weather.", "Take my recipe tin when I'm done with it. Not yet! I'm not done.", "Come on Sunday. No excuse. There will be lasagna."],
-        ],
     },
 ];
 
@@ -311,40 +266,17 @@ impl Visitor {
     }
 
     pub fn order(&self) -> String {
-        let drink = self.taste.drink.name();
-        let roast = if self.taste.drink.has_roast() { format!(", {} roast", self.taste.roast.name()) } else { String::new() };
-        match self.temper {
-            Temper::Chatty => format!("Hi, hello, lovely place! I'd have the {drink}{roast}, if it's no trouble."),
-            Temper::Hurried => format!("{drink}{roast}. My coach leaves soon!"),
-            Temper::Generous => format!("The {drink}, please{roast}. And take your time."),
-            Temper::Picky => format!("{drink}{roast}. I'll know if it isn't."),
-            Temper::Dreamy => format!("Something pretty... {drink}, maybe{roast}?"),
-        }
+        let drink = self.taste.drink;
+        let coffee = if drink.has_roast() { tr!("order-roasted", drink = drink.name(), roast = self.taste.roast.name()) } else { drink.name().into() };
+        text::phrase(&format!("visitor-{}.order", format!("{:?}", self.temper).to_lowercase()), &[("coffee", coffee.into())])
     }
 
     pub fn reaction(&self, mood: Mood) -> &'static str {
-        match (self.temper, mood) {
-            (Temper::Hurried, Mood::Polite) => "Fine, fine, thanks, bye!",
-            (Temper::Hurried, _) => "Worth missing the coach for!",
-            (Temper::Picky, Mood::Polite) => "I've made a small note of this.",
-            (Temper::Picky, Mood::Pleased) => "Acceptable. I mean that warmly.",
-            (Temper::Picky, Mood::Delighted) => "I have no notes. That never happens.",
-            (Temper::Dreamy, Mood::Polite) => "It tastes like a Tuesday.",
-            (Temper::Dreamy, _) => "It looks like the sky this morning.",
-            (_, Mood::Polite) => "Thank you, that warmed me up.",
-            (_, Mood::Pleased) => "Lovely! Just what I needed.",
-            (_, Mood::Delighted) => "I'm telling everyone about this place!",
-        }
+        text::lines("visitor", self.temper, "reactions")[mood as usize]
     }
 
     pub fn talk(&self) -> &'static str {
-        match self.temper {
-            Temper::Chatty => "I only came to look at the waterfall, and now look at me, having a day!",
-            Temper::Hurried => "Is that clock right? Please say no.",
-            Temper::Generous => "It's good that places like this exist.",
-            Temper::Picky => "That third table wobbles. I like it anyway.",
-            Temper::Dreamy => "Do you think the cat knows it's a cat?",
-        }
+        text::said("visitor", self.temper, "talk")
     }
 }
 
@@ -353,7 +285,12 @@ pub struct Gift {
     pub who: &'static str,
     pub kind: crate::decor::Kind,
     pub color: u8,
-    pub text: &'static str,
+}
+
+impl Gift {
+    pub fn text(&self) -> &'static str {
+        text::said("villager", self.who, "gift")
+    }
 }
 
 /// Friendship level at which the gift comes.
@@ -361,16 +298,16 @@ pub const GIFT_LEVEL: usize = 2;
 
 pub const GIFTS: [Gift; 6] = {
     use crate::decor::Kind;
-    const fn gift(who: &'static str, kind: Kind, color: u8, text: &'static str) -> Gift {
-        Gift { who, kind, color, text }
+    const fn gift(who: &'static str, kind: Kind, color: u8) -> Gift {
+        Gift { who, kind, color }
     }
     [
-        gift("tobi", Kind::SquareTable, 3, "This was in the bakery's cellar. It has only seen flour. Take it, it should see people."),
-        gift("juno", Kind::Phonograph, 0, "Undeliverable! Three years in the van! It plays by itself in the curves. It's yours!"),
-        gift("ilse", Kind::PottedPlant, 1, "A cutting from my oldest plant. Don't talk to it before nine."),
-        gift("wren", Kind::Rug, 2, "I wove this when I couldn't paint. It's better than the paintings. Don't tell the paintings."),
-        gift("marlo", Kind::Lamp, 2, "Lamp from the ferry. Don't need two. Didn't need one."),
-        gift("pia", Kind::Bookshelf, 0, "A shelf, with books. The recipes in them are wrong. I have corrected them with a pencil."),
+        gift("tobi", Kind::SquareTable, 3),
+        gift("juno", Kind::Phonograph, 0),
+        gift("ilse", Kind::PottedPlant, 1),
+        gift("wren", Kind::Rug, 2),
+        gift("marlo", Kind::Lamp, 2),
+        gift("pia", Kind::Bookshelf, 0),
     ]
 };
 

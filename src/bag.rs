@@ -1,7 +1,8 @@
 //! The backpack. Things fly into it while you walk, and for as long as something happens it can be seen from the side:
 //! everything tumbles around in there for real. What does not fit falls back to the ground.
 
-use bevy::{prelude::*, sprite::Anchor};
+use bevy::{input::mouse::AccumulatedMouseScroll, prelude::*, sprite::Anchor};
+use coffee_text::tr;
 use coffee_sim::{
     gear::{Gear, Part},
     material::Material,
@@ -17,8 +18,9 @@ use crate::{
     interact::{Action, Offer},
     matter::Airborne,
     player::Player,
+    save::Opened,
     tools::Tools,
-    ui::{GOLD, SHADE, SOFT, Ui, set_text},
+    ui::{SHADE, SOFT, Ui, set_text},
     world::{GLOW_LAYER, Map, place},
 };
 
@@ -44,10 +46,10 @@ pub struct Backpack {
     /// From 0 for out of sight to 1.
     shown: f32,
     next: f32,
-    /// How full it was when this did not fit.
-    full: Option<(Material, usize)>,
-    /// Thrown away on purpose, so it stays where it is until its owner comes back for it.
+    /// Thrown away or fallen out. It stays where it is until somebody reaches for it again.
     unwanted: Vec<u32>,
+    /// What was picked up hangs from the mouse until a click lets it fall.
+    lent: bool,
     /// The mouse is over it, and not over the valley.
     pub under_mouse: bool,
     /// How fast its owner was a moment ago.
@@ -57,11 +59,6 @@ pub struct Backpack {
 impl Backpack {
     pub fn is_visible(&self) -> bool {
         self.open || self.linger > 0.0
-    }
-
-    /// Whether there may still be room for this.
-    pub fn takes(&self, play: &Play, what: Material) -> bool {
-        play.has_pocket(what) || self.full.is_none_or(|(big, count)| big != what || play.pack.len() < count)
     }
 
     /// Puts something in from above.
@@ -100,14 +97,21 @@ struct Flying {
 
 pub fn plugin(app: &mut App) {
     app.add_systems(PostStartup, build)
+        .add_observer(|_: On<Opened>, mut pack: ResMut<Backpack>| {
+            (pack.open, pack.linger, pack.lent) = (false, 0.0, false);
+            pack.unwanted.clear();
+        })
         .add_systems(Update, (carry, gather, hands_in, throw, tumble).chain().run_if(in_state(Mode::World)))
         .add_systems(Update, (fly_in, show, cloth))
-        .add_systems(OnExit(Mode::World), |mut pack: ResMut<Backpack>| pack.bag.let_go());
+        .add_systems(OnExit(Mode::World), |mut pack: ResMut<Backpack>| {
+            pack.bag.let_go();
+            pack.lent = false;
+        });
 }
 
 fn build(mut commands: Commands, ui: Ui, play: Res<Play>, camera: Single<Entity, With<Eye>>) {
     let frame = play.gear(Part::Frame);
-    commands.insert_resource(Backpack { bag: Bag::new(frame, &play.pack), frame, open: false, linger: 0.0, shown: 0.0, next: 0.0, full: None, unwanted: Vec::new(), under_mouse: false, speed: Vec2::ZERO });
+    commands.insert_resource(Backpack { bag: Bag::new(frame, &play.pack), frame, open: false, linger: 0.0, shown: 0.0, next: 0.0, unwanted: Vec::new(), lent: false, under_mouse: false, speed: Vec2::ZERO });
     commands.spawn((Panel, ChildOf(*camera), Transform::from_xyz(0.0, 0.0, GLOW_LAYER + 40.0), Visibility::Hidden));
     let line = Node { position_type: PositionType::Absolute, bottom: px(300), left: percent(50), width: px(800), margin: px(-256).left(), justify_content: JustifyContent::Center, display: Display::None, ..default() };
     commands.spawn((Note, line)).with_children(|line| {
@@ -121,7 +125,7 @@ fn carry(controls: Res<Controls>, mut pack: ResMut<Backpack>, play: Res<Play>, m
     if pack.frame != frame || !pack.bag.holds(&play.pack) {
         pack.bag = Bag::new(frame, &play.pack);
         pack.frame = frame;
-        pack.full = None;
+        pack.lent = false;
     }
     if controls.just_pressed(Control::Pack) {
         pack.open = !pack.is_visible();
@@ -133,6 +137,7 @@ fn carry(controls: Res<Controls>, mut pack: ResMut<Backpack>, play: Res<Play>, m
 fn gather(
     time: Res<Time>,
     controls: Res<Controls>,
+    hands: Hands,
     offer: Res<Offer>,
     tools: Res<Tools>,
     mut player: Single<&mut Player>,
@@ -146,18 +151,14 @@ fn gather(
     pack.unwanted.retain(|id| play.loose.iter().any(|l| l.id == *id && player.at.distance(Vec2::new(l.x, l.y)) < reach + 12.0));
     let asked = controls.pressed(Control::Use) && !tools.is_busy() && matches!(offer.action, Some(Action::PickUp(_)));
     let walks_past = follows(frame) && !tools.is_busy();
-    if !pack.bag.holds(&play.pack) || pack.next > 0.0 || pack.bag.overflows() || player.under > 0.0 || !(asked || walks_past) {
+    if !pack.bag.holds(&play.pack) || pack.next > 0.0 || pack.lent || pack.bag.overflows() || player.under > 0.0 || !(asked || walks_past) {
         return;
     }
-    let wanted = |l: &Loose| !l.is_hot() && pack.takes(&play, l.what) && (asked || !pack.unwanted.contains(&l.id));
-    let Some(thing) = play.nearest(player.at.into(), reach, wanted).copied() else {
-        if asked && controls.just_pressed(Control::Use) {
-            fx.sounds.play("dull");
-            fx.text(player.at, "No room for that", GOLD);
-            pack.linger = LINGER;
-        }
-        return;
-    };
+    if asked && controls.just_pressed(Control::Use) {
+        pack.unwanted.clear();
+    }
+    let wanted = |l: &Loose| !l.is_hot() && !pack.unwanted.contains(&l.id);
+    let Some(thing) = play.nearest(player.at.into(), reach, wanted).copied() else { return };
     let (what, from) = (thing.what, Vec2::new(thing.x, thing.y));
     let pocket = play.has_pocket(what);
     if play.lift(thing.id).is_none() {
@@ -170,6 +171,10 @@ fn gather(
     pack.next = pace;
     if pocket {
         play.pockets.push(what);
+    } else if let Some(pointer) = hands.pointer().filter(|_| pack.under_mouse) {
+        pack.bag.hand_over(what, (pointer - FLOOR).into());
+        play.pack = pack.bag.contents();
+        pack.lent = true;
     } else {
         pack.stow(&mut play, what);
     }
@@ -229,14 +234,13 @@ fn throw(controls: Res<Controls>, map: Res<Map>, player: Single<&Player>, mut pa
         },
     };
     pack.linger = LINGER;
-    pack.full = None;
     let aim = player.at + player.facing.vector() * THROW + player.velocity * 0.2;
     toss(&mut pack, &mut play, &mut airborne, &map, &player, what, aim, &mut fx);
     play.get_used_to("Throw");
 }
 
 /// The mouse takes hold of things in the pack and lays them somewhere else, or throws them out.
-fn hands_in(hands: Hands, map: Res<Map>, player: Single<&Player>, camera: Single<&Transform, With<Eye>>, mut pack: ResMut<Backpack>, mut play: ResMut<Play>, mut airborne: ResMut<Airborne>, mut fx: Fx) {
+fn hands_in(hands: Hands, scroll: Res<AccumulatedMouseScroll>, map: Res<Map>, player: Single<&Player>, camera: Single<&Transform, With<Eye>>, mut pack: ResMut<Backpack>, mut play: ResMut<Play>, mut airborne: ResMut<Airborne>, mut fx: Fx) {
     let Some(pointer) = hands.pointer().filter(|_| pack.shown > 0.5 && pack.bag.holds(&play.pack)) else {
         pack.under_mouse = false;
         return;
@@ -245,22 +249,26 @@ fn hands_in(hands: Hands, map: Res<Map>, player: Single<&Player>, camera: Single
     let (width, height) = pack.bag.room();
     let over = inside.x.abs() < width / 2.0 + 12.0 && (-height - 46.0..12.0).contains(&inside.y);
     pack.under_mouse = over || pack.bag.held().is_some();
-    if hands.clicked() && pack.bag.grab(inside.into()) {
+    if hands.clicked() && !pack.lent && pack.bag.grab(inside.into()) {
         fx.sounds.play_at("lift", 0.6, 1.1);
     }
     let Some(held) = pack.bag.held() else { return };
     pack.linger = LINGER;
     pack.bag.pull(inside.into());
-    if hands.mouse.pressed(MouseButton::Left) {
+    let turns = scroll.delta.y.signum() * (scroll.delta.y != 0.0) as u8 as f32 + (hands.keys.just_pressed(Control::Turn) || hands.mouse.just_pressed(MouseButton::Right)) as u8 as f32;
+    if turns != 0.0 {
+        pack.bag.twist(turns * std::f32::consts::FRAC_PI_4);
+    }
+    if if pack.lent { !hands.clicked() && !hands.keys.just_pressed(Control::Use) } else { hands.mouse.pressed(MouseButton::Left) } {
         return;
     }
+    pack.lent = false;
     if over {
         pack.bag.let_go();
         return;
     }
     let what = pack.bag.take_out(held);
     play.pack = pack.bag.contents();
-    pack.full = None;
     let seen = pointer - crate::VIEW / 2.0;
     let aim = Vec2::new(camera.translation.x, -camera.translation.y) + seen;
     toss(&mut pack, &mut play, &mut airborne, &map, &player, what, aim, &mut fx);
@@ -284,13 +292,11 @@ fn tumble(time: Res<Time>, player: Single<&Player>, mut pack: ResMut<Backpack>, 
         pack.bag.jostle(-change.x * 0.22, (change.y * 0.1).clamp(-12.0, 12.0));
     }
     for what in pack.bag.advance(dt) {
-        pack.full = Some((what, pack.bag.contents().len()));
         pack.linger = LINGER;
         let to = Vec2::new(player.at.x + fx.dice.0.range(-14.0, 14.0), player.at.y + fx.dice.0.range(2.0, 8.0));
         pack.part_with(&mut play, what, to);
         fx.sounds.play_at("dull", 0.7, 1.2);
         fx.puff(Puff::Dust, to, 2.0, 5);
-        fx.text(player.at, "The pack is full", GOLD);
     }
     play.pack = pack.bag.contents();
 }
@@ -313,6 +319,7 @@ fn show(
     time: Res<Time>,
     mode: Res<State<Mode>>,
     ui: Ui,
+    hands: Hands,
     play: Res<Play>,
     mut pack: ResMut<Backpack>,
     panel: Single<(Entity, &mut Transform, &mut Visibility), With<Panel>>,
@@ -336,7 +343,7 @@ fn show(
         return;
     }
     transform.translation.y = ((pack.shown - 1.0) * 130.0).round();
-    set_text(&mut words, format!("{} of {} pockets full    X: throw out what is on top    Mouse: pull out    I: close", play.pockets.len(), play.pocket_room()));
+    set_text(&mut words, tr!("keys-pack", full = play.pockets.len(), goal = play.pocket_room()));
     let contents = pack.bag.contents();
     let now: Vec<Material> = contents.iter().map(|p| p.what).collect();
     if *shown != now {
@@ -350,6 +357,7 @@ fn show(
         return;
     }
     let held = pack.bag.held();
+    let near = hands.pointer().filter(|_| pack.under_mouse).and_then(|pointer| pack.bag.at_hand((pointer - FLOOR).into()));
     for (_, packed, mut transform, mut sprite) in &mut things {
         let Some(thing) = contents.get(packed.0) else { continue };
         let layer = if held == Some(packed.0) { 5.0 } else { 2.0 };
@@ -357,7 +365,7 @@ fn show(
         if *transform != to {
             *transform = to;
         }
-        let color = if held == Some(packed.0) { Color::srgb(1.2, 1.2, 1.1) } else { Color::WHITE };
+        let color = if held.or(near) == Some(packed.0) { Color::srgb(1.2, 1.2, 1.1) } else { Color::WHITE };
         if sprite.color != color {
             sprite.color = color;
         }

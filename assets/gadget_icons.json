@@ -119,12 +119,22 @@
     "h": 32
    },
    "duration": 1000
+  },
+  {
+   "filename": "gadget_icons 12.aseprite",
+   "frame": {
+    "x": 384,
+    "y": 0,
+    "w": 32,
+    "h": 32
+   },
+   "duration": 1000
   }
  ],
  "meta": {
   "image": "gadget_icons.png",
   "size": {
-   "w": 384,
+   "w": 416,
    "h": 32
   },
   "scale": "1",
@@ -136,69 +146,75 @@
     "direction": "forward"
    },
    {
-    "name": "precise_grinder",
+    "name": "mirror",
     "from": 1,
     "to": 1,
     "direction": "forward"
    },
    {
-    "name": "second_bed",
+    "name": "precise_grinder",
     "from": 2,
     "to": 2,
     "direction": "forward"
    },
    {
-    "name": "field_row",
+    "name": "second_bed",
     "from": 3,
     "to": 3,
     "direction": "forward"
    },
    {
-    "name": "sprinkler",
+    "name": "field_row",
     "from": 4,
     "to": 4,
     "direction": "forward"
    },
    {
-    "name": "auto_rake",
+    "name": "sprinkler",
     "from": 5,
     "to": 5,
     "direction": "forward"
    },
    {
-    "name": "auto_mill",
+    "name": "auto_rake",
     "from": 6,
     "to": 6,
     "direction": "forward"
    },
    {
-    "name": "auto_roaster",
+    "name": "auto_mill",
     "from": 7,
     "to": 7,
     "direction": "forward"
    },
    {
-    "name": "pot",
+    "name": "auto_roaster",
     "from": 8,
     "to": 8,
     "direction": "forward"
    },
    {
-    "name": "filter",
+    "name": "pot",
     "from": 9,
     "to": 9,
     "direction": "forward"
    },
    {
-    "name": "jugs",
+    "name": "filter",
     "from": 10,
     "to": 10,
     "direction": "forward"
    },
    {
-    "name": "page",
+    "name": "jugs",
     "from": 11,
     "to": 11,
+    "direction": "forward"
+   },
+   {
+    "name": "page",
+    "from": 12,
+    "to": 12,
     "direction": "forward"
    }
   ]

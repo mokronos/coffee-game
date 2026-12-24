@@ -552,6 +552,17 @@ def gadget_icons():
         c.px(x, y, "water5"); c.px(x, y + 1, "water3")
     out["wide_can"] = c
 
+    # an oval looking glass with a star in it
+    c = Canvas(32, 32)
+    b = Canvas(32, 32)
+    b.rect(9, 27, 14, 3, "gold1"); b.rect(9, 27, 14, 1, "gold3"); b.ellipse(16, 14.5, 10.4, 12.8, lambda nx, ny: "gold3" if nx + ny < -0.6 else "gold2" if nx + ny < 0.6 else "gold1")
+    c.blit(b.outline())
+    c.ellipse(16, 14.5, 7.6, 10, lambda nx, ny: "water5" if abs(nx + ny + 0.5) < 0.18 else "water4" if ny < 0.2 else "water3")
+    for r in range(4):
+        for x, y in ((r, 0), (-r, 0), (0, r), (0, -r)):
+            c.px(18 + x, 15 + y, "ffffff" if r < 3 else "gold3")
+    out["mirror"] = c
+
     # the balance with a grinder burr in front
     c = Canvas(32, 32)
     c.blit(_scale(10, 3), 0, -2)

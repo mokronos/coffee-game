@@ -39,12 +39,52 @@
     "h": 26
    },
    "duration": 1000
+  },
+  {
+   "filename": "crate 4.aseprite",
+   "frame": {
+    "x": 112,
+    "y": 0,
+    "w": 28,
+    "h": 26
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "crate 5.aseprite",
+   "frame": {
+    "x": 140,
+    "y": 0,
+    "w": 28,
+    "h": 26
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "crate 6.aseprite",
+   "frame": {
+    "x": 168,
+    "y": 0,
+    "w": 28,
+    "h": 26
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "crate 7.aseprite",
+   "frame": {
+    "x": 196,
+    "y": 0,
+    "w": 28,
+    "h": 26
+   },
+   "duration": 1000
   }
  ],
  "meta": {
   "image": "crate.png",
   "size": {
-   "w": 112,
+   "w": 224,
    "h": 26
   },
   "scale": "1",
@@ -52,7 +92,7 @@
    {
     "name": "crates",
     "from": 0,
-    "to": 3,
+    "to": 7,
     "direction": "forward"
    }
   ]

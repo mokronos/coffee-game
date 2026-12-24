@@ -1,6 +1,7 @@
 //! Belts between the machines: rolled out by walking, then turning on their own.
 
 use bevy::{prelude::*, sprite::Anchor};
+use coffee_text::{self as text, tr};
 use coffee_sim::{
     beans::Form,
     belts::{self, Belt, Line},
@@ -130,11 +131,11 @@ fn handle(
         let [wood, copper] = [Material::Wood, Material::Copper].map(|m| play.materials(m));
         let enough = wood.min(copper) >= pieces;
         let arrived = is_at(&map, player.at, ends(line)) && roll.steps.len() > 4;
-        let have = format!("{pieces} wood and {pieces} copper (you have {wood} and {copper})");
+        let have = tr!("belt-cost", pieces = pieces, wood = wood, copper = copper);
         say(Some(match () {
-            _ if !enough => (format!("Too long: {have}    Walk back over it, or Esc"), Color::srgb_u8(0xf7, 0xa9, 0x8a)),
-            _ if arrived => (format!("E  Connect the belt: {have}"), GOLD),
-            _ => (format!("Walk to {}: {have}    Esc  put it away", line.towards()), CREAM),
+            _ if !enough => (tr!("belt-too-long", cost = have), Color::srgb_u8(0xf7, 0xa9, 0x8a)),
+            _ if arrived => (tr!("belt-connect", cost = have), GOLD),
+            _ => (tr!("belt-walk", place = line.towards(), cost = have), CREAM),
         }));
         if controls.just_pressed(Control::Back) || turn {
             rolling.0 = None;
@@ -145,7 +146,7 @@ fn handle(
                 fx.sounds.play("place");
                 fx.sounds.play("success");
                 fx.puff(Puff::Spark, player.at, 10.0, 24);
-                fx.text(player.at, format!("{} is running", line.name()), GOLD);
+                fx.text(player.at, tr!("belt-runs", belt = line.name()), GOLD);
             } else {
                 fx.sounds.play("ui_no");
             }
@@ -154,7 +155,7 @@ fn handle(
     }
     let near = play.belts.iter().find(|b| Vec2::from(b.path[0]).distance(player.at) < REACH).map(|b| (b.line, b.running));
     if let Some((line, running)) = near {
-        say(Some((format!("R  {} the {}    X  roll it up", if running { "Stop" } else { "Start" }, line.name().to_lowercase()), CREAM)));
+        say(Some((if running { tr!("belt-stop", belt = text::inside(line.name())) } else { tr!("belt-start", belt = text::inside(line.name())) }, CREAM)));
         if turn {
             if let Some(belt) = play.belts.iter_mut().find(|b| b.line == line) {
                 belt.running = !running;
@@ -164,13 +165,13 @@ fn handle(
             play.roll_up(line);
             fx.sounds.play("lift");
             fx.puff(Puff::Dust, player.at, 4.0, 18);
-            fx.text(player.at, "Everything is back in your bag", GOLD);
+            fx.text(player.at, tr!("belt-back"), GOLD);
         }
         return;
     }
     let ready = play.materials(Material::Copper) > 0 && play.cup.is_none() && player.rest.is_none() && !player.swimming;
     let line = Line::ALL.into_iter().find(|&line| ready && play.may_lay(line) && is_at(&map, player.at, starts(line)));
-    say(line.map(|line| (format!("R  Roll out a belt to {}", line.towards()), CREAM)));
+    say(line.map(|line| (tr!("belt-roll-out", place = line.towards()), CREAM)));
     if let Some(line) = line.filter(|_| turn) {
         rolling.0 = Some(Roll { line, steps: vec![player.at.into()] });
         fx.sounds.play("pickup");

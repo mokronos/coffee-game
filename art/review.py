@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 SKIP = {"table_top", "glow", "panel", "cloud_shadow", "fog"}
-NAMES = ["player"] + [name for name in json.loads((ROOT / "assets" / "sheets.json").read_text()) if name != "player" and name not in SKIP]
+NAMES = [name for name, sheet in json.loads((ROOT / "assets" / "sheets.json").read_text()).items() if "worn" not in sheet and name not in SKIP]
 
 data = {}
 for name in NAMES:

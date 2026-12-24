@@ -1,9 +1,10 @@
 //! Pages of the story, told over views of the valley.
 
 use bevy::{platform::collections::HashSet, prelude::*};
+use coffee_text::tr;
 use coffee_sim::{
     guests::VILLAGERS,
-    story::{FESTIVAL, INTRO},
+    story::{festival, intro},
 };
 
 use crate::{
@@ -12,7 +13,7 @@ use crate::{
     controls::{Control, Controls, YES},
     fx::Dice,
     player::{Focus, Player},
-    save,
+    save::Saves,
     light::Moment,
     sound::Sounds,
     talk::Typed,
@@ -72,7 +73,7 @@ fn open(mut commands: Commands, ui: Ui, play: Res<Play>, map: Res<Map>, sheets: 
     commands.spawn((DespawnOnExit(Mode::Story), bar(true), BackgroundColor(INK)));
     commands.spawn((DespawnOnExit(Mode::Story), bar(false), BackgroundColor(INK))).with_children(|bar| {
         bar.spawn(Node { width: px(980), height: px(130), ..default() }).with_child((Words, Typed::new("", None), ui.text("", 34.0, CREAM)));
-        bar.spawn((ui.text("E: go on    Esc: skip", 22.0, SOFT), Node { position_type: PositionType::Absolute, bottom: px(14), right: px(24), ..default() }));
+        bar.spawn((ui.text(tr!("keys-story"), 22.0, SOFT), Node { position_type: PositionType::Absolute, bottom: px(14), right: px(24), ..default() }));
     });
 }
 
@@ -103,7 +104,7 @@ fn turn(
     mut next: ResMut<NextState<Mode>>,
     mut sounds: Sounds,
 ) {
-    let pages: &[&str] = if tale.festival { &FESTIVAL } else { &INTRO };
+    let pages = if tale.festival { festival() } else { intro() };
     if tale.is_added() {
         **words = Typed::new(pages[0], None);
         focus.jump(view(&tale, &map));
@@ -170,7 +171,7 @@ fn rise(mut commands: Commands, time: Res<Time>, mut lanterns: Query<(Entity, &m
     }
 }
 
-fn close(mut commands: Commands, map: Res<Map>, mut play: ResMut<Play>, tale: Res<Tale>, mut moment: ResMut<Moment>, mut player: Single<&mut Player>) {
+fn close(mut commands: Commands, map: Res<Map>, saves: Res<Saves>, mut play: ResMut<Play>, tale: Res<Tale>, mut moment: ResMut<Moment>, mut player: Single<&mut Player>) {
     moment.0 = None;
     if tale.festival {
         play.festival_seen = true;
@@ -179,5 +180,5 @@ fn close(mut commands: Commands, map: Res<Map>, mut play: ResMut<Play>, tale: Re
         player.at = map.spot(SpotKind::Home, 0).stand() + Vec2::Y * 10.0;
     }
     commands.remove_resource::<Tale>();
-    save::store(&play);
+    saves.store(&play);
 }

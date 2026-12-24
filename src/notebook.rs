@@ -1,20 +1,23 @@
-//! Alma's notebook: the way from cherry to cup, her list, the neighbours, and what all the finds are for.
+//! Alma's notebook: what there is to discover, the way from cherry to cup, her list, the neighbours, and what all the finds are for.
 
 use bevy::prelude::*;
+use coffee_text::{self as text, tr};
 use coffee_sim::{
+    almanac::Chapter,
     beans::{Form, RoastLevel, Variety},
     decor::Kind,
     gear::{Part, effect},
     guests::VILLAGERS,
     material::Material,
     recipes::{RECIPES, Recipe},
-    skills::{Skill, Which},
+    skills::Which,
     story::Wish,
 };
 
 use crate::{
     Mode, Play,
     controls::{Control, Controls},
+    discoveries::{self, Guide},
     guests::face_of,
     list::List,
     paper::card,
@@ -22,7 +25,7 @@ use crate::{
     ui::{INK, RUST, Ui, roast_icon, spacer, stars, variety_tag},
 };
 
-const PAGES: [&str; 8] = ["Recipes", "From cherry to cup", "Alma's list", "Neighbours", "Finds", "Forge and pack", "The cafe", "Trees and belts"];
+const PAGES: [&str; 9] = ["discoveries", "recipes", "chain", "list", "neighbours", "finds", "forge", "cafe", "you"];
 const HAVE: Color = Color::srgb(0.24, 0.42, 0.22);
 
 #[derive(Resource, Default)]
@@ -34,14 +37,24 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<Open>().add_systems(OnEnter(Mode::Notebook), open).add_systems(Update, (leaf, write).chain().run_if(in_state(Mode::Notebook)));
 }
 
-fn open(mut commands: Commands, ui: Ui, play: Res<Play>, mut list: ResMut<List>, mut sounds: Sounds) {
-    *list = List::new(pages(&play).len());
+/// How many rows of the page can be chosen.
+fn rows(page: usize, play: &Play) -> usize {
+    match page {
+        0 => Chapter::ALL.len(),
+        1 => pages(play).len(),
+        5 => Material::ALL.len(),
+        _ => 0,
+    }
+}
+
+fn open(mut commands: Commands, ui: Ui, play: Res<Play>, open: Res<Open>, mut list: ResMut<List>, mut sounds: Sounds) {
+    *list = List::new(rows(open.0, &play));
     sounds.play("page");
     let (_, node) = ui.window(1200.0, 770.0);
     commands.spawn((DespawnOnExit(Mode::Notebook), Paper, ui.frame(true), node));
 }
 
-fn leaf(controls: Res<Controls>, mut open: ResMut<Open>, mut next: ResMut<NextState<Mode>>, mut sounds: Sounds) {
+fn leaf(controls: Res<Controls>, play: Res<Play>, mut list: ResMut<List>, mut open: ResMut<Open>, mut next: ResMut<NextState<Mode>>, mut sounds: Sounds) {
     if controls.any_just_pressed([Control::Journal, Control::Back, Control::Use, Control::Enter]) {
         sounds.play("page");
         next.set(Mode::World);
@@ -51,31 +64,33 @@ fn leaf(controls: Res<Controls>, mut open: ResMut<Open>, mut next: ResMut<NextSt
     if step > 0 {
         sounds.play("page");
         open.0 = (open.0 + step) % PAGES.len();
+        *list = List::new(rows(open.0, &play));
     }
 }
 
-fn write(mut commands: Commands, ui: Ui, open: Res<Open>, list: Res<List>, play: Res<Play>, paper: Single<(Entity, Ref<Paper>)>) {
+fn write(mut commands: Commands, ui: Ui, open: Res<Open>, list: Res<List>, play: Res<Play>, guide: Res<Guide>, paper: Single<(Entity, Ref<Paper>)>) {
     if !open.is_changed() && !list.is_changed() && !paper.1.is_added() {
         return;
     }
     commands.entity(paper.0).despawn_children().with_children(|paper| {
         paper.spawn(Node { column_gap: px(26), align_items: AlignItems::End, margin: px(12).bottom(), ..default() }).with_children(|tabs| {
             for (i, page) in PAGES.into_iter().enumerate() {
-                tabs.spawn(ui.text(page, if i == open.0 { 40.0 } else { 23.0 }, if i == open.0 { INK } else { RUST }));
+                tabs.spawn(ui.text(text::name("page", page), if i == open.0 { 40.0 } else { 23.0 }, if i == open.0 { INK } else { RUST }));
             }
         });
         match open.0 {
-            0 => recipes(paper, &ui, &play, list.row),
-            1 => chain(paper, &ui, &play),
-            2 => wishes(paper, &ui, &play),
-            3 => neighbours(paper, &ui, &play),
-            4 => finds(paper, &ui, &play),
-            5 => smithy(paper, &ui, &play),
-            6 => comfort(paper, &ui, &play),
-            _ => growing(paper, &ui, &play),
+            0 => discoveries::page(paper, &ui, &play, &guide, list.row),
+            1 => recipes(paper, &ui, &play, list.row),
+            2 => chain(paper, &ui, &play),
+            3 => wishes(paper, &ui, &play),
+            4 => neighbours(paper, &ui, &play),
+            5 => finds(paper, &ui, &play, list.row),
+            6 => smithy(paper, &ui, &play),
+            7 => comfort(paper, &ui, &play),
+            _ => yourself(paper, &ui, &play),
         }
         paper.spawn(spacer());
-        paper.spawn(ui.text(if open.0 == 0 { "A/D: turn the page    W/S: other recipe    J or Esc: close" } else { "A/D: turn the page    J or Esc: close" }, 22.0, RUST));
+        paper.spawn(ui.text(if rows(open.0, &play) > 0 { tr!("keys-notebook-list") } else { tr!("keys-notebook") }, 22.0, RUST));
     });
 }
 
@@ -104,22 +119,22 @@ fn recipes(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play, row: usize) {
             for (i, recipe) in pages.iter().enumerate() {
                 ui.row(column, i).insert(Node { align_items: AlignItems::Center, column_gap: px(10), padding: UiRect::axes(px(8), px(1)), ..default() }).with_children(|line| {
                     line.spawn(ui.icon(recipe.icon, 1.5));
-                    line.spawn(ui.text(recipe.name, 24.0, if play.made.contains_key(&recipe.drink) { INK } else { RUST }));
+                    line.spawn(ui.text(recipe.name(), 24.0, if play.made.contains_key(&recipe.drink) { INK } else { RUST }));
                 });
             }
         });
         spread.spawn(Node { width: px(440), ..default() }).with_children(|middle| match play.pieces(recipe.drink) {
-            0 => _ = middle.spawn((ui.text("You made this without any page. It must have been in your hands already.", 27.0, RUST), Node { max_width: px(420), ..default() })),
+            0 => _ = middle.spawn((ui.text(tr!("recipe-no-page"), 27.0, RUST), Node { max_width: px(420), ..default() })),
             pieces => card(middle, ui, recipe, pieces, 4.4),
         });
         spread.spawn(Node { flex_direction: FlexDirection::Column, flex_grow: 1.0, flex_basis: px(0), row_gap: px(8), ..default() }).with_children(|side| {
             side.spawn(ui.icon(recipe.icon, 5.0));
-            side.spawn(ui.text(recipe.origin, 25.0, RUST));
+            side.spawn(ui.text(recipe.origin(), 25.0, RUST));
             let Some(best) = play.made.get(&recipe.drink) else {
-                side.spawn(ui.text("Not made yet.", 26.0, INK));
+                side.spawn(ui.text(tr!("recipe-not-made"), 26.0, INK));
                 return;
             };
-            side.spawn(ui.text("Your best one:", 26.0, INK));
+            side.spawn(ui.text(tr!("recipe-best"), 26.0, INK));
             stars(side, ui, best.score, 2.0);
             side.spawn(ui.text(best.cup.taste(recipe.drink).join(" "), 24.0, RUST));
         });
@@ -129,38 +144,38 @@ fn recipes(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play, row: usize) {
 fn chain(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
     let have = |form: fn(Form) -> bool| match play.pantry.count(form) {
         0 => String::new(),
-        n => format!("you have {n}"),
+        n => tr!("have", count = n),
     };
     let ripe = play.plots.iter().filter(|p| p.is_ripe()).count();
     let drying = play.beds.iter().filter(|b| b.beans.is_some()).count();
     let steps: [(&str, &str, &str, String); 7] = [
-        ("seed_valley", "1. Grow", "Plant seeds in the coffee fields and water them daily. Four good days make a bush, and it bears again and again.", if ripe > 0 { format!("{ripe} ripe") } else { String::new() }),
-        ("cherry_valley", "2. Pick", "The red ones are for coffee. Dark ones taste of vinegar. Cloud coffee grows wild in the forest.", have(|f| f == Form::Cherry)),
-        ("washed_valley", "3. Wash", "The river mill rubs the fruit off the beans. Too slow leaves them sticky, too fast breaks them.", have(|f| f == Form::Washed)),
-        ("green_valley", "4. Dry", "Spread them on a bed at the sun patio. Turn them every two hours or so, or they spoil on one side.", if drying > 0 { format!("{drying} on the beds") } else { have(|f| f == Form::Green) }),
-        ("medium_valley", "5. Roast", "At the brick yard. Valley is best medium, Cloud light, Ember dark. Stop at the crack you want.", have(|f| matches!(f, Form::Roasted(_)))),
-        ("espresso", "6. Brew", "At the bench in your cafe. Nobody can tell you what will come out, but some have written down what worked for them.", String::new()),
-        ("coin", "7. Serve", "Turn the sign to open. The ticket shows the drink and the roast they like. The closer, the better the tip.", String::new()),
+        ("seed_valley", tr!("chain-grow"), tr!("chain-grow.about"), if ripe > 0 { tr!("chain-ripe", count = ripe) } else { String::new() }),
+        ("cherry_valley", tr!("chain-pick"), tr!("chain-pick.about"), have(|f| f == Form::Cherry)),
+        ("washed_valley", tr!("chain-wash"), tr!("chain-wash.about"), have(|f| f == Form::Washed)),
+        ("green_valley", tr!("chain-dry"), tr!("chain-dry.about"), if drying > 0 { tr!("chain-drying", count = drying) } else { have(|f| f == Form::Green) }),
+        ("medium_valley", tr!("chain-roast"), tr!("chain-roast.about"), have(|f| matches!(f, Form::Roasted(_)))),
+        ("espresso", tr!("chain-brew"), tr!("chain-brew.about"), String::new()),
+        ("coin", tr!("chain-serve"), tr!("chain-serve.about"), String::new()),
     ];
     for (icon, title, text, right) in steps {
         entry(paper, ui, ui.icon(icon, 3.0), title, text, &right);
     }
-    paper.spawn((ui.text("Every step keeps or loses some quality. The stars tell you how much.", 24.0, INK), Node { margin: px(8).top(), ..default() }));
+    paper.spawn((ui.text(tr!("chain-stars"), 24.0, INK), Node { margin: px(8).top(), ..default() }));
 }
 
 fn wishes(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
-    paper.spawn((ui.text("\"Six things this valley needs before the lanterns will fly again.\"", 27.0, INK), Node { margin: px(10).bottom(), ..default() }));
+    paper.spawn((ui.text(tr!("list-heading"), 27.0, INK), Node { margin: px(10).bottom(), ..default() }));
     for wish in Wish::ALL {
         let done = play.granted.contains(&wish);
-        let right = if done { "done".into() } else { format!("{} of {}", play.progress(wish), wish.goal()) };
+        let right = if done { tr!("list-done").into() } else { tr!("progress", done = play.progress(wish), goal = wish.goal()) };
         entry(paper, ui, ui.icon(if done { "check" } else { "wish" }, 3.0), wish.name(), wish.about(), &right);
     }
     let last = if play.festival_seen {
-        "\"7. Keep it open.\""
+        tr!("list-last")
     } else if play.can_light_lanterns() {
-        "It is time. Go to the stone circle in the cloud forest when it gets dark."
+        tr!("list-time")
     } else {
-        "Every fulfilled wish lights a stone in the circle up in the cloud forest."
+        tr!("list-stones")
     };
     paper.spawn((ui.text(last, 27.0, INK), Node { margin: px(12).top(), ..default() }));
 }
@@ -172,8 +187,8 @@ fn neighbours(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
         paper.spawn(Node { align_items: AlignItems::Center, column_gap: px(18), padding: px(4).vertical(), ..default() }).with_children(|row| {
             row.spawn(ui.face(face_of(villager.id), 3.0));
             row.spawn(Node { flex_direction: FlexDirection::Column, width: px(210), ..default() }).with_children(|column| {
-                column.spawn(ui.text(villager.name, 30.0, INK));
-                column.spawn(ui.text(villager.role, 22.0, RUST));
+                column.spawn(ui.text(villager.name(), 30.0, INK));
+                column.spawn(ui.text(villager.role(), 22.0, RUST));
             });
             row.spawn(Node { width: px(150), ..default() }).with_children(|line| {
                 for i in 0..5 {
@@ -181,111 +196,123 @@ fn neighbours(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
                 }
             });
             if !play.friendship.contains_key(villager.id) {
-                row.spawn(ui.text("You haven't served them yet.", 23.0, RUST));
+                row.spawn(ui.text(tr!("neighbour-unknown"), 23.0, RUST));
                 return;
             }
             row.spawn(ui.icon(taste.drink.icon(), 2.5));
             row.spawn(ui.icon(&roast_icon(taste.roast), 2.5));
-            let mut words = format!("{}, {} roast", taste.drink.name(), taste.roast.name());
+            let mut words = tr!("order-roasted", drink = taste.drink.name(), roast = taste.roast.name());
             if let Some(variety) = taste.favourite.filter(|_| hearts >= 1) {
-                words += &format!(", loves {}", variety.name());
+                words += &tr!("taste-variety", variety = variety.name());
             }
             if let Some(glaze) = taste.glaze.filter(|_| hearts >= 2) {
-                words += &format!(", from a cup in {}", glaze.name());
+                words += &tr!("taste-glaze", glaze = glaze.name());
             }
-            words += &format!(". Comes around {}.", villager.hour as u32);
+            words += &tr!("taste-hour", hour = villager.hour as u32);
             row.spawn((ui.text(words, 23.0, RUST), Node { flex_grow: 1.0, flex_basis: px(0), ..default() }));
         });
     }
-    paper.spawn((ui.text("Friends tell you more about their taste, and at two hearts they bring you something.", 24.0, INK), Node { margin: px(8).top(), ..default() }));
+    paper.spawn((ui.text(tr!("neighbours-note"), 24.0, INK), Node { margin: px(8).top(), ..default() }));
 }
 
-fn finds(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
-    let page = |material| {
-        let place = match material {
-            Material::Wood => "Whispering Timber, birch walk, orchard",
-            Material::Stone => "old ruins, duck pond, river mill",
-            Material::Flower => "flower meadow, orchard, quiet clearing",
-            Material::Berry => "quiet clearing, birch walk, duck pond",
-            Material::Glowcap => "cloud forest",
-            Material::Clay => "potter's bank, down by the water",
-            Material::Kaolin => "cloud forest, at its east end by the river",
-            Material::Copper => "Copper Hollow",
-            Material::Crystal => "inside rocks",
-            Material::Ironbark => "dark trees of the Whispering Timber",
-            Material::Moonwood => "pale trees of the cloud forest",
-            Material::Iron => "grey rocks in Copper Hollow",
-            Material::Skystone => "Heather Moor",
-            Material::Charcoal => "kiln, cold fires, burnt beans",
-            Material::Ash => "wherever something burned",
-            Material::Compost => "mill, roaster and coffee bench",
-            Material::Brick => "clay beside a campfire",
-        };
-        let (stored, carried) = (play.stored(material), play.carried(material));
-        let known = play.knows(material.id()) || stored + carried > 0;
-        (material, place, known.then(|| if carried > 0 { format!("{stored} + {carried} with you") } else { stored.to_string() }))
+fn finds(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play, row: usize) {
+    let known = |material: Material| play.knows(material.id()) || play.stored(material) + play.carried(material) > 0;
+    let picture = |material: Material, size: f32| {
+        let (picture, node) = ui.icon(material.id(), size);
+        (picture.with_color(if known(material) { Color::WHITE } else { INK }), node)
     };
-    let grid = Node { display: Display::Grid, grid_template_columns: RepeatedGridTrack::flex(3, 1.0), column_gap: px(24), row_gap: px(2), ..default() };
-    paper.spawn(grid).with_children(|grid| {
-        for (material, place, amount) in Material::ALL.map(page) {
-            grid.spawn(Node { align_items: AlignItems::Center, column_gap: px(14), ..default() }).with_children(|row| {
-                let (picture, node) = ui.icon(material.id(), 2.5);
-                row.spawn((picture.with_color(if amount.is_some() { Color::WHITE } else { INK }), node));
-                row.spawn(Node { flex_direction: FlexDirection::Column, flex_grow: 1.0, flex_basis: px(0), ..default() }).with_children(|column| {
-                    let Some(amount) = &amount else {
-                        column.spawn(ui.text("Something you have not held yet", 24.0, RUST));
+    paper.spawn(Node { column_gap: px(44), ..default() }).with_children(|spread| {
+        spread.spawn(Node { width: px(420), flex_direction: FlexDirection::Column, ..default() }).with_children(|column| {
+            for (i, material) in Material::ALL.into_iter().enumerate() {
+                ui.row(column, i).insert(Node { align_items: AlignItems::Center, column_gap: px(12), padding: UiRect::axes(px(8), px(1)), ..default() }).with_children(|line| {
+                    line.spawn(picture(material, 1.5));
+                    if !known(material) {
+                        line.spawn(ui.text("?", 24.0, RUST));
                         return;
-                    };
-                    column.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..default() }).with_children(|line| {
-                        line.spawn(ui.text(material.name(), 27.0, INK));
-                        line.spawn(ui.text(amount, 25.0, HAVE));
-                    });
-                    column.spawn(ui.text(format!("{} Found: {place}.", material.about()), 19.0, RUST));
+                    }
+                    line.spawn((ui.text(material.name(), 24.0, INK), Node { flex_grow: 1.0, ..default() }));
+                    line.spawn(ui.text(play.stored(material).to_string(), 24.0, HAVE));
                 });
-            });
-        }
+            }
+        });
+        let material = Material::ALL[row];
+        spread.spawn(Node { flex_direction: FlexDirection::Column, flex_grow: 1.0, flex_basis: px(0), row_gap: px(12), ..default() }).with_children(|side| {
+            side.spawn(picture(material, 6.0));
+            if !known(material) {
+                side.spawn(ui.text(tr!("finds-unknown"), 28.0, RUST));
+                return;
+            }
+            side.spawn(ui.text(material.name(), 34.0, INK));
+            side.spawn(ui.text(tr!("finds-about", about = material.about(), place = material.place()), 26.0, RUST));
+            let carried = play.carried(material);
+            if carried > 0 {
+                side.spawn(ui.text(tr!("finds-with-you", stored = play.stored(material), carried = carried), 26.0, HAVE));
+            }
+        });
     });
-    paper.spawn((ui.text("New things lie around every morning. The numbers count what is in your chests.", 24.0, INK), Node { margin: px(8).top(), ..default() }));
+    paper.spawn((ui.text(tr!("finds-note"), 24.0, INK), Node { margin: px(8).top(), ..default() }));
 }
 
 fn smithy(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
     for part in Part::ALL {
         let gear = play.gear(part);
         let (icon, title) = match gear {
-            Some(g) => (g.metal.name().to_lowercase(), format!("{} {}", g.metal.name(), part.name())),
-            None => ("copper".into(), format!("No {} from the forge yet", part.name())),
+            Some(g) => (g.metal.id().to_string(), tr!("forged", metal = g.metal.name(), part = text::inside(part.name()))),
+            None => ("copper".into(), tr!("forge-none", part = text::inside(part.name()))),
         };
         let (picture, node) = ui.tagged("gear_icons", &format!("{}_{icon}", part.id()), 2.0);
         let picture = picture.with_color(if gear.is_some() { Color::WHITE } else { INK });
         entry(paper, ui, (picture, node), &title, part.about(), &effect(part, gear));
     }
-    entry(paper, ui, ui.icon("pack", 3.0), "The backpack", "Hold E and walk along to gather things. X throws out what is on top, into a fire if you look at one. I shows what is inside, and the mouse can pull things out. What sticks out over the rim falls down again. The chests at the cafe and near the forge empty it.", &format!("{} things in it", play.pack.len()));
-    paper.spawn((ui.text("\"Metal only listens while it glows. Every metal has its own fire, and every fire its own wood. Watch the colour, not the clock.\"", 24.0, INK), Node { margin: px(8).top(), max_width: px(1080), ..default() }));
+    entry(paper, ui, ui.icon("pack", 3.0), tr!("pack"), tr!("pack.about"), &tr!("pack-things", count = play.pack.len()));
+    paper.spawn((ui.text(tr!("forge-note"), 24.0, INK), Node { margin: px(8).top(), max_width: px(1080), ..default() }));
 }
 
 fn comfort(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
-    let shelf = format!("{} on the shelf", play.cupboard.len());
-    let store = format!("{} in the store room", play.storage.len());
-    let charm = format!("{:.0} charm", play.charm());
+    let shelf = tr!("shelf-count", count = play.cupboard.len());
+    let store = tr!("store-count", count = play.storage.len());
+    let charm = tr!("charm-count", count = (play.charm()).round());
     let light = roast_icon(RoastLevel::Light).replace(variety_tag(Variety::Valley), variety_tag(Variety::Cloud));
-    entry(paper, ui, ui.icon("charm", 3.0), "Charm", "How lovely the cafe is. More guests come, sooner, and they tip better. Different things count more than many of the same. A table with chairs in its own colour counts extra.", &charm);
-    entry(paper, ui, ui.icon("hammer", 3.0), "Furniture", "Build it at the bench in the carpenter's clearing. Then press B at the cafe to put it up, move it or change its colour. A chair needs a table within reach.", &store);
-    entry(paper, ui, ui.icon("vase", 3.0), "Cups", "Shape clay on the potter's wheel, then light the kiln with two pieces of wood. After four hours the cups are done.", &shelf);
-    entry(paper, ui, ui.picture("wares", 0, 3.0), "Tulip cup", "For small strong coffee. A bowl is for anything milky, a mug for tall and iced ones.", "");
-    entry(paper, ui, ui.picture("wares", 5, 3.0), "Glaze", "Berries make rose, glowcaps make sky, flowers make sun. White clay turns into porcelain.", "");
-    entry(paper, ui, ui.icon(&light, 3.0), "Notice board", "By the terrace. Small favours for the neighbours. They pay well and make friends.", &format!("{} notes", play.board.len()));
+    entry(paper, ui, ui.icon("charm", 3.0), tr!("cafe-charm"), tr!("cafe-charm.about"), &charm);
+    entry(paper, ui, ui.icon("hammer", 3.0), tr!("cafe-furniture"), tr!("cafe-furniture.about"), &store);
+    entry(paper, ui, ui.icon("vase", 3.0), tr!("cafe-cups"), tr!("cafe-cups.about"), &shelf);
+    entry(paper, ui, ui.picture("wares", 0, 3.0), tr!("cafe-shapes"), tr!("cafe-shapes.about"), "");
+    entry(paper, ui, ui.picture("wares", 5, 3.0), tr!("cafe-glaze"), tr!("cafe-glaze.about"), "");
+    entry(paper, ui, ui.icon(&light, 3.0), tr!("cafe-board"), tr!("cafe-board.about"), &tr!("cafe-notes", count = play.board.len()));
     let pieces = Kind::ALL.into_iter().filter(|k| play.decor.iter().any(|p| p.kind == *k)).count();
-    paper.spawn((ui.text(format!("You have put up {pieces} of {} kinds of furniture.", Kind::ALL.len()), 24.0, INK), Node { margin: px(8).top(), ..default() }));
+    paper.spawn((ui.text(tr!("cafe-kinds", pieces = pieces, goal = Kind::ALL.len()), 24.0, INK), Node { margin: px(8).top(), ..default() }));
 }
 
-fn growing(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
-    let spend = |points: u32| format!("{points} to spend");
-    let small = Skill::ALL.into_iter().map(|s| play.skills.points(Which::Of(s))).sum();
-    entry(paper, ui, ui.icon("hammer", 3.0), "Twelve small trees", "One for every craft. Good work makes it grow faster. Press K anywhere and let a bud grow.", &spend(small));
-    entry(paper, ui, ui.tagged("emblem", "tree", 3.0), "The great tree", "It grows from everything: work, new places, new drinks, found pages, a good night's sleep. You can look at it anywhere, but its buds open only at the six stones in the cloud forest.", &spend(play.skills.points(Which::Great)));
-    entry(paper, ui, ui.tagged("growth", "lantern_full", 2.0), "Lanterns", "They change how you do things. On the great tree they often ask for something in return.", "");
-    entry(paper, ui, ui.icon("crystal", 3.0), "Changing your mind", "At the stones, press X on a bud that has grown. They keep one crystal, and you can spend the point again.", &format!("you have {}", play.materials(Material::Crystal)));
-    entry(paper, ui, ui.icon("drop", 3.0), "The hot spring", "Everything teaches you a quarter more until night after a bath.", if play.bathed { "still warm" } else { "" });
-    entry(paper, ui, ui.tagged("belt_crate", "cherry", 3.0), "Belts", "With wood and copper at hand, press R at the mill or the patio and walk to the next machine. The belt lies where you walked. Walk back over it to roll it up, press E at the machine to connect it.", &format!("{} laid", play.belts.len()));
-    entry(paper, ui, ui.tagged("belt_end", "on", 2.0), "The lever", "It stands at the start of a belt. R stops and starts it, X rolls the belt up and gives everything back. The field gets a belt once the mill can wash alone.", "");
+/// How good somebody has become at everything.
+fn yourself(paper: &mut ChildSpawnerCommands, ui: &Ui, play: &Play) {
+    let grid = Node { display: Display::Grid, grid_template_columns: RepeatedGridTrack::flex(3, 1.0), column_gap: px(28), row_gap: px(10), margin: px(14).bottom(), ..default() };
+    paper.spawn(grid).with_children(|grid| {
+        for which in Which::all() {
+            let (level, points) = (play.skills.level(which), play.skills.points(which));
+            let mut cell = grid.spawn(Node { align_items: AlignItems::Center, column_gap: px(14), ..default() });
+            if which == Which::Great {
+                cell.insert(Node { align_items: AlignItems::Center, column_gap: px(14), grid_column: GridPlacement::span(3), ..default() });
+            }
+            cell.with_children(|cell| {
+                if which == Which::Great {
+                    cell.spawn(ui.tagged("player", "idle", 3.0));
+                }
+                cell.spawn(match which {
+                    Which::Great => ui.tagged("emblem", "tree", 3.0),
+                    Which::Of(skill) => ui.icon(skill.icon(), 2.0),
+                });
+                cell.spawn(Node { flex_direction: FlexDirection::Column, flex_grow: 1.0, flex_basis: px(0), row_gap: px(3), ..default() }).with_children(|column| {
+                    column.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..default() }).with_children(|line| {
+                        line.spawn(ui.text(which.name(), 25.0, INK));
+                        line.spawn(ui.text(if points > 0 { tr!("points", count = points) } else { String::new() }, 21.0, HAVE));
+                        line.spawn(ui.text(tr!("level", level = level.level), 23.0, RUST));
+                    });
+                    discoveries::bar(column, None, level.done as f32 / level.step as f32);
+                });
+            });
+        }
+    });
+    entry(paper, ui, ui.icon("crystal", 3.0), tr!("crystal-undo"), tr!("crystal-undo.about"), &tr!("have", count = play.materials(Material::Crystal)));
+    entry(paper, ui, ui.icon("drop", 3.0), tr!("spring"), tr!("spring.about"), if play.bathed { tr!("spring-warm") } else { "" });
+    entry(paper, ui, ui.tagged("belt_crate", "cherry", 3.0), tr!("belts"), tr!("belts.about"), &tr!("belts-count", count = play.belts.len()));
 }

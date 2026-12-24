@@ -1,6 +1,7 @@
 //! The carpenter's bench: choose a piece of furniture, then hammer it together.
 
 use bevy::{prelude::*, sprite::Anchor};
+use coffee_text::tr;
 use coffee_sim::{
     craft::{Blow, Hammering, NAILS},
     decor::{COLORS, Kind},
@@ -52,7 +53,7 @@ pub fn plugin(app: &mut App) {
 
 fn open(mut commands: Commands, ui: Ui, mut list: ResMut<List>) {
     *list = List::new(Kind::ALL.len());
-    commands.spawn((DespawnOnExit(Mode::Carpenter), Plans, ui.window(900.0, 700.0)));
+    commands.spawn((DespawnOnExit(Mode::Carpenter), Plans, ui.window(1080.0, 700.0)));
 }
 
 fn choose(mut commands: Commands, controls: Res<Controls>, list: Res<List>, mut play: ResMut<Play>, mut next: ResMut<NextState<Mode>>, mut sounds: Sounds) {
@@ -85,8 +86,8 @@ fn show(mut commands: Commands, ui: Ui, list: Res<List>, play: Res<Play>, panel:
         return;
     }
     commands.entity(panel.0).despawn_children().with_children(|panel| {
-        panel.spawn(ui.text("At the carpenter's bench", 38.0, CREAM));
-        panel.spawn((ui.text("What you build goes to your store room. Put it up at the cafe with B.", 24.0, SOFT), Node { margin: px(8).bottom(), ..default() }));
+        panel.spawn(ui.text(tr!("carpenter"), 38.0, CREAM));
+        panel.spawn((ui.text(tr!("carpenter.about"), 24.0, SOFT), Node { margin: px(8).bottom(), ..default() }));
         for i in list.window(VISIBLE) {
             let kind = Kind::ALL[i];
             let possible = play.can_build(kind);
@@ -95,7 +96,7 @@ fn show(mut commands: Commands, ui: Ui, list: Res<List>, play: Res<Play>, panel:
                 row.spawn(Node { width: px(76), height: px(62), align_items: AlignItems::Center, justify_content: JustifyContent::Center, ..default() }).with_child(portrait(&ui, kind, 1, 62.0));
                 row.spawn(Node { flex_direction: FlexDirection::Column, flex_grow: 1.0, flex_basis: px(0), ..default() }).with_children(|column| {
                     column.spawn(ui.text(kind.name(), 28.0, if possible { CREAM } else { SOFT }));
-                    column.spawn(ui.text(format!("{} You have {owned}.", kind.about()), 21.0, SOFT));
+                    column.spawn(ui.text(tr!("furniture-owned", about = kind.about(), count = owned), 21.0, SOFT));
                 });
                 for &(material, amount) in kind.cost() {
                     let have = play.materials(material);
@@ -105,7 +106,7 @@ fn show(mut commands: Commands, ui: Ui, list: Res<List>, play: Res<Play>, panel:
             });
         }
         panel.spawn(spacer());
-        panel.spawn(ui.text("W/S: choose    E: build    Esc: leave", 22.0, SOFT));
+        panel.spawn(ui.text(tr!("carpenter-keys"), 22.0, SOFT));
     });
 }
 
@@ -121,7 +122,7 @@ fn enter(mut commands: Commands, ui: Ui, camera: Single<Entity, With<Eye>>) {
         }
         scene.spawn((Hammer, ui.sheets.still("hammer", 0), Anchor::BOTTOM_CENTER, Transform::from_xyz(0.0, 0.0, 3.0)));
     });
-    stage(&mut commands, Mode::Hammer).with_children(|stage| footer(stage, &ui, "Space or mouse: strike when the hammer is straight above the nail"));
+    stage(&mut commands, Mode::Hammer).with_children(|stage| footer(stage, &ui, tr!("hammer-keys")));
 }
 
 fn hammer(
@@ -189,13 +190,13 @@ fn hammer(
             let straight = matches!(blow, Blow::Home | Blow::Deeper | Blow::Straightened);
             match blow {
                 Blow::Home => {
-                    fx.text(at, if hit.blows == 2 { "Perfect!" } else { "Home" }, GOLD);
+                    fx.text(at, if hit.blows == 2 { tr!("hammer-perfect") } else { tr!("hammer-home") }, GOLD);
                     fx.puff(Puff::Spark, at, 4.0, 10);
                 }
                 Blow::Deeper => {}
-                Blow::Straightened => remarks.say("Straight again."),
-                Blow::Bent => remarks.say(if left { "It bends to the left. Hit it from the left to set it straight." } else { "It bends to the right. Hit it from the right to set it straight." }),
-                Blow::Folded => remarks.say("Folded flat. That one stays as it is."),
+                Blow::Straightened => remarks.say(tr!("nail-straight")),
+                Blow::Bent => remarks.say(if left { tr!("nail-left") } else { tr!("nail-right") }),
+                Blow::Folded => remarks.say(tr!("nail-folded")),
             }
             fx.sounds.play_at(if straight { "hammer_good" } else { "hammer_bad" }, 1.0, if blow == Blow::Home { 1.0 } else { 1.15 });
             fx.puff(Puff::Dust, at, 4.0, 8);
@@ -211,10 +212,10 @@ fn finish(work: &mut Work, play: &mut Play, ui: &Ui, fx: &mut Fx) {
     play.learn("furniture");
     let bent = work.hammering.nails.iter().filter(|n| n.is_folded()).count();
     let why = match bent {
-        0 if work.hammering.nails.iter().all(|n| n.blows == 2) => "Every nail went in with two blows. ",
+        0 if work.hammering.nails.iter().all(|n| n.blows == 2) => tr!("nails-perfect"),
         0 => "",
-        1 => "One nail is folded flat. ",
-        _ => "Some nails are folded flat. ",
+        1 => tr!("nails-one-folded"),
+        _ => tr!("nails-folded"),
     };
-    outcome(&mut fx.commands, ui, Mode::Hammer, None, work.kind.name(), quality, &format!("{} {why}Put it up at your cafe with B, in any colour you like.", quality_words(quality)));
+    outcome(&mut fx.commands, ui, Mode::Hammer, None, work.kind.name(), quality, &[quality_words(quality), why, tr!("built")].join(" "));
 }

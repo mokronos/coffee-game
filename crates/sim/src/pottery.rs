@@ -1,5 +1,6 @@
 //! Clay on the wheel, glaze, kiln, and the cups that come out of it.
 
+use coffee_text::{self as text, tr};
 use serde::{Deserialize, Serialize};
 
 use crate::{material::Material, recipes::Drink};
@@ -29,20 +30,14 @@ impl Shape {
     pub const ALL: [Self; 3] = [Self::Tulip, Self::Mug, Self::Bowl];
 
     pub fn name(self) -> &'static str {
-        match self {
-            Self::Tulip => "tulip cup",
-            Self::Mug => "mug",
-            Self::Bowl => "latte bowl",
-        }
+        text::name("shape", self)
     }
 
+
     pub fn about(self) -> &'static str {
-        match self {
-            Self::Tulip => "Made for small, strong coffees.",
-            Self::Mug => "Made for tall and iced ones, fine for all.",
-            Self::Bowl => "Made for anything soft and milky.",
-        }
+        text::said("shape", self, "about")
     }
+
 
     /// Radius of the finished wall, from the foot at 0 to the rim at 1.
     pub fn radius(self, k: f32) -> f32 {
@@ -69,11 +64,9 @@ impl Body {
     pub const ALL: [Self; 2] = [Self::Earthenware, Self::Porcelain];
 
     pub fn name(self) -> &'static str {
-        match self {
-            Self::Earthenware => "earthenware",
-            Self::Porcelain => "porcelain",
-        }
+        text::name("body", self)
     }
+
 
     pub fn material(self) -> Material {
         match self {
@@ -94,13 +87,9 @@ impl Glaze {
     pub const ALL: [Self; 4] = [Self::Natural, Self::Rose, Self::Sky, Self::Sun];
 
     pub fn name(self) -> &'static str {
-        match self {
-            Self::Natural => "natural",
-            Self::Rose => "rose",
-            Self::Sky => "sky",
-            Self::Sun => "sun",
-        }
+        text::name("glaze", self)
     }
+
 
     pub fn material(self) -> Option<Material> {
         match self {
@@ -127,9 +116,18 @@ impl Vessel {
     }
 
     pub fn name(&self) -> String {
-        let glaze = if self.glaze == Glaze::Natural { String::new() } else { format!("{} ", self.glaze.name()) };
-        let body = if self.body == Body::Porcelain { "porcelain " } else { "" };
-        format!("{glaze}{body}{}", self.shape.name())
+        let (glaze, shape) = (self.glaze.name(), self.shape.name());
+        match (self.glaze, self.body) {
+            (Glaze::Natural, Body::Earthenware) => shape.into(),
+            (Glaze::Natural, Body::Porcelain) => tr!("vessel-porcelain", shape = shape),
+            (_, Body::Earthenware) => tr!("vessel-glazed", glaze = glaze, shape = shape),
+            (_, Body::Porcelain) => tr!("vessel-glazed-porcelain", glaze = glaze, shape = shape),
+        }
+    }
+
+    /// Under which name the first one is remembered.
+    pub fn memory(&self) -> String {
+        format!("{:?} {:?} {:?}", self.glaze, self.body, self.shape)
     }
 
     pub fn price(&self) -> u32 {

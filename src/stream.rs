@@ -39,7 +39,7 @@ struct Fish {
 }
 
 pub fn plugin(app: &mut App) {
-    app.add_systems(PostStartup, spawn).add_systems(Update, (carry, swim, leap.run_if(in_state(Mode::World)), steam.run_if(in_state(Mode::World))));
+    app.add_systems(PostStartup, spawn).add_systems(Update, (carry, swim, leap.run_if(in_state(Mode::World)), (steam, spray).run_if(in_state(Mode::World))));
 }
 
 fn somewhere(map: &Map, dice: &mut Rng) -> Vec2 {
@@ -152,4 +152,17 @@ fn steam(time: Res<Time>, play: Res<Play>, player: Single<&Player>, mut next: Lo
         *next = 0.35;
         fx.puff(Puff::Steam, player.at + player.facing.vector() * 5.0, 17.0, 1);
     }
+}
+
+/// Mist hangs over the foot of the waterfall, and drops jump out of it.
+fn spray(time: Res<Time>, map: Res<Map>, player: Single<&Player>, mut fx: Fx, mut next: Local<f32>) {
+    let [top, foot] = map.fall;
+    *next -= time.delta_secs();
+    if *next > 0.0 || nearness(player.at.clamp(top, foot), player.at, 320.0) <= 0.0 {
+        return;
+    }
+    *next = 0.07;
+    let at = Vec2::new(fx.dice.0.range(top.x + 4.0, foot.x - 4.0), foot.y + fx.dice.0.range(-2.0, 6.0));
+    fx.puff(Puff::Steam, at, 2.0, 1);
+    fx.puff(Puff::Water, at, 1.0, 1);
 }

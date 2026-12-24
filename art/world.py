@@ -9,6 +9,7 @@ import random
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 
 # Big arrays come and go here. Without this, giving the memory back each time takes longer than the painting.
 if "MALLOC_TOP_PAD_" not in os.environ:
@@ -19,6 +20,9 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
 
+import home
+import joins
+from nature import FALL
 from px import RAMPS, rgb
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -111,6 +115,11 @@ CLIFF = 36
 
 def river_x(y):
     return next(x0 + (x1 - x0) * (y - y0) / (y1 - y0) for (x0, y0), (x1, y1) in zip(RIVER, RIVER[1:]) if y0 <= y < y1)
+
+
+# The river breaks off at the cliff and goes on below it.
+FALL_X = round(river_x(LIP))
+FALL_HALF = 42
 
 
 # name, sound of the place, left, top, right, bottom
@@ -208,8 +217,8 @@ POTTERY = (1310, 1650, 1540, 1780)
 FIELD = (226, 1136, 652, 1450)
 SAWDUST = (2140, 1330, 2400, 1470)
 CAMP = (1190, 2236, 1410, 2352)
-BRIDGES = [(1812, 776, 1964, 822), (1742, 1376, 1894, 1420), (1776, 2268, 1936, 2314)]
-STAIRS = [(600, 366, 644, 420), (1480, 366, 1524, 420), (2270, 2274, 2310, 2326)]
+BRIDGES = {(1812, 776, 1964, 822): "arch", (1742, 1376, 1894, 1420): "log", (1776, 2268, 1936, 2314): "iron"}
+STAIRS = {(600, 366, 644, 420): "stone", (1480, 366, 1524, 420): "stone", (2270, 2274, 2310, 2326): "log"}
 PONDS = [(440, 1740, 118, 62), (420, 130, 86, 38), (782, 1862, 24, 13)]
 SPRING = (440, 2286, 104, 54)
 POOL = (2350, 2392, 40, 15)
@@ -233,7 +242,7 @@ SOLID = {
     "barrel": (-10, 10, 8), "crate": (-11, 11, 9), "sack": (-8, 9, 7), "hay": (-16, 16, 12), "woodpile": (-26, 26, 9), "store_chest": (-15, 15, 10), "cart": (-23, 34, 10), "minecart": (-17, 17, 8),
     "lantern": (-2, 2, 3), "sign": (-3, 3, 3), "fence": (-17, 17, 3), "mailbox": (-3, 3, 3), "birdhouse": (-3, 3, 3), "scarecrow": (-3, 3, 3), "chalkboard": (-10, 10, 5), "notice_board": (-22, 22, 6),
     "roaster": (-21, 18, 14), "kiln": (-30, 30, 24), "forge": (-42, 34, 16), "potters_wheel": (-20, 20, 14), "pot_shelf": (-30, 30, 8), "workbench": (-30, 30, 12), "sawbuck": (-28, 28, 7),
-    "veg_bed": (-28, 28, 16), "beehives": (-31, 31, 7), "well": (-18, 20, 15), "fountain": (-33, 33, 24), "bench": (-20, 20, 7), "campfire": (-16, 16, 10), "shrine": (-15, 15, 8), "easel": (-13, 20, 6),
+    "veg_bed": (-28, 28, 16), "beehives": (-31, 31, 7), "well": (-18, 20, 15), "fountain": (-33, 33, 24), "old_bench": (-20, 20, 7), "campfire": (-16, 16, 10), "shrine": (-15, 15, 8), "easel": (-13, 20, 6),
     "crane": (-34, 18, 8), "windpump": (-22, 28, 11), "sprinkler": (-6, 6, 5), "bucket_ladder": (-22, 21, 8), "boat": (-24, 24, 10), "angler": (-21, 18, 6),
 }
 SEVERAL = {
@@ -242,7 +251,8 @@ SEVERAL = {
 }
 RUINS = [[(-12, -8, 12, 0)], [(-12, -8, 12, 0)], [(-29, -8, -15, 0), (14, -8, 29, 0)]]
 # Plants that give way, things that hang or stand on something else, and what has its walls elsewhere.
-FOOTLESS = {"fern", "heather", "reeds", "tuft", "light_shaft", "waterfall", "spring_steam", "spring_veil", "balloon", "espresso_machine", "grinder", "scale", "wares", "rake_beetle",
+BUILT = {name for name in list(SOLID)[list(SOLID).index("cottage"):] if name not in joins.AFLOAT} | {"stone_lantern", "laundry", "hammock"}
+FOOTLESS = {"cottage_door", "skirt", "fern", "heather", "reeds", "tuft", "light_shaft", "waterfall", "spring_steam", "spring_veil", "balloon", "espresso_machine", "grinder", "scale", "wares", "rake_beetle",
             "cafe_front", "drying_bed", "mine_mouth"}
 FORAGE = {  # what grows where: item, how many, area
     "Birch Walk": (("wood", 5), ("berry", 2)), "Flower Meadow": (("flower", 7),), "Blossom Orchard": (("flower", 2), ("wood", 2)), "Old Ruins": (("stone", 5),),
@@ -380,11 +390,12 @@ def row(sheet, x0, x1, y, step=34, gaps=(), **how):
 def layout(solid):
     benches = []
 
-    def bench(x, y):
-        prop("bench", x, y, frame=0); spot("Bench", x, y, len(benches), to=(x, y + 8)); benches.append((x, y))
+    def bench(x, y, kind):
+        prop("old_bench", x, y, frame=("plank", "log", "slab").index(kind)); spot("Bench", x, y, len(benches), to=(x, y + 8)); benches.append((x, y))
 
     # home hollow: hens and vegetables to the west, washing and a swing to the east, a fence with two gates around it
     prop("cottage", 330, 650, "idle"); spot("Home", 330, 650, to=(330, 662))
+    prop("cottage_door", 330, 641, frame=0, solid=False, sort=650.5)
     prop("mailbox", 398, 694, frame=0); prop("barrel", 412, 646); prop("woodpile", 452, 640, frame=0); prop("crate", 262, 650, frame=2); prop("lantern", 364, 688, "glow")
     prop("coop", 190, 600, frame=0); prop("hay", 234, 596)
     row("fence", 150, 252, 540); row("fence", 150, 218, 688)
@@ -403,7 +414,7 @@ def layout(solid):
     prop("balloon", 841, 591, "hover", sort=651, upgrade="AutoRoaster")
     for x, y in ((872, 654), (888, 660), (782, 656), (904, 652)):
         prop("sack", x, y)
-    prop("woodpile", 736, 656, frame=0); prop("woodpile", 742, 676, frame=0); prop("barrel", 930, 664); prop("crate", 934, 690, frame=0)
+    prop("woodpile", 736, 656, frame=0); prop("woodpile", 742, 676, frame=0); prop("barrel", 930, 664); prop("crate", 934, 690, frame=7)
     prop("lantern", 712, 772, "glow"); prop("lantern", 950, 764, "glow"); prop("sign", 690, 752, "roast")
     # the cafe: open towards the terrace. Tables and chairs belong to the player.
     cx, cy = CAFE
@@ -449,17 +460,17 @@ def layout(solid):
     for i, x in enumerate((1236, 1330, 1424)):
         prop("drying_bed", x, 1336, frame=0); spot("Bed", x, 1336, i, to=(x, 1346))
     prop("rake_beetle", 1236, 1337, "walk", upgrade="AutoRake")
-    prop("lantern", 1164, 1262, "glow"); prop("lantern", 1498, 1262, "glow"); prop("sack", 1192, 1276); prop("sack", 1208, 1282); prop("crate", 1466, 1274, frame=0)
+    prop("lantern", 1164, 1262, "glow"); prop("lantern", 1498, 1262, "glow"); prop("sack", 1192, 1276); prop("sack", 1208, 1282); prop("crate", 1466, 1274, frame=6)
     # river mill
     mx = round(river_x(1180)) - 84
     prop("water_mill", mx, 1180, "turn"); spot("Wash", mx - 26, 1180, to=(mx - 34, 1192))
     prop("bucket_ladder", mx - 62, 1170, "climb", sort=1181, upgrade="AutoMill")
-    prop("lantern", mx - 136, 1184, "glow"); prop("crate", mx - 100, 1150, frame=1); prop("crate", mx - 122, 1156, frame=1); prop("barrel", mx - 112, 1172); prop("sign", 1690, 1262, "river")
+    prop("lantern", mx - 136, 1184, "glow"); prop("crate", mx - 100, 1150, frame=1); prop("crate", mx - 122, 1156, frame=4); prop("barrel", mx - 112, 1172); prop("sign", 1690, 1262, "river")
     prop("boat", round(river_x(1060)) - 14, 1062, "bob")
     # potter's bank
     prop("kiln", 1360, 1684, "cold"); spot("Kiln", 1360, 1684, to=(1360, 1696))
     prop("potters_wheel", 1450, 1690, "still"); spot("Wheel", 1450, 1690, to=(1450, 1702))
-    prop("pot_shelf", 1516, 1662, frame=0); prop("woodpile", 1296, 1700, frame=0); prop("barrel", 1397, 1662); prop("crate", 1322, 1772, frame=0)
+    prop("pot_shelf", 1516, 1662, frame=0); prop("woodpile", 1296, 1700, frame=0); prop("barrel", 1397, 1662); prop("crate", 1322, 1772, frame=4)
     prop("lantern", 1548, 1712, "glow"); prop("lantern", 1306, 1764, "glow"); prop("sign", 1556, 1610, "clay")
     # market village
     prop("house_blue", 2150, 660, "idle"); prop("house_red", 2282, 636, "idle"); prop("house_green", 2414, 660, "idle"); prop("house_red", 2120, 1000, "idle"); prop("house_blue", 2470, 1000, "idle")
@@ -467,12 +478,12 @@ def layout(solid):
     prop("fountain", 2318, 846, "splash"); prop("crate", 2284, 726, frame=3); prop("crate", 2131, 752, frame=2); prop("barrel", 2130, 780); prop("crate", 2392, 708, frame=1); prop("barrel", 2370, 700)
     for x, y in ((2120, 856), (2452, 746), (2452, 868), (2210, 938), (2370, 938), (1976, 836), (1800, 836)):
         prop("lantern", x, y, "glow")
-    prop("cart", 2166, 880); bench(2250, 906); bench(2390, 900); prop("sign", 1994, 784, "market"); prop("sign", 2480, 836, "cafe"); prop("sign", 2316, 966, "wood")
+    prop("cart", 2166, 880); bench(2250, 906, "plank"); bench(2390, 900, "plank"); prop("sign", 1994, 784, "market"); prop("sign", 2480, 836, "cafe"); prop("sign", 2316, 966, "wood")
     spot("Entrance", 2550, 802)
     # ruins on the way to the carpenter
     for x, y, kind in ((2264, 1040, 2), (2190, 1076, 0), (2340, 1076, 1), (2190, 1160, 1), (2340, 1160, 0), (2410, 1076, 0), (2410, 1160, 1), (2124, 1160, 0)):
         prop("ruin", x, y, frame=kind)
-    prop("axe_stump", 2126, 1096)
+    prop("axe_stump", 2126, 1096, frame=0)
     # carpenter's clearing
     prop("workshop", 2270, 1360, frame=0); prop("workbench", 2262, 1382, frame=0); spot("Workbench", 2262, 1382, to=(2262, 1394))
     prop("woodpile", 2380, 1352, frame=0); prop("woodpile", 2390, 1374, frame=0); prop("woodpile", 2160, 1366, frame=0); prop("log", 2140, 1452, frame=0)
@@ -487,13 +498,13 @@ def layout(solid):
             x, y = 850 + i * 100 + (r % 2) * 14, 1530 + r * 96
             if abs(x - 1004) > 34 and abs(x - (1076 if r == 0 else 0)) > 30:
                 prop("blossom", x, y, "sway")
-    prop("crate", 940, 1560, frame=1); prop("crate", 958, 1572, frame=1); bench(1060, 1790); prop("lantern", 1026, 1758, "glow")
+    prop("crate", 940, 1560, frame=1); prop("crate", 958, 1572, frame=1); bench(1060, 1790, "plank"); prop("lantern", 1026, 1758, "glow")
     # pond, lookout, stone circle, birch walk
-    bench(600, 1650); prop("lantern", 640, 1650, "glow"); prop("hammock", 250, 1700, "sway"); prop("picnic", 470, 1862, flat=True)
+    bench(600, 1650, "plank"); prop("lantern", 640, 1650, "glow"); prop("hammock", 250, 1700, "sway"); prop("picnic", 470, 1862, flat=True)
     for x, y in ((190, 1690), (312, 1690), (400, 1650), (560, 1840), (380, 1860)):
         prop("willow", x, y, "sway")
     critters.extend([("duck", 400, 1736), ("duck", 470, 1750), ("duck", 440, 1722), ("duck", round(river_x(960)), 960)])
-    bench(1420, 346); bench(2330, 1700); bench(520, 1010)
+    bench(1420, 346, "slab"); bench(2330, 1700, "log"); bench(520, 1010, "log")
     for i in range(6):
         a = math.tau * (i + 0.5) / 6
         prop("standing_stone", round(1190 + 78 * math.cos(a)), round(180 + 48 * math.sin(a)), "dark")
@@ -501,7 +512,7 @@ def layout(solid):
     prop("log", 330, 960, frame=0); prop("stump", 560, 930, frame=0); prop("lantern", 440, 900, "glow"); prop("lantern", 590, 700, "glow"); prop("lantern", 1050, 780, "glow"); prop("lantern", 1700, 940, "glow")
     prop("lantern", 910, 1000, "glow"); prop("lantern", 1660, 1330, "glow"); prop("lantern", 1240, 1480, "glow"); prop("lantern", 2300, 1200, "glow"); prop("lantern", 2130, 1650, "glow")
     # the beekeeper's corner of the meadow, and one old oak with a cloth in its shade
-    bench(1040, 1060); prop("beehives", 1056, 1206, "buzz")
+    bench(1040, 1060, "plank"); prop("beehives", 1056, 1206, "buzz")
     for y in (1112, 1138, 1164):
         for x in (1014, 1042, 1070, 1098):
             prop("heather", x, y, "violet")
@@ -514,7 +525,7 @@ def layout(solid):
         prop("bush", x, y, "sway"); spot("Page", x, y, i, to=(x, y + 10))
     for x, y in ((420, 230), (700, 250), (1080, 120), (1560, 250), (1000, 130), (180, 300)):
         prop("mushrooms", x, y, "glow")
-    prop("waterfall", 1934, LIP + 56, "fall", solid=False, sort=0)
+    prop("waterfall", FALL_X, LIP + CLIFF + FALL["below"], "fall", solid=False, sort=0)
     critters.extend(("bird", x, y) for x, y in ((560, 800), (880, 780), (1060, 900), (1700, 780), (2240, 870), (2400, 860), (480, 1520), (1180, 1560), (900, 230), (2260, 1700), (1560, 1480), (1150, 1180)))
 
 
@@ -529,14 +540,14 @@ def far_places(bench, solid):
     # harder ones: ironbark deep in the timber, moonwood up in the fog
     for i, (sheet, x, y) in enumerate((("ironbark", 870, 2350), ("ironbark", 900, 2470), ("ironbark", 1250, 2520), ("ironbark", 1650, 2466), ("ironbark", 1690, 2110), ("moonwood", 120, 110), ("moonwood", 640, 60), ("moonwood", 1480, 80)), 14):
         prop(sheet, x, y, frame=0); spot("Tree", x, y, i, to=(x, y + 10), item=sheet)
-    prop("tent", 1298, 2228); prop("campfire", 1316, 2338, "fire"); prop("sawbuck", 1396, 2268); prop("axe_stump", 1222, 2264); prop("log", 1262, 2350, frame=0); prop("log", 1368, 2352, frame=0)
-    prop("woodpile", 1186, 2310, frame=0); prop("woodpile", 1194, 2330, frame=0); prop("crate", 1176, 2262, frame=2); prop("lantern", 1414, 2300, "glow"); prop("lantern", 1188, 2354, "glow")
+    prop("tent", 1298, 2228); prop("campfire", 1316, 2338, "fire"); prop("sawbuck", 1396, 2268); prop("axe_stump", 1222, 2264, frame=0); prop("log", 1262, 2350, frame=0); prop("log", 1368, 2352, frame=0)
+    prop("woodpile", 1186, 2310, frame=0); prop("woodpile", 1194, 2330, frame=0); prop("crate", 1176, 2262, frame=6); prop("lantern", 1414, 2300, "glow"); prop("lantern", 1188, 2354, "glow")
     prop("giant_log", 970, 2016); prop("giant_log", 1620, 2390)
     for x, y in ((1130, 2150), (960, 2300), (1500, 2130), (1250, 2470), (1590, 2290), (1420, 2480), (1060, 2430)):
         prop("light_shaft", x, y, "shine", sort=y + 70)
     for x, y in ((960, 2330), (1200, 2470), (1470, 2400), (1090, 2230), (1660, 2350)):
         prop("mushrooms", x, y, "glow")
-    prop("sign", 1078, 1966, "timber"); prop("sign", 1474, 1910, "timber"); prop("sign", 1700, 2262, "copper"); prop("sign", 976, 2216, "moor"); bench(1730, 2424)
+    prop("sign", 1078, 1966, "timber"); prop("sign", 1474, 1910, "timber"); prop("sign", 1700, 2262, "copper"); prop("sign", 976, 2216, "moor"); bench(1730, 2424, "log")
     # the quarry: a mine in the wall, rails to the loading place, a crane over the pit
     prop("mine_mouth", 2196, 2118, solid=False); prop("minecart", 2300, 2188, frame=0); prop("minecart", 2352, 2188, frame=1); prop("crane", 2126, 2350, "lift")
     for i, (x, y) in enumerate(((2080, 2180), (2130, 2140), (2400, 2140), (2230, 2372), (2370, 2346), (2070, 2400), (2010, 2300), (2160, 2470), (2300, 2450), (2440, 2300), (2130, 2260))):
@@ -544,9 +555,9 @@ def far_places(bench, solid):
     # iron further in, and what fell from the sky onto the moor
     for i, (sheet, x, y) in enumerate((("iron_rock", 2190, 2230), ("iron_rock", 2360, 2236), ("iron_rock", 2060, 2350), ("iron_rock", 2232, 2440), ("iron_rock", 2340, 2466), ("sky_rock", 330, 2070), ("sky_rock", 640, 2450), ("sky_rock", 120, 2330)), 11):
         prop(sheet, x, y, frame=0); spot("Rock", x, y, i, to=(x, y + 10), item={"iron_rock": "iron", "sky_rock": "skystone"}[sheet])
-    for x, y in ((2196, 2392), (2408, 2378), (2290, 2136), (2084, 2300)):
-        prop("crystal", x, y, "glint")
-    prop("crate", 2408, 2206, frame=3); prop("barrel", 2424, 2198); prop("lantern", 2436, 2222, "glow"); prop("lantern", 2046, 2236, "glow"); prop("lantern", 2236, 2282, "glow")
+    for i, (x, y) in enumerate(((2196, 2392), (2272, 2394), (2290, 2136), (2084, 2300)), 19):
+        prop("crystal", x, y, frame=0); spot("Rock", x, y, i, to=(x, y + 10), item="crystal")
+    prop("crate", 2408, 2206, frame=5); prop("barrel", 2424, 2198); prop("lantern", 2436, 2222, "glow"); prop("lantern", 2046, 2236, "glow"); prop("lantern", 2236, 2282, "glow")
     prop("sign", 1996, 2250, "copper"); prop("sign", 2494, 2060, "copper"); prop("lantern", 1766, 2264, "glow"); prop("lantern", 1946, 2264, "glow"); prop("sign", 1920, 2340, "timber")
     # the moor: a seat in the warm shallows, stones piled up by everybody who passed
     sx, sy, _, ry = SPRING
@@ -558,7 +569,7 @@ def far_places(bench, solid):
     prop("stone_lantern", sx - 44, shore + 14, "glow"); prop("stone_lantern", sx + 44, shore + 14, "glow")
     for x, y, kind in ((520, 1956, 0), (452, 2030, 1), (196, 1936, 0), (516, 2110, 0), (206, 2210, 1), (222, 2420, 0), (640, 2380, 1), (330, 2450, 1)):
         prop("cairn", x, y, frame=kind)
-    prop("sign", 612, 1866, "moor"); prop("sign", 130, 1800, "moor"); prop("sign", 706, 2196, "timber"); bench(592, 2324); bench(360, 2130)
+    prop("sign", 612, 1866, "moor"); prop("sign", 130, 1800, "moor"); prop("sign", 706, 2196, "timber"); bench(592, 2324, "slab"); bench(360, 2130, "slab")
     critters.extend(("bird", x, y) for x, y in ((300, 2090), (640, 2300), (1200, 2150), (1500, 2450), (2060, 2150)))
 
 
@@ -668,6 +679,7 @@ def paint():
     grounds = np.array([[rgb(c) for c in b["ground"]] for b in BIOMES.values()], np.uint8)
     names = list(BIOMES)
     img = grounds[which, np.clip(((broad * 0.45 + mid * 0.4 + fine * 0.15 - 0.3) / 0.4 * 4).astype(int), 0, 3)]
+    lip = np.where(abs(X - FALL_X) < FALL_HALF + 6, LIP, lip)
     bayer = (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])[Y.astype(int) % 4, X.astype(int) % 4] + 0.5) / 16
 
     def put(mask, colors):
@@ -827,10 +839,7 @@ def paint():
 
     stairs = np.zeros((H, W), bool)
     for sx0, sy0, sx1, sy1 in STAIRS:
-        one = (X >= sx0) & (X < sx1) & (Y >= sy0) & (Y < sy1)
-        put(one, "c6c4c8"); put(one & ((Y - sy0) % 6 == 0), "e6e4de"); put(one & ((Y - sy0) % 6 >= 4), "7b778c")
-        put(one & ((X < sx0 + 4) | (X >= sx1 - 4)), "7b778c"); put(one & ((X == sx0) | (X == sx1 - 1)), "39354a")
-        stairs |= one
+        stairs |= (X >= sx0) & (X < sx1) & (Y >= sy0) & (Y < sy1)
 
     # water
     pool = np.hypot(X - 1934, (Y - (LIP + 66)) * 1.5) - 74
@@ -839,7 +848,7 @@ def paint():
     small = [np.minimum((np.hypot((X - x) / rx, (Y - y) / ry) - 1) * ry, 60) for x, y, rx, ry in (SPRING, POOL)]
     warm = np.minimum(*small)
     water = np.minimum(np.minimum(river, ponds), np.minimum(line_distance(BROOK) - 8, warm)) + wobble * np.where(warm < 20, 2, np.where(line_distance(BROOK) < 24, 2.5, 4))
-    water = np.where(face & (water > -14), 9, water)
+    water = np.where(face, 9, water)
     beach = np.where(warm < 20, 5, 9)
     put((water < beach) & ~face, quantise(mid * 0.5 + fine * 0.5, ["cf9d68", "dcb27f", "e8c795"], 0.3, 0.7)); put((water >= beach - 1) & (water < beach) & ~face, GRASS[1])
     put((water < beach) & (pit < 0), "c7aa92"); put((water >= beach - 1) & (water < beach) & (pit < 0), "7d6a68")
@@ -854,13 +863,12 @@ def paint():
     dry = stairs.copy()
     for x0, y0, x1, y1 in BRIDGES:
         deck = (X >= x0) & (X < x1) & (Y >= y0) & (Y < y1)
-        put((X >= x0 + 6) & (X < x1 - 6) & (Y >= y1) & (Y < y1 + 7) & (water < 0), "1f4a6e")
-        plank = ((X - x0) // 8).astype(int)
-        put(deck, np.array([rgb(c) for c in ("b5774a", "c4804a", "cd8d57")], np.uint8)[(plank * 7) % 3])
-        put(deck & ((X - x0) % 8 == 7), "6b3a2e"); put(deck & ((X - x0) % 8 == 0), "e3ab68")
-        for y in (y0, y1 - 5):
-            put(deck & (Y >= y) & (Y < y + 5), "96573a"); put(deck & (Y == y), "f6d596"); put(deck & (Y == y + 4), "3f2229")
         dry |= deck
+    land = SimpleNamespace(img=img, X=X, Y=Y, fine=fine, mid=mid, wobble=wobble, bayer=bayer, water=np.where(face, 9, water))
+    for i, (box, kind) in enumerate(STAIRS.items()):
+        joins.stairs(land, box, kind, 40 + i)
+    for i, (box, kind) in enumerate(BRIDGES.items()):
+        joins.bridge(land, box, kind, 50 + i)
     dry |= (X > 797) & (X < 851) & (Y > 2222) & (Y < 2246)
     for x, y in STEPS:
         for grow, dy, c in ((1.16, 3, "1f4a6e"), (1, 1, "7b778c"), (1, -1, "c6c4c8"), (0.7, -2, "e6e4de")):
@@ -868,7 +876,7 @@ def paint():
     first, last = STEPS[0], STEPS[-1]
     dry |= (X > first[0] - 14) & (X < last[0] + 14) & (abs(Y - first[1]) < 12)
 
-    return img, ((water < 1) | face | walls) & ~dry, water, path, way, field, np.minimum(abs(quarry + 1), np.where(quarry < 0, abs(pit + 1), 99)), shares
+    return img, ((water < 1) | face | walls) & ~dry, water, path, way, field, np.minimum(abs(quarry + 1), np.where(quarry < 0, abs(pit + 1), 99)), shares, land
 
 
 def scatter(img, solid, water, path, field, edge, shares):
@@ -1112,7 +1120,7 @@ def check_feet():
 
 
 def rows(grid, water, path, way, field):
-    """One letter per cell: # wall, ~ water to swim in, - a bridge over water, : dirt, = stone, _ wood, . grass."""
+    """One letter per cell: # wall, v falling water, ~ water to swim in, - a bridge over water, : dirt, = stone, _ wood, . grass."""
     out = np.full(grid.shape, ".")
     middle = (slice(CELL // 2, None, CELL), slice(CELL // 2, None, CELL))
     step = np.array([letter for _, letter, _ in WAYS.values()])[way]
@@ -1122,9 +1130,22 @@ def rows(grid, water, path, way, field):
         for x0, y0, x1, y1 in areas:
             out[y0 // CELL:-(-y1 // CELL), x0 // CELL:x1 // CELL] = letter
     out[grid] = "#"
-    out[grid & (water < 0)[middle] & ~collision(np.zeros_like(grid))] = "~"
+    wet = (water < 1).reshape(H // CELL, CELL, W // CELL, CELL).mean(axis=(1, 3)) > 0.5
+    out[grid & wet & ~collision(np.zeros_like(grid))] = "~"
+    out[LIP // CELL:(LIP + CLIFF) // CELL, (FALL_X - FALL_HALF) // CELL:(FALL_X + FALL_HALF) // CELL] = "v"
     out[(out == "_") & (water < 0)[middle]] = "-"
     return ["".join(row) for row in out]
+
+
+def furnish_home():
+    prop("home_room", home.MIDDLE[0], home.MIDDLE[1] + home.PICTURE[1] // 2, frame=0, solid=False, flat=True)
+    prop("round_rug", *home.RUG, frame=0, solid=False, flat=True)
+    prop("home_window", *home.WINDOW, "day", solid=False)
+    for sheet, x, y, tag, _ in home.FURNITURE:
+        prop(sheet, x, y, tag, None if tag else 0, solid=False)
+    prop("bed_cover", *home.FURNITURE[0][1:3], "asleep", solid=False, sort=home.FURNITURE[0][2] + 2)
+    for kind, (at, to) in home.SPOTS.items():
+        spot(kind, *at, to=to)
 
 
 def preview(img, grid, out, show_grid=False):
@@ -1157,16 +1178,23 @@ def preview(img, grid, out, show_grid=False):
 
 
 if __name__ == "__main__":
-    img, solid, water, path, way, field, edge, shares = paint()
+    img, solid, water, path, way, field, edge, shares, land = paint()
     layout(solid)
     planned = {id(p) for p in props}
     scatter(img, solid, water, path, field, edge, shares)
+    props[:] = [p for p in props if not (p["sheet"] == "willow" and abs(p["x"] - FALL_X) < 110 and LIP < p["y"] < LIP + 170)]
     scattered = {id(p) for p in props} - planned
     ground = solid.reshape(H // CELL, CELL, W // CELL, CELL).mean(axis=(1, 3)) > 0.5
     check_feet()
     for gap in clear_ways(ground):
         print("narrow gap at", gap)
     grid = collision(ground)
+    walls = rows(grid, water, path, way, field)
+    built = [b for i, b in enumerate(blocks) if b and i in owners and id(owners[i]) in planned and owners[i]["sheet"] in BUILT]
+    for tag, frame, x, y in joins.settle(land, built, lambda x, y: walls[y // CELL][x // CELL]):
+        prop("skirt", x, y, frame=list(joins.GREENS).index(tag) * len(joins.SPANS) + frame, solid=False)
+    furnish_home()
+    walls += home.rows(CELL, W, H)
     Image.fromarray(img).save(ROOT / "assets" / "ground.png")
     lights = [[p["x"], p["y"] - 44, 58, 44] for p in props if p["sheet"] == "lantern"]
     cx, cy = CAFE
@@ -1174,11 +1202,12 @@ if __name__ == "__main__":
     shine = {"stone_lantern": (24, 40), "crystal": (18, 34), "mine_mouth": (54, 56), "fairy_ring": (16, 40)}
     lights += [[p["x"], p["y"] - shine[p["sheet"]][0], shine[p["sheet"]][1], shine[p["sheet"]][0]] for p in props if p["sheet"] in shine]
     lights += [[p["x"] + (19 if p["sheet"] != "house_green" else -19), p["y"] - 30, 36, 30] for p in props if p["sheet"].startswith("house")]
+    lights += [[x, y, radius, height] for x, y, radius, height in home.LAMPS]
     (ROOT / "assets" / "world.json").write_text(json.dumps({
-        "width": W, "height": H, "cell": CELL, "walls": rows(grid, water, path, way, field),
+        "width": W, "height": H, "cell": CELL, "walls": walls,
         "props": props, "spots": spots, "lights": lights, "critters": critters,
-        "roof": DECK,
-        "river": {"points": [[round(x), round(y)] for x, y in RIVER], "half": RIVER_WIDTH},
+        "fall": [FALL_X - FALL_HALF, LIP, FALL_X + FALL_HALF, LIP + CLIFF], "roof": DECK, "home": home.FLOOR,
+        "river": {"points": [[round(x), round(y)] for x, y in RIVER], "half": RIVER_WIDTH, "fall": [LIP, LIP + CLIFF]},
         "areas": [{"name": n, "ambience": a, "rect": r} for n, a, *r in AREAS]}, separators=(",", ":")))
     print(len(props), "props", len(spots), "spots", len(lights), "lights")
     preview(img, grid, None)

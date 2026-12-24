@@ -26,8 +26,10 @@ def _dark(hexcolor, k):
 
 
 def _key(look):
-    """Recolour the shared part key for one person."""
-    key = dict(K)
+    """Recolour the shared part key for one person. wardrobe.py brings a key of its own."""
+    if "key" in look:
+        return look["key"]
+    key = dict(K) | {"l": "blue2"}
     if HAIR[look.get("hair", "auburn")]:
         h = HAIR[look["hair"]]
         key |= {"h": h[1], "H": h[2], "J": h[3], "L": h[3], "q": h[1], "r": h[2], "R": h[3]}
@@ -43,7 +45,7 @@ def _key(look):
         a = look.get("apron", t)
         key |= {"a": a, "A": _dark(a, 0.8), "b": _dark(a, 0.6), "B": look.get("badge", _dark(a, 0.88))}
     if "trousers" in look:
-        key |= {"n": look["trousers"], "N": _dark(look["trousers"], 0.75)}
+        key |= {"n": look["trousers"], "N": _dark(look["trousers"], 0.75), "l": _dark(look["trousers"], 1.25)}
     return key
 
 
@@ -189,58 +191,72 @@ def _leg_front(x, hip, near, up, key):
 
 
 def _sheared(rows, lean):
-    """Leans the upper body forward without moving the hips."""
-    wide = len(rows[0]) + lean
+    """Leans the upper body forward, or back if lean is negative, without moving the hips."""
+    wide = len(rows[0]) + abs(lean)
     out = []
     for j, row in enumerate(rows):
-        shift = round(lean * (1 - j / (len(rows) - 1)))
+        shift = round(lean * (1 - j / (len(rows) - 1))) - min(0, lean)
         out.append("." * shift + row + "." * (wide - len(row) - shift))
     return out
 
 
-def person(look, view, legs=STAND, bob=0, nod=0, lean=0, sway=0, blink=False, arms=HANG, over=False, bend=0, sit=None, folded=False, afloat=None):
+HEADS = {"down": HEAD_DOWN, "blink": HEAD_BLINK, "side": HEAD_SIDE, "up": HEAD_UP}
+TORSOS = {"down": TORSO_DOWN, "side": TORSO_SIDE, "up": TORSO_UP}
+
+
+def shadow(c, x=0, y=0):
+    s = Canvas(c.w, c.h)
+    s.ellipse(x + 15.5, y + FLOOR + 0.5, 7.6, 2, "2b1a24")
+    s.a[s.a[:, :, 3] > 0, 3] = 80
+    return c.blit(s)
+
+
+def person(look, view, legs=STAND, bob=0, nod=0, lean=0, sway=0, blink=False, arms=HANG, over=False, bend=0, sit=None, folded=False, afloat=None, shaded=True):
     """One frame. The feet stay where legs puts them, as (forward, up) for the left and right one, and the body sinks by bob.
 
-    arms are how far the hands are from hanging down, over draws them in front of the body, bend bends the elbows.
+    arms are how far the hands are from hanging down, and None leaves them out, over draws them in front of the body, bend bends the elbows.
     sit swings the dangling feet, folded crosses the arms, afloat is the phase of the ripples around a swimmer."""
     key = _key(look)
     c = Canvas(W, H)
-    if afloat is None and not sit:
-        c.ellipse(15.5, FLOOR + 0.5, 7.6, 2, "2b1a24")
-        c.a[c.a[:, :, 3] > 0, 3] = 80
+    if afloat is None and not sit and shaded:
+        shadow(c)
     top = 24 + bob + (4 if sit else 0)
     hip = top + 7
     side = view == "side"
     skin = (key["S"], key["s"])
+    heads, torsos = look.get("heads", HEADS), look.get("torsos", TORSOS)
+    skirt = look.get("skirt")
     head = (8 + round(lean * 1.4), top - 14 + nod) if side else (9 + sway, top - 14 + nod)
     if side:
         shoulder = (14 + lean, top + 2)
-        hands = [(shoulder[0] + dx, shoulder[1] + 3 + dy) for dx, dy in arms]
+        hands = [(shoulder[0] + dx, shoulder[1] + 3 + dy) for dx, dy in arms or ()]
 
         def arm(i, dark):
             (x0, y0), (x1, y1) = shoulder, hands[i]
             elbow = ((x0 + x1) / 2 - bend, (y0 + y1) / 2 + bend)
             return _limb([shoulder, elbow, hands[i]], 2, key["u" if dark else "t"], key["u"], skin).outline()
         if afloat is None:
-            c.blit(arm(1, True)) if not over else None
+            c.blit(arm(1, True)) if arms and not over else None
             c.blit(_leg_side(14, hip, *legs[1], key, True)); c.blit(_leg_side(14, hip, *legs[0], key, False))
-        c.ascii(10, top, _sheared(TORSO_SIDE, lean), key)
+            skirt(c, view, 15, hip, legs, key) if skirt else None
+        c.ascii(10 + min(0, lean), top, _sheared(torsos["side"], lean), key)
         _coat(c, look, view, 10, top, legs[0][0] / 3) if look.get("coat") else None
-        c.blit(arm(0, False)) if afloat is None else None
+        c.blit(arm(0, False)) if arms and afloat is None else None
     else:
         front = 1 if view == "down" else -1
         c.blit(_body_legs(hip, legs, front, key)) if not sit and afloat is None else None
+        skirt(c, view, 15 + sway, hip, legs, key) if skirt and not sit and afloat is None else None
 
         def arm(i):
             (dx, dy), x = arms[i], (9, 21)[i] + sway
             return _limb([(x, top + 1), (x + dx, max(top - 7, top + 3 + dy))], 2, key["t"], key["u"], skin).outline()
-        torso = TORSO_DOWN if view == "down" else TORSO_UP
+        torso = torsos[view]
         if look.get("coat"):
             c.ascii(10 + sway, top, torso, key); _coat(c, look, view, 10 + sway, top, legs[0][0] / 3)
-        if (not over and not folded) or look.get("coat"):
+        if arms and not over and not folded or look.get("coat"):
             c.blit(arm(0)); c.blit(arm(1))
         c.ascii(10 + sway, top, torso, key) if not look.get("coat") else None
-        if over and not look.get("coat"):
+        if arms and over and not look.get("coat"):
             c.blit(arm(0)); c.blit(arm(1))
         if folded:
             p = Canvas(W, H)
@@ -249,11 +265,12 @@ def person(look, view, legs=STAND, bob=0, nod=0, lean=0, sway=0, blink=False, ar
         if sit:
             for x, kick in ((12, sit[0]), (17, sit[1])):
                 p = Canvas(W, H)
-                p.rect(x, hip - 2, 3, 2, _dark(key["n"], 1.25) if len(key["n"]) == 6 else "blue2"); p.rect(x, hip, 3, 2 - kick, key["n"]); p.rect(x + 2, hip, 1, 2 - kick, key["N"])
+                p.rect(x, hip - 2, 3, 2, key["l"]); p.rect(x, hip, 3, 2 - kick, key["n"]); p.rect(x + 2, hip, 1, 2 - kick, key["N"])
                 p.rect(x, hip + 1 - kick, 3, 2, key["O"]); p.rect(x, hip + 2 - kick, 3, 1, key["o"])
                 c.blit(p.outline())
-    c.ascii(*head, HEAD_SIDE if side else HEAD_UP if view == "up" else HEAD_BLINK if blink else HEAD_DOWN, key)
-    _extras(c, look, view, *head, key)
+            skirt(c, "sit", 15, hip, legs, key) if skirt else None
+    c.ascii(*head, heads["blink" if blink and view == "down" else view], key)
+    look["style"](c, view, *head, key) if "style" in look else _extras(c, look, view, *head, key)
     if afloat is not None:
         _water(c, afloat, 14 + lean if side else 15)
     return c
@@ -384,6 +401,9 @@ def player():
     out["doze"] = (3, [person(look, "down", nod=BREATH[f % 8] + 1, sit=(0, 0), arms=((1, 0), (-1, 0)), blink=True) for f in range(8)])
     out["lean"] = (4, [person(look, "down", ((0, 0), (0, 2)), nod=BREATH[f % 8], folded=True, blink=f in (6, 14, 15, 16, 17)) for f in range(24)])
     out["cheer"] = (10, [person(look, "down", ((0, u), (0, u)), b - u, arms=((-x, a), (x, a)), blink=u > 0) for a, b, u, x in ((-1, 1, 0, 0), (-6, 0, 1, 1), (-9, 0, 3, 2), (-9, 0, 3, 1), (-7, 0, 1, 2), (-3, 1, 0, 1))])
+    # under the blanket only the head is seen, and it sinks into the pillow with every breath
+    out["sleep"] = (6, [_lying(look, round(0.5 - 0.5 * math.cos(TAU * f / 12)), f) for f in range(12)])
+    out["stretch"] = (9, _stretching(look))
     # swimming: glide, pull, breathe
     for view in ("down", "up", "side"):
         frames = []
@@ -402,6 +422,26 @@ def player():
                 _cup(frame, *((14, 26 + dip) if view == "down" else (20, 26 + dip)))
         out |= _both("carry", 16, frames) if view == "side" else {f"carry_{view}": (16, frames)}
     out["carry_idle"] = (5, [_cup(person(look, "down", bob=BREATH[f], nod=BREATH[(f - 1) % 8] - BREATH[f], arms=((2, 0), (-2, 0)), over=True), 14, 26 + BREATH[f]) for f in range(8)])
+    return out
+
+
+def _lying(look, breath, f):
+    c = person(look, "down", nod=breath, arms=((1, 0), (-1, 0)), blink=True)
+    c.a[FLOOR - 1:][c.a[FLOOR - 1:, :, 3] < 255] = 0
+    if breath:
+        c.rect(15, 24 + breath - 14 + 12, 2, 2, "8f2a35")
+    return c
+
+
+def _stretching(look):
+    """Up on the toes, arms up high, a yawn, a lean to both sides, and down again."""
+    out = []
+    for lift, reach, sway, yawn in ((0, 1, 0, 0), (0, 4, 0, 0), (0, 7, 0, 1), (1, 9, 0, 1), (2, 10, 0, 2), (2, 10, -1, 2), (2, 10, -1, 2), (2, 10, 1, 2), (2, 10, 1, 1), (1, 8, 0, 1), (0, 5, 0, 0), (0, 2, 0, 0), (1, 0, 0, 0), (0, 0, 0, 0)):
+        c = person(look, "down", ((0, 0), (0, 0)), -lift + (lift == 1 and reach == 0) * 2, sway=sway, arms=((-1 if reach > 3 else 0, -reach), (1 if reach > 3 else 0, -reach)), blink=yawn > 0 or reach == 4)
+        if yawn:
+            x, y = 9 + sway + 5, 24 - lift - 14 + 11
+            c.rect(x, y, 4, 1 + yawn, "5c1a2b"); c.rect(x + 1, y + yawn, 2, 1, "e5735a")
+        out.append(c)
     return out
 
 
@@ -463,4 +503,4 @@ def portraits():
     return {"faces": (1, [portrait(v) for v in VILLAGERS.values()] + [portrait(v) for v in VISITORS] + [portrait(ALMA)])}
 
 
-PEOPLE = {"player": player, "portraits": portraits, "alma": _npc(ALMA), **{k: _npc(v) for k, v in VILLAGERS.items()}, **{f"visitor{i}": _npc(v) for i, v in enumerate(VISITORS)}}
+PEOPLE = {"portraits": portraits, "alma": _npc(ALMA), **{k: _npc(v) for k, v in VILLAGERS.items()}, **{f"visitor{i}": _npc(v) for i, v in enumerate(VISITORS)}}

@@ -1,0 +1,50 @@
+{
+ "frames": [
+  {
+   "filename": "old_bench 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 50,
+    "h": 32
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "old_bench 1.aseprite",
+   "frame": {
+    "x": 50,
+    "y": 0,
+    "w": 50,
+    "h": 32
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "old_bench 2.aseprite",
+   "frame": {
+    "x": 100,
+    "y": 0,
+    "w": 50,
+    "h": 32
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "old_bench.png",
+  "size": {
+   "w": 150,
+   "h": 32
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "bench",
+    "from": 0,
+    "to": 2,
+    "direction": "forward"
+   }
+  ]
+ }
+}

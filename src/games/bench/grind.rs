@@ -1,6 +1,7 @@
 //! The mill: which beans, how fine, how much.
 
 use bevy::{prelude::*, sprite::Anchor, ui::UiGlobalTransform};
+use coffee_text::{self as text, tr};
 use coffee_sim::{
     beans::{Beans, Form},
     brew::{Charge, JAR_SPOONS, NOTCHES},
@@ -67,7 +68,7 @@ fn enter(mut commands: Commands, ui: Ui, play: Res<Play>, glass: Res<Glass>, cam
     stage(&mut commands, Mode::Grind).with_children(|stage| {
         let shelf = Node { flex_direction: FlexDirection::Column, padding: px(24).all(), row_gap: px(4), ..node(14.0, 40.0, 186.0, 184.0) };
         stage.spawn((ui.frame(false), Node { height: auto(), ..shelf })).with_children(|shelf| {
-            shelf.spawn(ui.text(if sack.bags.is_empty() { "Your bags are empty" } else { "Your bags" }, 30.0, CREAM));
+            shelf.spawn(ui.text(if sack.bags.is_empty() { tr!("grind-no-bags") } else { tr!("grind-bags") }, 30.0, CREAM));
             for (i, beans) in sack.bags.iter().enumerate().take(9) {
                 let row = Node { align_items: AlignItems::Center, column_gap: px(12), padding: UiRect::axes(px(10), px(2)), ..default() };
                 shelf.spawn((Bag(i), row, BackgroundColor(Color::NONE))).with_children(|row| {
@@ -80,7 +81,7 @@ fn enter(mut commands: Commands, ui: Ui, play: Res<Play>, glass: Res<Glass>, cam
         if play.has(Upgrade::PreciseGrinder) {
             stage.spawn((Node { width: auto(), padding: px(10).horizontal(), ..node(344.0, 208.0, 0.0, 13.0) }, BackgroundColor(INK), children![(Scale, ui.text("", 30.0, GOLD))]));
         }
-        footer(stage, &ui, "W/S: bag    A/D: finer, coarser    Hold Space or mouse: grind    X: empty the glass    E: take    Esc: back");
+        footer(stage, &ui, tr!("grind-keys"));
     });
 }
 
@@ -136,7 +137,7 @@ fn grind(
     }
     let Some(bag) = bag else {
         if hands.pressed() {
-            remarks.say("Nothing to grind. The mill looks a little disappointed.");
+            remarks.say(tr!("grind-nothing"));
         }
         return;
     };
@@ -144,7 +145,7 @@ fn grind(
     if fruit || other {
         if hands.pressed() {
             fx.sounds.play("ui_no");
-            remarks.say(if fruit { "Far too soft for the mill. A handful just as it is, maybe?" } else { "There is still other coffee in the glass." });
+            remarks.say(if fruit { tr!("grind-fruit") } else { tr!("grind-other") });
         }
         return;
     }
@@ -164,7 +165,7 @@ fn grind(
     if jar.spoons >= JAR_SPOONS {
         if *jammed < 0.0 {
             *jammed = 1.0;
-            remarks.say("The glass is full.");
+            remarks.say(tr!("glass-full"));
         }
         return;
     }
@@ -197,7 +198,7 @@ fn show(
         color.set_if_neq(BackgroundColor(if bag.0 == sack.row { PICKED } else { Color::NONE }));
     }
     for mut text in &mut scale {
-        set_text(&mut text, format!("{:.1} spoons", bench.jar.map_or(0.0, |j| j.spoons)));
+        set_text(&mut text, tr!("grind-spoons", count = text::decimal(bench.jar.map_or(0.0, |j| j.spoons), 1)));
     }
     if *painted == bench.jar && fresh.is_empty() {
         return;

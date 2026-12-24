@@ -3,15 +3,16 @@
 use bevy::{
     ecs::system::SystemParam,
     prelude::*,
-    sprite::SpriteImageMode,
+    sprite::{Anchor, SpriteImageMode},
     text::{TextBounds, TextLayoutInfo},
 };
 use coffee_sim::rng::Rng;
 
 use crate::{
     anim::Sheets,
+    quiet::News,
     sound::Sounds,
-    ui::{INK, PixelFont},
+    ui::{GOLD, INK, PixelFont},
     world::{BUBBLE_LAYER, FLOOR, place},
 };
 
@@ -33,6 +34,7 @@ pub enum Puff {
     Petal,
     /// One drop from wet clothes.
     Drip,
+    Sweat,
 }
 
 #[derive(Component)]
@@ -53,6 +55,15 @@ struct Floating {
     life: f32,
     age: f32,
     speed: f32,
+}
+
+/// Words that make room for newer ones, with what they say.
+#[derive(Component)]
+struct Words {
+    text: String,
+    spoken: bool,
+    /// Room for the picture in front of them.
+    room: f32,
 }
 
 /// The sheet behind spoken words. It grows to fit them.
@@ -90,6 +101,7 @@ pub struct Fx<'w, 's> {
     font: Res<'w, PixelFont>,
     pub dice: ResMut<'w, Dice>,
     pub shake: ResMut<'w, Shake>,
+    pub news: ResMut<'w, News>,
     layer: Res<'w, FxLayer>,
     pub sounds: Sounds<'w, 's>,
 }
@@ -98,7 +110,7 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<Shake>()
         .init_resource::<FxLayer>()
         .insert_resource(Dice(Rng::new(0x5eed_c0ff_ee01)))
-        .add_systems(Update, (fly, float, fit_paper, fade, pass, squash));
+        .add_systems(Update, (fly, float, make_room, fit_paper, fade, pass, squash).chain());
 }
 
 impl Fx<'_, '_> {
@@ -118,6 +130,7 @@ impl Fx<'_, '_> {
             Puff::Gem => (&[0xc9b2ff, 0xf3ecff, 0x9a7be0], 1.0, 6.0, 14.0, 10.0, 0.8),
             Puff::Petal => (&[0xf0a3bb, 0xfbd0d6, 0xfff0ee], 2.0, 46.0, 14.0, 26.0, 2.2),
             Puff::Drip => (&[0x5cb0c4, 0x93d3d6], 1.0, 7.0, 4.0, 200.0, 0.5),
+            Puff::Sweat => (&[0x8fd0e6, 0xe6f8fb], 1.0, 26.0, 40.0, 190.0, 0.5),
             Puff::Ember => (&[0xf58a25, 0xffd34d, 0xd9431f], 2.0, 20.0, 60.0, 40.0, 0.7),
         };
         let dice = &mut self.dice.0;
@@ -148,11 +161,22 @@ impl Fx<'_, '_> {
 
     pub fn text(&mut self, at: Vec2, text: impl Into<String>, color: Color) {
         let text = text.into();
+        let line = Words { text: text.clone(), spoken: false, room: 0.0 };
         let words = |color| (Text2d::new(text.clone()), TextFont { font: self.font.0.clone().into(), font_size: 48.0.into(), ..default() }, TextColor(color));
         // Bevy's own text shadow has the same depth as the text and may end up in front of it.
         let shadow = (words(INK), Transform::from_xyz(4.0, -4.0, -0.1), Floating { life: 1.3, age: 0.0, speed: 0.0 });
         let place = self.above(at, 48.0).with_scale(Vec3::splat(0.25));
-        self.commands.spawn((words(color), place, Floating { life: 1.3, age: 0.0, speed: 16.0 }, children![shadow]));
+        self.commands.spawn((line, words(color), place, Floating { life: 1.3, age: 0.0, speed: 16.0 }, children![shadow]));
+    }
+
+    /// What somebody gets: a small picture and how many of it.
+    pub fn gain(&mut self, at: Vec2, icon: &str, amount: impl std::fmt::Display) {
+        let words = |color| (Text2d::new(format!("+{amount}")), TextFont { font: self.font.0.clone().into(), font_size: 48.0.into(), ..default() }, TextColor(color), Anchor::CENTER_LEFT);
+        let rising = |speed| Floating { life: 1.5, age: 0.0, speed };
+        let shadow = (words(INK), Transform::from_xyz(4.0, -4.0, -0.1), rising(0.0));
+        let picture = (self.sheets.tagged("icons", icon), Transform::from_xyz(-38.0, 0.0, 0.0).with_scale(Vec3::splat(3.4)), rising(0.0));
+        let place = self.above(at, 48.0).with_scale(Vec3::splat(0.25));
+        self.commands.spawn((Words { text: String::new(), spoken: false, room: 20.0 }, words(GOLD), place, rising(14.0), children![shadow, picture]));
     }
 
     /// Something said out loud, readable for a few seconds.
@@ -163,6 +187,7 @@ impl Fx<'_, '_> {
         paper.image_mode = SpriteImageMode::Sliced(TextureSlicer { border: BorderRect::from(6.0), max_corner_scale: 4.0, ..default() });
         paper.custom_size = Some(Vec2::ZERO);
         self.commands.spawn((
+            Words { text: text.into(), spoken: true, room: 0.0 },
             Text2d::new(text),
             TextFont { font: self.font.0.clone().into(), font_size: 40.0.into(), ..default() },
             TextLayout::new(Justify::Center, LineBreak::WordBoundary),
@@ -236,6 +261,44 @@ fn float(
         if let Some(mut color) = color {
             color.0.set_alpha(alpha);
         }
+    }
+}
+
+/// Texts never cover each other: older ones move up, somebody who speaks again stops the last sentence, and the same words are only shown once.
+fn make_room(mut commands: Commands, new: Query<Entity, Added<Words>>, mut lines: Query<(Entity, &Words, &mut Floating, &mut Transform, &TextLayoutInfo)>) {
+    let mut gone: Vec<Entity> = Vec::new();
+    for fresh in &new {
+        let Ok((_, words, _, place, _)) = lines.get(fresh) else { continue };
+        let (text, spoken, at) = (words.text.clone(), words.spoken, place.translation);
+        for (entity, words, mut floating, place, _) in &mut lines {
+            let gap = (place.translation - at).abs();
+            if entity == fresh || gone.contains(&entity) || floating.age == 0.0 || gap.x > 60.0 || gap.y > 60.0 {
+                continue;
+            }
+            if spoken && words.spoken {
+                gone.push(entity);
+            } else if !text.is_empty() && words.text == text {
+                floating.age = floating.age.min(0.3);
+                gone.push(fresh);
+            }
+        }
+    }
+    gone.iter().for_each(|&entity| commands.entity(entity).try_despawn());
+    let mut order: Vec<(f32, bool, Entity)> = lines.iter().filter(|l| !gone.contains(&l.0)).map(|(entity, words, floating, ..)| (floating.age, words.spoken, entity)).collect();
+    order.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    let mut placed: Vec<Rect> = Vec::new();
+    for (_, spoken, entity) in order {
+        let Ok((_, words, _, mut place, layout)) = lines.get_mut(entity) else { continue };
+        let size = layout.size * place.scale.truncate() + if spoken { Vec2::new(18.0, 14.0) } else { Vec2::new(6.0 + words.room, 2.0) };
+        let mut area = Rect::from_center_size(place.translation.truncate(), size);
+        while let Some(other) = placed.iter().find(|other| !other.intersect(area).is_empty()) {
+            let up = other.max.y - area.min.y + 0.5;
+            area = Rect::from_center_size(area.center() + Vec2::Y * up, size);
+        }
+        if layout.size.x > 0.0 {
+            placed.push(area);
+        }
+        place.translation.y = area.center().y;
     }
 }
 

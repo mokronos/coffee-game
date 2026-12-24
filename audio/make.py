@@ -11,6 +11,7 @@ from dsp import SR, db, high, loudness, low, padded, ring_length, rng, samples, 
 from effects import EFFECTS, LOOPS
 from music import MUSIC
 from ogg import cut
+from songs import SONGS
 
 OUT = Path(__file__).resolve().parent.parent / "assets" / "sounds"
 
@@ -37,7 +38,7 @@ def ambience(name):
 
 
 def music(name):
-    return level(MUSIC[name](), -18, -1.5)
+    return level((MUSIC | SONGS)[name](), -18, -1.5)
 
 
 def level(x, target, ceiling):
@@ -65,7 +66,7 @@ def encode(name, x, quality, ring):
     (OUT / f"{name}.ogg").write_bytes(data)
 
 
-KINDS = [(EFFECTS, one_shot, 4, False), (LOOPS, loop, 4, True), (AMBIENCE, ambience, 3, True), (MUSIC, music, 4, True)]
+KINDS = [(EFFECTS, one_shot, 4, False), (LOOPS, loop, 4, True), (AMBIENCE, ambience, 3, True), (MUSIC | SONGS, music, 4, True)]
 
 
 def main(wanted):

@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "house_plant 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 50
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "house_plant.png",
+  "size": {
+   "w": 32,
+   "h": 50
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "green",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

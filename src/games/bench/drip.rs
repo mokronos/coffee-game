@@ -1,6 +1,7 @@
 //! The cloth filter from above: water every part of the coffee.
 
 use bevy::{prelude::*, sprite::Anchor};
+use coffee_text::tr;
 use coffee_sim::brew::{BED, SERVER};
 
 use super::{Bench, Held, ground_color};
@@ -47,7 +48,7 @@ fn enter(mut commands: Commands, ui: Ui, bed: Res<Bed>, camera: Single<Entity, W
         let (x, y, w, h) = GLASS;
         scene.spawn((Served, rect(Color::srgb_u8(0x5a, 0x2a, 0x17), x, y + h, w, 0.0, 1.3)));
     });
-    stage(&mut commands, Mode::Drip).with_children(|stage| footer(stage, &ui, "Mouse or A/D/W/S: move the kettle    Hold Space or mouse: pour    E: take the glass    Esc: back"));
+    stage(&mut commands, Mode::Drip).with_children(|stage| footer(stage, &ui, tr!("drip-keys")));
 }
 
 fn water(
@@ -107,7 +108,7 @@ fn water(
         }
     }
     if hands.pressed() && filter.poured >= SERVER {
-        remarks.say("The kettle is empty.");
+        remarks.say(tr!("drip-empty"));
     }
     // One drop for every few millilitres.
     if (filter.ml / 3.0) as i32 > (before / 3.0) as i32 {

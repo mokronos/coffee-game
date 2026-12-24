@@ -1,0 +1,171 @@
+verb-plant = { $variety } pflanzen
+verb-plant-choice = { $variety } pflanzen  (Q: andere)
+
+verb-pick = Pflücken
+verb-water = Gießen
+verb-wash = Waschen
+verb-spread = Ausbreiten
+verb-collect = Einsammeln
+verb-turn = Wenden
+verb-roast = Rösten
+verb-brew = Kaffee machen
+verb-search = Hineingreifen
+verb-close = Schließen
+verb-open = Öffnen
+verb-shop = Einkaufen
+verb-sleep = Schlafen
+verb-bounce = Hüpfen
+verb-mirror = Hineinschauen
+verb-dig = Graben
+verb-pick-up = Aufheben
+verb-throw = Tasse formen
+verb-kiln = Anzünden, für 2 Holz
+verb-build = Bauen
+verb-read = Lesen
+verb-rest = Ausruhen
+verb-lanterns = Laternen rufen
+verb-learn = Lauschen
+verb-chop = Fällen
+verb-mine = Abbauen
+verb-bathe = Baden
+verb-forge = Schmieden
+verb-unload = Ausleeren
+verb-chest = Hineinschauen
+verb-pet = Streicheln
+verb-rise = Aufstehen
+verb-stamp = Austreten
+verb-drink = Selbst trinken
+verb-give = { $what } geben
+verb-mend = Flicken: { $what }
+verb-cannot-mend = Braucht Ziegel, Ton oder Stein
+verb-charcoal = Holzkohle machen, für { $wood } Holz
+hint-swing = Halten und beim Aufblitzen loslassen
+hint-rest = Ausruhen und Zeit vergehen lassen
+turned = Gewendet!
+sign-opened = Offen!
+sign-closed = Geschlossen
+ready-soon = In 4 Stunden fertig
+needs-wood = Braucht 2 Holz
+on-the-shelf = Im Regal in deinem Café!
+hands-warm = Deine Hände werden warm.
+fire-crackles = Es knistert. Mehr hat es nicht zu sagen.
+fire-cold = Kalte Asche. Ein Stück Holz würde helfen.
+drum-holds = { $what } im Loch. Hält!
+drum-leaks = Die Trommel hat ein Loch
+only-at-cafe = Nur in deinem Café
+bathed = Warm bis auf die Knochen: 25% mehr Erfahrung bis heute Abend
+
+# Eine Rezeptseite aus einem Busch
+found-page-whole = Die hat jemand vor langer Zeit hier versteckt. Jetzt hängt sie an deiner Kaffeetheke, und im Notizbuch steht eine Abschrift.
+found-page-part = Eine halbe Seite, oder weniger. Der Rest muss irgendwo sein. Teil { $pieces } von { $whole }.
+found-page-last = Das war das letzte Teil. Jetzt ergibt es Sinn. Mehr oder weniger.
+found-page = Eine Seite aus einem Rezeptbuch
+    .role = in einem Busch gefunden
+
+# Zum ersten Mal in der Tasche
+new-thing = etwas Neues
+new-cherry = Kaffeekirschen
+    .about = In jeder Kirsche sitzen zwei Kaffeebohnen. Die Wassermühle wäscht sie heraus. Sie dreht sich im Fluss, { $way }. Der ganze Weg von der Kirsche bis zur Tasse steht in Almas Notizbuch (J).
+new-unripe = Grüne Kirschen
+    .about = Zu früh gepflückt. Für die Mühle taugen sie nicht, und die Vögel wollen sie auch nicht. Trotzdem steht auf Almas Einkaufszettel „grüne“, doppelt unterstrichen.
+new-washed = Gewaschene Bohnen
+    .about = Sie sind nass und ein bisschen glitschig. Sie wollen in der Sonne liegen, auf den Trockenbeeten { $way }, und ab und zu gewendet werden.
+new-green = Grüner Kaffee
+    .about = Trocken, hart und grasig. Den will so noch niemand trinken. Er braucht Feuer. Der Röster steht auf dem Rösthof, { $way }.
+new-roasted = Geröstete Bohnen
+    .about = Bereit für eine Tasse! Die Kaffeetheke ist in deinem Café. Zwei von Almas Seiten hängen dort noch. Wenn du das Schild auf der Terrasse umdrehst, kommen Gäste.
+new-pack = Zu groß für die Tasche
+    .about = Blumen, Beeren und Kristalle passen in deine Taschen. Scheite, Steine und Ton kommen in den Rucksack. Halt E gedrückt und geh umher, dann purzelt alles ringsum hinein. X wirft wieder etwas hinaus, dorthin, wo du hinschaust. I zeigt, was drin ist. Die Truhe an deinem Café nimmt alles, und die bei der Schmiede auch, { $way }. Was in den Truhen liegt, kannst du an jeder Werkbank benutzen.
+new-copper = Kupfer
+    .about = { $about } Stell dich an die Mühle oder auf den Sonnenhof und drück R, um ein Band auszurollen. Es liegt dort, wo du entlanggehst.
+new-cup = Handgemachte Tassen
+    .about = Sie warten an der Wand in deinem Café. Gäste bekommen die, die am besten zu ihrem Getränk passt, freuen sich mehr und zahlen mehr. Du kannst Tassen auch auf dem Markt verkaufen.
+new-furniture = Ein Möbelstück
+    .about = Es steht in deinem Lager. Stell dich an dein Café und drück B, um es aufzustellen, Dinge zu verrücken oder umzufärben.
+new-seed = Eine neue Sorte Samen
+    .about = Pflanz sie auf ein freies Beet und gieß sie jeden Tag. Q wechselt zwischen deinen Samen.
+new-points = Da ist etwas gewachsen
+    .about = Alles, was du tust, lehrt dich etwas. Wenn eine neue Knospe wartet, zeigt der kleine Baum in der Ecke des Bildschirms, wie viele es sind. Drück K und such aus, wo sie wächst. Für jedes Handwerk gibt es einen kleinen Baum, und einen großen für alles zusammen.
+purrs =
+    Prrrr.
+    Mrrp?
+    Die Katze gestattet es.
+    Prrrrrrr.
+
+# Wegweiser
+sign-field = Felder
+sign-river = Wassermühle
+sign-roast = Rösthof
+sign-market = Markt
+sign-forest = Wolkenwald
+sign-home = Zuhause
+sign-clay = Töpferufer
+sign-wood = Schreinerei
+sign-timber = Flüsterwald
+sign-copper = Steinbruch
+sign-moor = Moor und heiße Quelle
+sign-cafe = Dein Café
+sign-says = { $place }, { $way }
+way-east = Osten
+    .of = östlich von deinem Café
+way-south-east = Südosten
+    .of = südöstlich von deinem Café
+way-south = Süden
+    .of = südlich von deinem Café
+way-south-west = Südwesten
+    .of = südwestlich von deinem Café
+way-west = Westen
+    .of = westlich von deinem Café
+way-north-west = Nordwesten
+    .of = nordwestlich von deinem Café
+way-north = Norden
+    .of = nördlich von deinem Café
+way-north-east = Nordosten
+    .of = nordöstlich von deinem Café
+dripping =
+    Du tropfst!
+    Bist du reingefallen?
+    Regnet es?
+    Schöner Tag zum Schwimmen?
+verb-dive = Tauchen
+verb-sit = Hinsetzen
+verb-leave = Etwas dalassen
+verb-uncask = Bohnen herausholen
+verb-cask = Grüne Bohnen einlagern
+verb-pull = An der Axt ziehen
+keepsake-found = ganz unten am Boden
+left-in-crate = { $what }, für alle, die nach dir kommen.
+barrel-filled = { $amount } Bohnen, und Deckel drauf. Drei Nächte.
+boon-lasts = Für eine Weile: { $what }
+axe-stuck = Sie hat sich bewegt! Oder nicht? { $buds } von { $wanted } Knospen im Holzfällen.
+axe-out = Da ist sie! Gutes Eisen und ein Stiel wie Stein.
+feels-cold = So kalt! Ein Feuer wäre schön
+feels-cosy = Warm und gemütlich
+drank-warm = Warm bis in die Zehen
+drank-cold = Erfrischend. Irgendwie
+not-tired = Vor { $hour } Uhr wirst du nicht müde.
+coffee-time = Zeit für einen Kaffee!
+not-with-coffee = Nicht mit dem Kaffee!
+cold-water = Brrr!
+
+too-hard = Zu hart. Das braucht: { $tool }
+clean-blow = Es braucht einen sauberen Hieb, beim Aufblitzen
+double = Doppelt!
+crystal-broke = Kristall zerbrochen
+fire-add = Holz nachlegen
+fire-warm = Aufwärmen
+fire-rake = Ausräumen
+fire-light = Anzünden
+fire-needs-wood = Braucht Holz
+charcoal = Holzkohle!
+scorched = Nur angekokelt
+rainbow-end = Es endet also doch irgendwo!
+belt-cost = { $pieces } Holz und { $pieces } Kupfer (du hast { $wood } und { $copper })
+belt-start = R  { $belt } starten    X  aufrollen
+belt-stop = R  { $belt } anhalten    X  aufrollen
+belt-too-long = Zu lang: { $cost }    Geh auf ihm zurück, oder Esc
+belt-connect = E  Band anschließen: { $cost }
+belt-walk = Geh { $place }: { $cost }    Esc  weglegen
+belt-runs = { $belt } läuft
+belt-back = Alles ist wieder in deiner Tasche
+belt-roll-out = R  Band { $place } ausrollen

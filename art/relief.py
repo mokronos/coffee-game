@@ -18,11 +18,11 @@ from sculpt import SHEETS
 
 ROOT = Path(__file__).resolve().parent.parent
 LEVEL = 0.7071
-FLAT = {"ripple", "lily", "picnic", "rug", "spring_veil", "trunk_bridge", "fairy_ring", "splash_ring", "clover", "plot"}
+FLAT = {"ripple", "lily", "picnic", "rug", "spring_veil", "trunk_bridge", "fairy_ring", "splash_ring", "clover", "plot", "home_room", "round_rug", "home_window"}
 GLOWS = {"light_shaft", "spring_steam"}  # nothing solid
-MOVING = ["coffee_plant", "butterfly", "bird", "hen", "duck", "player", "alma", "marlo", "wren", "ilse", "tobi", "pia", "juno", "basil",
+MOVING = ["coffee_plant", "butterfly", "bird", "hen", "duck", "alma", "marlo", "wren", "ilse", "tobi", "pia", "juno", "basil",
           *(f"visitor{i}" for i in range(8)), "forage", "chair", "stool", "table", "square_table", "barrel_table", "parasol", "planter", "hedge",
-          "lamp", "bookshelf", "bird_bath", "phonograph", "potted_plant", "rug", "belt_crate", "belt_end"]
+          "lamp", "bookshelf", "bird_bath", "phonograph", "potted_plant", "rug", "belt_crate", "belt_end", "jar"]
 
 
 def slope(surface):
@@ -72,7 +72,16 @@ def index():
             solid = (np.array(Image.open(ROOT / "assets" / f"{name}.png").convert("RGBA"))[..., 3] > 127).any(axis=1)
             foot = len(solid) - 1 - int(np.nonzero(solid)[0].max())
         known[name] = [name in FLAT, foot]
+    worn(known)
     (ROOT / "assets" / "relief" / "index.json").write_text(json.dumps(known, separators=(",", ":")))
+
+
+def worn(known):
+    """The player's sheets are painted in the game, and so are their reliefs."""
+    for name, about in json.loads((ROOT / "assets" / "sheets.json").read_text()).items():
+        if "worn" in about:
+            solid = (np.array(Image.open(ROOT / "assets" / "wardrobe" / f"{about['worn']}_0_0.png"))[..., 1] > 127).any(axis=1)
+            known[name] = [False, len(solid) - 1 - int(np.nonzero(solid)[0].max())]
 
 
 def ground():

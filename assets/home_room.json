@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "home_room 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 760,
+    "h": 440
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "home_room.png",
+  "size": {
+   "w": 760,
+   "h": 440
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "home_room",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

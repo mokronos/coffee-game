@@ -1,6 +1,7 @@
 //! The forge: choose a part and a metal, then hammer the glowing bar along the chalk line.
 
 use bevy::{prelude::*, sprite::Anchor};
+use coffee_text::{self as text, tr};
 use coffee_sim::{
     forge::{Blow, Forge, SIZE, TALL},
     gear::{FUEL_PER_FIRE, Metal, Part, effect, fire},
@@ -69,7 +70,7 @@ fn plans(play: &Play) -> Vec<(Part, Metal)> {
 
 fn open(mut commands: Commands, ui: Ui, play: Res<Play>, mut list: ResMut<List>) {
     *list = List::new(plans(&play).len());
-    commands.spawn((DespawnOnExit(Mode::Smithy), Plans, ui.window(980.0, 700.0)));
+    commands.spawn((DespawnOnExit(Mode::Smithy), Plans, ui.window(1180.0, 700.0)));
 }
 
 fn choose(mut commands: Commands, controls: Res<Controls>, list: Res<List>, mut play: ResMut<Play>, mut next: ResMut<NextState<Mode>>, mut sounds: Sounds) {
@@ -94,21 +95,21 @@ fn list_parts(mut commands: Commands, ui: Ui, list: Res<List>, play: Res<Play>, 
     }
     let plans = plans(&play);
     commands.entity(panel.0).despawn_children().with_children(|panel| {
-        panel.spawn(ui.text("At the forge", 38.0, CREAM));
-        panel.spawn((ui.text("The better part stays in use, and the other one is melted down again. Every fire takes two pieces of wood or charcoal, no hotter than the metal needs.", 23.0, SOFT), Node { margin: px(8).bottom(), ..default() }));
+        panel.spawn(ui.text(tr!("forge"), 38.0, CREAM));
+        panel.spawn((ui.text(tr!("forge.about"), 23.0, SOFT), Node { margin: px(8).bottom(), ..default() }));
         for i in list.window(VISIBLE) {
             let (part, metal) = plans[i];
             let fuel = play.fuel(part, metal);
             let color = if fuel.is_some() { CREAM } else { SOFT };
             ui.row(panel, i).with_children(|row| {
-                row.spawn(ui.tagged("gear_icons", &format!("{}_{}", part.id(), metal.name().to_lowercase()), 2.0));
+                row.spawn(ui.tagged("gear_icons", &format!("{}_{}", part.id(), metal.id()), 2.0));
                 row.spawn(Node { flex_direction: FlexDirection::Column, flex_grow: 1.0, flex_basis: px(0), ..default() }).with_children(|column| {
-                    column.spawn(ui.text(format!("{} {}", metal.name(), part.name()), 28.0, color));
+                    column.spawn(ui.text(tr!("forged", metal = metal.name(), part = text::inside(part.name())), 28.0, color));
                     let now = match play.gear(part) {
-                        Some(gear) => format!("{}, {}", gear.metal.name().to_lowercase(), effect(part, Some(gear))),
+                        Some(gear) => format!("{}, {}", text::inside(gear.metal.name()), effect(part, Some(gear))),
                         None => effect(part, None),
                     };
-                    column.spawn(ui.text(format!("{} Now: {now}.", part.about()), 21.0, SOFT));
+                    column.spawn(ui.text(tr!("forge-now", about = part.about(), effect = now), 21.0, SOFT));
                 });
                 for (material, amount) in part.cost(metal) {
                     let have = play.materials(material);
@@ -124,7 +125,7 @@ fn list_parts(mut commands: Commands, ui: Ui, list: Res<List>, play: Res<Play>, 
             });
         }
         panel.spawn(spacer());
-        panel.spawn(ui.text("W/S: choose    E: light the fire    Esc: leave", 22.0, SOFT));
+        panel.spawn(ui.text(tr!("forge-choice-keys"), 22.0, SOFT));
     });
 }
 
@@ -142,7 +143,7 @@ fn enter(mut commands: Commands, ui: Ui, bar: Res<Bar>, work: Res<Smithing>, cam
         scene.spawn((Hot, Sprite::from_image(bar.0.clone()), Anchor::BOTTOM_LEFT, at(HEARTH.x, HEARTH.y, 0.8)));
         scene.spawn((Hammer, ui.sheets.still("forge_hammer", 0), Anchor::BOTTOM_CENTER, at(240.0, 120.0, 5.0)));
     });
-    stage(&mut commands, Mode::Forge).with_children(|stage| footer(stage, &ui, "Hold W or right mouse: into the fire    A/D or mouse: where to strike    Hold and let go Space or left mouse: strike    E: quench it, done"));
+    stage(&mut commands, Mode::Forge).with_children(|stage| footer(stage, &ui, tr!("forge-keys")));
 }
 
 fn hammer(
@@ -159,7 +160,7 @@ fn hammer(
     let dt = time.delta_secs();
     let work = &mut *work;
     let metal = work.forge.metal;
-    let name = metal.name().to_lowercase();
+    let name = &*text::inside(metal.name());
     work.quiet -= dt;
     work.rebound = (work.rebound - dt * 5.0).max(0.0);
     work.ready |= !hands.held();
@@ -179,7 +180,7 @@ fn hammer(
             fx.sounds.play("place");
             next.set(Mode::World);
         } else if hands.keys.just_pressed(Control::Back) {
-            remarks.say("It is half a bar and half a tool. E quenches it, whatever it is by now.");
+            remarks.say(tr!("forge-half"));
         } else {
             finish(work, &mut play, &ui, &hands, &mut fx);
         }
@@ -204,25 +205,25 @@ fn hammer(
             Blow::Stiff => {
                 fx.sounds.play_at("anvil", power, 1.25);
                 fx.puff(Puff::Spark, place, 6.0, 5);
-                remarks.say(&format!("The {name} hardly moves. It wants to glow brighter."));
+                remarks.say(&tr!("forge-stiff", metal = name));
             }
             Blow::Cold => {
                 fx.sounds.play_at("anvil_cold", power, 1.0);
-                remarks.say(if raised > 0.6 { "Cold as a bell, and now it has a crack." } else { "Cold as a bell. Nothing moves." });
+                remarks.say(if raised > 0.6 { tr!("forge-cracked") } else { tr!("forge-cold") });
             }
         }
         work.quiet = 2.5;
         fx.shake.0 = 0.35 * raised;
     }
     let advice = match () {
-        _ if work.forge.is_burning() => Some(format!("Sparks fly. The {name} burns away!")),
+        _ if work.forge.is_burning() => Some(tr!("forge-burns", metal = name)),
         _ if in_fire && work.forge.fire < metal.glow().0 + 0.1 && work.forge.fire - warmth < 0.09 => {
-            let fuel = work.fuel.name().to_lowercase();
-            Some(format!("The {fuel} gives all it has. The {name} will not glow any brighter in this fire."))
+            let fuel = text::inside(work.fuel.name());
+            Some(tr!("forge-weak-fire", fuel = fuel, metal = name))
         }
         _ if work.forge.likeness() > 0.93 && !work.praised => {
             work.praised = true;
-            Some(format!("That looks like {}. E quenches it.", article(work.forge.part)))
+            Some(tr!("forge-finished", what = text::said("part", work.forge.part, "finished")))
         }
         _ => None,
     };
@@ -239,20 +240,13 @@ fn hammer(
 
 fn praise(quality: f32) -> &'static str {
     match quality {
-        q if q > 0.9 => "A master smith would be proud.",
-        q if q > 0.7 => "Fine work.",
-        q if q > 0.45 => "A bit lumpy, but it does its job.",
-        _ => "Mostly a lump of metal.",
+        q if q > 0.9 => tr!("forge-best"),
+        q if q > 0.7 => tr!("forge-good"),
+        q if q > 0.45 => tr!("forge-fair"),
+        _ => tr!("forge-poor"),
     }
 }
 
-fn article(part: Part) -> String {
-    match part {
-        Part::Axe => "an axe".into(),
-        Part::Burrs => "a pair of burrs".into(),
-        _ => format!("a {}", part.name()),
-    }
-}
 
 /// How thick the bar is under the hammer.
 fn thickness(forge: &Forge) -> f32 {
@@ -268,18 +262,17 @@ fn finish(work: &Smithing, play: &mut Play, ui: &Ui, hands: &Hands, fx: &mut Fx)
     }
     let mut why = vec![praise(gear.quality).to_string()];
     if forge.likeness() < 0.75 {
-        why.push(if fire(work.fuel) < forge.metal.glow().0 + 0.1 { "The metal never got hot enough to follow the hammer.".into() } else { "The shape is still far from the chalk line.".into() });
+        why.push(if fire(work.fuel) < forge.metal.glow().0 + 0.1 { tr!("forge-too-cold").into() } else { tr!("forge-shape").into() });
     }
     match forge.cracks.len() {
         0 => {}
-        1 => why.push("It has a crack from a blow on cold metal.".into()),
-        n => why.push(format!("It has {n} cracks from blows on cold metal.")),
+        n => why.push(tr!("forge-cracks", count = n)),
     }
     if forge.burned > 0.05 {
-        why.push(format!("{:.0}% of it burned away.", forge.burned * 100.0));
+        why.push(tr!("forge-lost", share = (forge.burned * 100.0).round()));
     }
-    why.push(if fitted { format!("In use from now on: {}.", effect(forge.part, Some(gear))) } else { "Your old one is better, so this one is melted down again.".into() });
-    let title = format!("{} {}", forge.metal.name(), forge.part.name());
+    why.push(if fitted { tr!("forge-in-use", effect = effect(forge.part, Some(gear))) } else { tr!("forge-melted").into() });
+    let title = tr!("forged", metal = forge.metal.name(), part = text::inside(forge.part.name()));
     outcome(&mut fx.commands, ui, Mode::Forge, None, &title, gear.quality, &why.join(" "));
 }
 

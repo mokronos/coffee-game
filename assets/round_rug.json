@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "round_rug 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 108,
+    "h": 64
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "round_rug.png",
+  "size": {
+   "w": 108,
+   "h": 64
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "round",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

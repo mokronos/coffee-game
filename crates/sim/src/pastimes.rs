@@ -1,8 +1,15 @@
 //! Small things to do with whatever stands around in the valley, and swimming.
 
+use coffee_text::{self as text, tr};
 use serde::{Deserialize, Serialize};
 
-use crate::{game::Game, material::Material};
+use crate::{
+    beans::Variety,
+    boons::Boon,
+    game::Game,
+    material::Material,
+    skills::{Skill, Which},
+};
 
 /// What somebody can do with their body at a place.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -48,7 +55,6 @@ pub enum Thing {
     Campfire,
     Shrine,
     Cairn,
-    Crystal,
     Well,
     Fountain,
     Easel,
@@ -62,9 +68,21 @@ pub enum Thing {
 /// What came of touching something.
 #[derive(Default, Debug, PartialEq)]
 pub struct Answer {
+    /// Under which name the text is remembered.
+    pub key: String,
     pub text: &'static str,
     pub find: Option<Material>,
     pub coins: i32,
+    pub seed: bool,
+    pub boon: Option<Boon>,
+}
+
+/// What became of the axe in a stump.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pull {
+    /// How many buds the axe tree has, and how many it takes.
+    Stuck(u32, u32),
+    Out,
 }
 
 /// Hours until wet clothes are dry: next to a fire, in the sun and at night.
@@ -73,6 +91,8 @@ const BY_DAY: f32 = 2.5;
 const BY_NIGHT: f32 = 5.0;
 /// What can be found under water in one day.
 const DIVES: u8 = 4;
+/// Buds of woodcutting until the arms are strong enough for the axe in the stump.
+const STRONG: u32 = 5;
 
 impl Thing {
     /// The thing on a sprite sheet of the map.
@@ -108,7 +128,6 @@ impl Thing {
             "campfire" => Self::Campfire,
             "shrine" => Self::Shrine,
             "cairn" => Self::Cairn,
-            "crystal" => Self::Crystal,
             "well" => Self::Well,
             "fountain" => Self::Fountain,
             "easel" => Self::Easel,
@@ -121,36 +140,27 @@ impl Thing {
         })
     }
 
-    pub fn verb(self) -> &'static str {
-        match self {
-            Self::Stump | Self::Log | Self::Slab | Self::Hay | Self::Crate | Self::Picnic | Self::Boat => "Sit",
-            Self::GiantLog | Self::Boulder | Self::Cart => "Climb up",
-            Self::Minecart => "Climb in",
-            Self::Tent | Self::Hammock => "Doze",
-            Self::Swing => "Swing",
-            Self::Tree => "Lean",
-            Self::FruitTree | Self::Blossom => "Shake",
-            Self::HollowOak => "Look inside",
-            Self::Barrel | Self::Coop => "Knock",
-            Self::Woodpile | Self::Crystal => "Tap",
-            Self::Sack | Self::Mushrooms => "Poke",
-            Self::Sign => "Read",
-            Self::Mailbox => "Open",
-            Self::Birdhouse => "Peek",
-            Self::Beehives => "Listen",
-            Self::Scarecrow => "Greet",
-            Self::Lantern => "Light",
-            Self::Campfire => "Warm up",
-            Self::Shrine => "Ring",
-            Self::Cairn => "Add a stone",
-            Self::Well => "Drink",
-            Self::Fountain => "Toss a coin",
-            Self::Easel => "Paint",
-            Self::FairyRing => "Dance",
-            Self::Laundry => "Smell",
-            Self::AxeStump => "Pull",
-        }
+    /// What one has done after touching it, for the almanac. Nothing if that is told elsewhere.
+    pub fn deed(self) -> Option<&'static str> {
+        (!matches!(self, Self::Campfire | Self::Barrel)).then(|| text::said("thing", self, "deed"))
     }
+
+
+    /// The beginning of a hint that ends with a place.
+    pub fn tease(self) -> &'static str {
+        text::said("thing", self, "tease")
+    }
+
+
+    /// Under which name the first time is remembered.
+    pub fn memory(self) -> String {
+        format!("touched {self:?}")
+    }
+
+    pub fn verb(self) -> &'static str {
+        text::said("thing", self, "verb")
+    }
+
 
     pub fn way(self) -> Way {
         match self {
@@ -180,49 +190,49 @@ impl Thing {
             Self::Laundry => 40.0,
             Self::Cart | Self::Woodpile | Self::Coop | Self::Picnic | Self::Boat | Self::FairyRing => 25.0,
             Self::Log | Self::Minecart | Self::Boulder | Self::Slab | Self::HollowOak => 18.0,
-            Self::Campfire | Self::Shrine | Self::Crystal | Self::Well | Self::Hay => 14.0,
+            Self::Campfire | Self::Shrine | Self::Well | Self::Hay => 14.0,
+            Self::Crate => 12.0,
+            Self::Barrel | Self::Sack => 9.0,
             _ => 6.0,
         }
     }
 
-    fn lines(self) -> &'static [&'static str] {
+    fn talks(self) -> bool {
+        !self.gift().is_empty() || self.boon().is_some() || matches!(self, Self::Mailbox | Self::Scarecrow | Self::Laundry)
+    }
+
+    /// What is said, once a day. Whatever is said comes with something to take along.
+    fn lines(self) -> Vec<&'static str> {
+        if self.talks() { text::lines("thing", self, "lines") } else { Vec::new() }
+    }
+
+
+    /// What turns up, once a day.
+    fn gift(self) -> &'static [Material] {
         match self {
-            Self::FruitTree => &["An apple! Gone in four bites.", "Two apples. One for later. No, two for now."],
-            Self::Blossom => &["It snows in pink."],
-            Self::HollowOak => &["Two yellow eyes look back.", "It smells of old leaves and owl.", "\"Hoo.\"", "Somebody has been tidying up in here."],
-            Self::Barrel => &["Tock. Full.", "Tonk. Empty.", "Tock, tonk. Half full. Or half empty."],
-            Self::Woodpile => &["Dry. It will burn well.", "A mouse runs out and is offended."],
-            Self::Sack => &["Beans. Very soft beans.", "It pokes back a little."],
-            Self::Mailbox => &["Nothing today.", "A spider lives here. It has no letters either.", "One leaf. No sender."],
-            Self::Birdhouse => &["Three eggs. Better be quiet.", "Nobody home.", "\"Tweet!\" All right, all right."],
-            Self::Beehives => &["Bzzzzzz.", "They talk about the lavender.", "Hmmmmmm. It makes you sleepy."],
-            Self::Scarecrow => &["It nods. That was the wind.", "\"...\" Very polite.", "The crows like it a lot."],
-            Self::Campfire => &["Your hands get warm.", "It crackles. That is all it has to say."],
-            Self::Shrine => &["A clear small sound. It takes a long time to fade.", "Ding."],
-            Self::Cairn => &["It holds. Just.", "One more. Somebody was here, it says.", "It wobbles, and thinks about it, and stays."],
-            Self::Crystal => &["It hums. Your teeth hum too."],
-            Self::Well => &["Ice cold!", "\"Hello?\" ... \"ello?\"", "It tastes of stones. In a good way."],
-            Self::Fountain => &["You wished for something. It stays a secret.", "Plop. That one was heartfelt."],
-            Self::Easel => &["You add a small cloud. It helps.", "One dot of red. Finished! Or is it?", "It looks like the valley now. From very far away."],
-            Self::FairyRing => &["Nobody saw that. Probably.", "The mushrooms glow a bit brighter."],
-            Self::Laundry => &["Sun and soap.", "Still damp. It has all day."],
-            Self::Mushrooms => &["Puff!", "It is softer than it looks."],
-            Self::Coop => &["\"Bok?\"", "Something rearranges its feathers."],
-            Self::AxeStump => &["It does not move.", "Not a bit.", "This axe is here to stay.", "Your hands hurt. The axe is fine."],
-            _ => &[""],
+            Self::Blossom => &[Material::Flower],
+            Self::HollowOak => &[Material::Glowcap, Material::Berry, Material::Flower],
+            Self::Woodpile => &[Material::Wood],
+            Self::Mushrooms => &[Material::Glowcap],
+            Self::Birdhouse => &[Material::Copper, Material::Copper, Material::Crystal],
+            Self::Cairn => &[Material::Stone, Material::Copper, Material::Flower, Material::Berry],
+            Self::Coop => &[Material::Compost],
+            _ => &[],
         }
     }
 
-    /// How likely something turns up, once a day, and what.
-    fn gift(self) -> Option<(f32, &'static [Material])> {
-        match self {
-            Self::Blossom => Some((0.5, &[Material::Flower])),
-            Self::HollowOak => Some((0.7, &[Material::Glowcap, Material::Berry, Material::Flower])),
-            Self::Woodpile => Some((0.3, &[Material::Wood])),
-            Self::Mushrooms => Some((0.3, &[Material::Glowcap])),
-            Self::Barrel => Some((0.12, &[Material::Berry])),
-            _ => None,
-        }
+    /// What it does somebody good for, once a day.
+    fn boon(self) -> Option<Boon> {
+        Some(match self {
+            Self::FruitTree => Boon::Apple,
+            Self::Well => Boon::Water,
+            Self::Beehives => Boon::Honey,
+            Self::Shrine => Boon::Chime,
+            Self::Fountain => Boon::Wish,
+            Self::FairyRing => Boon::Dance,
+            Self::Easel => Boon::Paint,
+            _ => return None,
+        })
     }
 }
 
@@ -248,6 +258,8 @@ impl Default for Bather {
 pub struct Around {
     pub hour: f32,
     pub rain: f32,
+    pub heat: f32,
+    pub wind: f32,
     pub by_fire: bool,
     /// Up to the neck in cold water.
     pub in_river: bool,
@@ -267,7 +279,7 @@ const SLOW: f32 = 0.6;
 impl Bather {
     pub fn feel(&mut self, hours: f32, around: Around) {
         let air = match around.hour {
-            h if (8.0..18.5).contains(&h) => 0.72 - 0.15 * around.rain,
+            h if (8.0..18.5).contains(&h) => 0.72 - 0.15 * around.rain + 0.14 * around.heat,
             h if (6.0..21.0).contains(&h) => 0.58,
             _ => 0.44,
         };
@@ -275,7 +287,7 @@ impl Bather {
             _ if around.in_spring => 1.0,
             _ if around.in_river => 0.02,
             _ if around.by_fire => 1.0,
-            _ => air - 0.3 * self.wet,
+            _ => air - (0.3 + 0.15 * around.wind) * self.wet,
         };
         self.warmth += (wanted - self.warmth) * (1.0 - (-hours / SLOW).exp());
         if around.in_river {
@@ -283,7 +295,7 @@ impl Bather {
         } else if around.rain > 0.0 && !around.by_fire {
             self.wet = (self.wet + around.rain * hours * 0.8).min(0.9);
         } else {
-            self.dry(hours, around.by_fire, around.hour);
+            self.dry(hours * (1.0 + 0.6 * around.wind + 0.6 * around.heat), around.by_fire, around.hour);
         }
     }
 
@@ -329,36 +341,84 @@ impl Bather {
 }
 
 impl Game {
-    /// Does whatever one does with this. `place` tells things of the same kind apart.
-    pub fn touch(&mut self, place: usize, thing: Thing) -> Answer {
-        self.skills.first(&format!("touched {thing:?}"), 4.0);
-        let text = self.rng.choose(thing.lines());
-        if thing == Thing::Fountain {
-            let paid = self.coins > 0;
-            self.coins -= paid as u32;
-            return if paid { Answer { text, coins: -1, ..Answer::default() } } else { Answer { text: "No coin to spare. The fountain understands.", ..Answer::default() } };
+    /// Whether anything comes of using this today. `place` tells things of the same kind apart.
+    pub fn is_good_for_something(&self, place: usize, thing: Thing) -> bool {
+        match thing {
+            _ if thing.way() != Way::Touch => true,
+            Thing::Sign | Thing::Lantern | Thing::Campfire => true,
+            Thing::Barrel | Thing::Sack | Thing::Crate => false,
+            Thing::Laundry => self.bather.wet > 0.15,
+            Thing::Fountain if self.coins == 0 => false,
+            _ => !self.touched.contains(&place),
         }
-        let fresh = self.touched.insert(place);
-        let find = thing.gift().filter(|&(share, _)| fresh && self.chance(share)).map(|(_, gifts)| self.rng.choose(gifts));
-        Answer { text, find, coins: 0 }
+    }
+
+    /// Does whatever one does with this.
+    pub fn touch(&mut self, place: usize, thing: Thing) -> Answer {
+        if !self.is_good_for_something(place, thing) {
+            return Answer::default();
+        }
+        self.skills.first(&thing.memory(), 4.0);
+        self.touched.insert(place);
+        let gifts = thing.gift();
+        let lines = thing.lines();
+        let nth = self.rng.index(lines.len().max(1));
+        let answer = Answer {
+            key: format!("{} {nth}", thing.memory()),
+            text: lines.get(nth).copied().unwrap_or_default(),
+            find: (!gifts.is_empty()).then(|| self.rng.choose(gifts)),
+            coins: match thing {
+                Thing::Fountain => -1,
+                Thing::Mailbox => 3 + self.rng.index(6) as i32,
+                _ => 0,
+            },
+            seed: thing == Thing::Scarecrow,
+            boon: thing.boon(),
+        };
+        self.coins = self.coins.saturating_add_signed(answer.coins);
+        if answer.seed {
+            *self.seeds.entry(Variety::Valley as u8).or_default() += 1;
+        }
+        if thing == Thing::Laundry {
+            self.bather.wet = 0.0;
+        }
+        if let Some(boon) = answer.boon {
+            self.enjoy(boon);
+        }
+        answer
+    }
+
+    pub fn has_axe(&self, (x, y): (f32, f32)) -> bool {
+        !self.pulled.contains(&(x as i32, y as i32))
+    }
+
+    /// Pulls at the axe that somebody left in a stump. It is good iron, and gives the head of a new one.
+    pub fn pull_axe(&mut self, (x, y): (f32, f32)) -> Pull {
+        let arms = self.skills.level(Which::Of(Skill::Woodcutting)).level;
+        if arms < STRONG {
+            return Pull::Stuck(arms, STRONG);
+        }
+        self.pulled.push((x as i32, y as i32));
+        self.skills.first(&Thing::AxeStump.memory(), 25.0);
+        Pull::Out
     }
 
     /// Looks around under water. The river only gives a few things a day.
     pub fn dive(&mut self, at: (f32, f32)) -> Answer {
         self.skills.first("dived", 10.0);
         if let Some(lost) = self.sunk_near(at) {
-            return Answer { text: "That was yours!", find: Some(lost), coins: 0 };
+            return Answer { key: "dive-yours".into(), text: tr!("dive-yours"), find: Some(lost), ..Answer::default() };
         }
         if self.bather.dives >= DIVES {
-            return Answer { text: "Only your own feet.", ..Answer::default() };
+            return Answer { key: "dive-nothing".into(), text: tr!("dive-nothing"), ..Answer::default() };
         }
         self.bather.dives += 1;
         match self.rng.unit() {
-            r if r < 0.25 => Answer { text: "A trout looks at you, very surprised.", ..Answer::default() },
+            r if r < 0.25 => Answer { key: "dive-trout".into(), text: tr!("dive-trout"), ..Answer::default() },
             r if r < 0.45 => {
                 let coins = 2 + self.rng.index(5) as i32;
                 self.coins += coins as u32;
-                Answer { text: "Somebody's wishes!", coins, find: None }
+                Answer { key: "dive-wishes".into(), text: tr!("dive-wishes"), coins, ..Answer::default() }
             }
             r => {
                 let find = match r {
@@ -367,7 +427,7 @@ impl Game {
                     r if r < 0.92 => Material::Copper,
                     _ => Material::Crystal,
                 };
-                Answer { text: "Something was down there!", find: Some(find), coins: 0 }
+                Answer { key: "dive-find".into(), text: tr!("dive-find"), find: Some(find), ..Answer::default() }
             }
         }
     }
@@ -398,15 +458,22 @@ const FAMILIAR: u8 = 3;
 mod tests {
     use super::*;
 
+    /// Nobody should press a key only to read a line.
     #[test]
-    fn a_thing_gives_something_only_once_a_day() {
+    fn whatever_can_be_touched_gives_something_once_a_day() {
+        let things = [
+            Thing::FruitTree, Thing::Blossom, Thing::HollowOak, Thing::Woodpile, Thing::Mailbox, Thing::Birdhouse, Thing::Beehives, Thing::Scarecrow, Thing::Shrine, Thing::Cairn, Thing::Well,
+            Thing::Fountain, Thing::Easel, Thing::FairyRing, Thing::Mushrooms, Thing::Coop,
+        ];
         let mut game = Game::new(3);
-        let finds = (0..200).filter(|_| game.touch(7, Thing::HollowOak).find.is_some()).count();
-        assert!(finds <= 1);
-        let trees = (0..200).filter(|&i| game.touch(100 + i, Thing::HollowOak).find.is_some()).count();
-        assert!((90..190).contains(&trees));
+        game.coins = 9;
+        for (place, thing) in things.into_iter().enumerate() {
+            let answer = game.touch(place, thing);
+            assert!(answer.find.is_some() || answer.coins > 0 || answer.seed || answer.boon.is_some(), "{thing:?}");
+            assert!(!game.is_good_for_something(place, thing) && game.touch(place, thing) == Answer::default(), "{thing:?}");
+        }
         game.sleep();
-        assert!((0..40).any(|i| game.touch(100 + i, Thing::HollowOak).find.is_some()));
+        assert!(game.is_good_for_something(0, Thing::FruitTree));
     }
 
     #[test]
@@ -414,7 +481,17 @@ mod tests {
         let mut game = Game::new(3);
         game.coins = 1;
         assert_eq!(game.touch(1, Thing::Fountain).coins, -1);
-        assert_eq!((game.touch(1, Thing::Fountain).coins, game.coins), (0, 0));
+        game.sleep();
+        assert!(game.coins == 0 && !game.is_good_for_something(1, Thing::Fountain));
+    }
+
+    #[test]
+    fn the_old_axe_waits_for_strong_arms() {
+        let mut game = Game::new(3);
+        assert_eq!(game.pull_axe((1.0, 2.0)), Pull::Stuck(0, STRONG));
+        (0..200).for_each(|_| _ = game.practise(Skill::Woodcutting, 20.0, 20.0, 1.0));
+        assert_eq!(game.pull_axe((1.0, 2.0)), Pull::Out);
+        assert!(!game.has_axe((1.0, 2.0)) && game.has_axe((3.0, 2.0)));
     }
 
     #[test]
@@ -450,6 +527,6 @@ mod tests {
         assert_eq!(game.dive((0.0, 0.0)).find, None);
         assert_eq!(game.dive((0.0, 0.0)).coins, 0);
         game.sleep();
-        assert_ne!(game.dive((0.0, 0.0)).text, "Only your own feet.");
+        assert_ne!(game.dive((0.0, 0.0)).text, tr!("dive-nothing"));
     }
 }

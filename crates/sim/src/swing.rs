@@ -91,10 +91,19 @@ impl Grain {
     pub fn of(material: Material) -> Self {
         let (health, hardness, healing) = match material {
             Material::Ironbark | Material::Iron => (26.0, 5.4, 0.9),
+            // It breaks clean or not at all.
+            Material::Crystal => (18.0, 5.4, 0.0),
             Material::Moonwood | Material::Skystone => (40.0, 12.0, 1.8),
             _ => (16.0, 0.0, 0.0),
         };
         Self { health, hardness, healing }
+    }
+}
+
+impl Grain {
+    /// Whether a tool with this edge leaves a mark at all, if the blow is a good one.
+    pub fn yields_to(self, edge: f32) -> bool {
+        4.0 * edge > self.hardness
     }
 }
 

@@ -4,6 +4,7 @@
 
 struct Shine {
     sky: vec4<f32>,
+    // colour, strength of the northern lights
     sun: vec4<f32>,
     // towards the sun for every pixel upwards, strength of the lamps, time
     slant: vec4<f32>,
@@ -46,6 +47,15 @@ fn sunlit(stand: vec3<f32>) -> f32 {
     return open;
 }
 
+// Curtains of green and violet that wander over the valley.
+fn aurora(at: vec2<f32>, time: f32) -> vec3<f32> {
+    let p = at / 150.0;
+    let wave = 0.5 + 0.5 * sin(p.x * 1.3 + 1.7 * sin(p.y * 0.9 + time * 0.13) + time * 0.21);
+    let folds = 0.72 + 0.28 * sin(p.x * 9.0 + 3.0 * sin(p.y * 0.7 + time * 0.23));
+    let hue = 0.5 + 0.5 * sin(p.x * 0.7 - p.y * 0.8 + time * 0.09);
+    return mix(vec3<f32>(0.12, 0.8, 0.46), vec3<f32>(0.55, 0.28, 0.95), hue) * wave * wave * wave * folds;
+}
+
 fn hidden(stand: vec3<f32>, lamp: vec3<f32>, shift: f32) -> f32 {
     let way = lamp - stand;
     for (var i = 0; i < STEPS; i++) {
@@ -75,6 +85,9 @@ fn fragment(@location(0) world_position: vec4<f32>) -> @location(0) vec4<f32> {
         light += shine.sun.rgb * straight * sunlit(stand);
     }
 
+    if shine.sun.w > 0.0 {
+        light += 0.8 * shine.sun.w * aurora(at, shine.slant.w);
+    }
     if shine.slant.z > 0.0 {
         let shift = fract(dot(floor(at * FINE), vec2<f32>(0.7549, 0.5698)));
         for (var i = 0; i < 32; i++) {

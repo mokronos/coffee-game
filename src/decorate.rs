@@ -1,6 +1,7 @@
 //! Furnishing the cafe: take things from the store room, move them, change their colour.
 
 use bevy::{input::mouse::AccumulatedMouseMotion, prelude::*, window::PrimaryWindow};
+use coffee_text::tr;
 use coffee_sim::decor::{self, COLORS, GROUNDS, Misfit, Piece};
 
 use crate::{
@@ -13,6 +14,12 @@ use crate::{
     ui::{CREAM, GOLD, SOFT, Ui},
     world::{BUBBLE_LAYER, Furniture, Map, SpotKind, block, piece_sprite, place},
 };
+
+/// Whether somebody stands close enough to the cafe to change it.
+pub fn is_at_home(at: Vec2) -> bool {
+    let (x0, y0, x1, y1) = GROUNDS;
+    Rect::new(x0 as f32, y0 as f32, x1 as f32, y1 as f32).inflate(30.0).contains(at)
+}
 
 const STEP: f32 = 8.0;
 const GOOD: Color = Color::srgb(0.75, 1.0, 0.75);
@@ -212,7 +219,7 @@ fn handle(
         } else if let Some(i) = under {
             if is_used(&play.decor[i], &guests) {
                 fx.sounds.play("ui_no");
-                fx.text(at, "Somebody is sitting here", GOLD);
+                fx.text(at, tr!("sitting-here"), GOLD);
                 return;
             }
             let piece = play.decor.remove(i);
@@ -284,18 +291,18 @@ fn draw(
                 (Some(held), _) => {
                     let text = match state.verdict {
                         None => held.piece.kind.about(),
-                        Some(Refusal::Person) => "Somebody is standing there.",
-                        Some(Refusal::Misfit(Misfit::Taken)) => "There is no room here.",
-                        Some(Refusal::Misfit(Misfit::InTheWay)) => "Nobody could get past it here.",
+                        Some(Refusal::Person) => tr!("standing-here"),
+                        Some(Refusal::Misfit(Misfit::Taken)) => tr!("no-room"),
+                        Some(Refusal::Misfit(Misfit::InTheWay)) => tr!("in-the-way"),
                     };
                     (held.piece.kind.name(), text)
                 }
                 (None, Some(piece)) => (piece.kind.name(), piece.kind.about()),
-                _ => ("Furnish your cafe", "Point at something to pick it up, or take a piece from the store room."),
+                _ => (tr!("furnish"), tr!("furnish.about")),
             };
             column.spawn(ui.text(title, 30.0, CREAM));
             column.spawn(ui.text(text, 24.0, if state.verdict.is_some() && state.held.is_some() { GOLD } else { SOFT }));
-            let keys = if state.held.is_some() { "E: put down   C: colour   X: store   Q: other piece   Esc: never mind" } else { "E: pick up   C: colour   X: store   Q: from the store room   Esc: done" };
+            let keys = if state.held.is_some() { tr!("keys-holding") } else { tr!("keys-furnish") };
             column.spawn(ui.text(keys, 22.0, SOFT));
         });
         note.spawn(Node { flex_direction: FlexDirection::Column, align_items: AlignItems::End, ..default() }).with_children(|column| {
@@ -303,8 +310,8 @@ fn draw(
                 line.spawn(ui.icon("charm", 2.0));
                 line.spawn(ui.text(format!("{:.0}", play.charm()), 32.0, GOLD));
             });
-            column.spawn(ui.text(format!("{} seats", decor::seats(&play.decor).len()), 24.0, CREAM));
-            column.spawn(ui.text(format!("{} in store", play.storage.len()), 24.0, CREAM));
+            column.spawn(ui.text(tr!("seats", count = decor::seats(&play.decor).len()), 24.0, CREAM));
+            column.spawn(ui.text(tr!("in-store", count = play.storage.len()), 24.0, CREAM));
         });
     });
 }

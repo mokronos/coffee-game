@@ -1,5 +1,7 @@
 //! The backpack: a real container. Things tumble in, wedge against each other, and what sticks out stays outside.
 
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
+
 use rapier2d::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -12,6 +14,8 @@ const GRAVITY: f32 = 620.0;
 const WALL: f32 = 4.0;
 /// Seconds for which something may stick out before it stays outside.
 const PATIENCE: f32 = 1.4;
+/// Something that lies still may look out over the rim this far.
+const HEAP: f32 = 4.0;
 /// How far a hand reaches for something.
 const GRASP: f32 = 6.0;
 
@@ -81,6 +85,24 @@ fn heft(what: Material) -> f32 {
     }
 }
 
+fn corners(thing: &Packed) -> [(f32, f32); 4] {
+    let ((long, thick), (sin, cos)) = (extent(thing.what), thing.turn.sin_cos());
+    [(1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)].map(|(a, b)| {
+        let (u, v) = (a * long, b * thick);
+        (thing.x + u * cos - v * sin, thing.y + u * sin + v * cos)
+    })
+}
+
+/// Whether two boxes lie on top of each other: no side of either separates them.
+fn overlap(a: &[(f32, f32); 4], b: &[(f32, f32); 4]) -> bool {
+    let along = |axis: (f32, f32), of: &[(f32, f32); 4]| of.iter().map(|c| c.0 * axis.0 + c.1 * axis.1).fold((f32::MAX, f32::MIN), |(low, high), x| (low.min(x), high.max(x)));
+    [a, b].iter().flat_map(|of| [(of[0], of[1]), (of[1], of[2])]).all(|(from, to)| {
+        let axis = (to.0 - from.0, to.1 - from.1);
+        let (one, other) = (along(axis, a), along(axis, b));
+        one.0 < other.1 && other.0 < one.1
+    })
+}
+
 struct Thing {
     what: Material,
     body: RigidBodyHandle,
@@ -128,13 +150,45 @@ impl Bag {
         self.things.push(Thing { what, body, out: 0.0 });
     }
 
-    /// Lets something fall in from above.
+    /// Lets something fall in from above, where it comes to lie lowest.
     pub fn drop_in(&mut self, what: Material) {
-        let half = (self.room.0 / 2.0 - extent(what).0 - 2.0).max(0.0);
-        let (x, turn) = (self.rng.range(-half, half), self.rng.range(-0.7, 0.7));
-        self.put(Packed { what, x, y: -self.room.1 - 24.0, turn });
-        let body = &mut self.world.bodies[self.things.last().expect("something was put in").body];
-        body.set_linvel(Vector::new(0.0, 90.0), true);
+        let others: Vec<[(f32, f32); 4]> = self.contents().iter().map(corners).collect();
+        let sinks = |x: f32, turn: f32| {
+            let lies = |y: f32| corners(&Packed { what, x, y, turn });
+            let (width, height) = self.room;
+            if lies(0.0).iter().any(|c| c.0.abs() > width / 2.0) {
+                return None;
+            }
+            let free = |y: &f32| lies(*y).iter().all(|c| c.1 < 0.0) && others.iter().all(|other| !overlap(&lies(*y), other));
+            (0..).map(|i| -height - 20.0 + 2.0 * i as f32).take_while(free).last()
+        };
+        let places = (0..=40).flat_map(|i| [0.0, FRAC_PI_2, FRAC_PI_4, -FRAC_PI_4].map(|turn| ((i as f32 / 40.0 - 0.5) * self.room.0, turn)));
+        let best = places.filter_map(|(x, turn)| Some((x, turn, sinks(x, turn)?))).max_by(|a, b| a.2.total_cmp(&b.2));
+        let (x, turn, _) = best.unwrap_or_default();
+        self.put(Packed { what, x, y: -self.room.1 - 20.0, turn });
+        self.newest().set_linvel(Vector::new(0.0, 90.0), true);
+    }
+
+    /// Puts something into the hand here, which holds it by its middle.
+    pub fn hand_over(&mut self, what: Material, (x, y): (f32, f32)) {
+        self.let_go();
+        let (long, thick) = extent(what);
+        self.put(Packed { what, x, y: y.min(-self.room.1 - long.max(thick)), turn: 0.0 });
+        self.hold(self.things.len() - 1, (x, y), Vector::ZERO);
+    }
+
+    /// Turns what is in the hand.
+    pub fn twist(&mut self, by: f32) {
+        if let Some((_, i, _)) = self.grip {
+            let body = &mut self.world.bodies[self.things[i].body];
+            let turn = body.rotation().angle() + by;
+            body.set_rotation(Rotation::new(turn), true);
+            body.set_angvel(0.0, true);
+        }
+    }
+
+    fn newest(&mut self) -> &mut RigidBody {
+        &mut self.world.bodies[self.things.last().expect("something was put in").body]
     }
 
     pub fn room(&self) -> (f32, f32) {
@@ -179,6 +233,11 @@ impl Bag {
         (0..self.things.len()).map(|i| (i, gap(i))).filter(|(_, d)| *d < GRASP).min_by(|a, b| a.1.total_cmp(&b.1)).map(|(i, _)| i)
     }
 
+    /// What a hand would take hold of here.
+    pub fn at_hand(&self, (x, y): (f32, f32)) -> Option<usize> {
+        self.within_reach(x, y)
+    }
+
     /// Takes hold of whatever is here.
     pub fn grab(&mut self, (x, y): (f32, f32)) -> bool {
         self.let_go();
@@ -188,11 +247,15 @@ impl Bag {
         let (sin, cos) = place.turn.sin_cos();
         let (dx, dy) = (x - place.x, y - place.y);
         let point = Vector::new((dx * cos + dy * sin).clamp(-long, long), (dy * cos - dx * sin).clamp(-thick, thick));
+        self.hold(i, (x, y), point);
+        true
+    }
+
+    fn hold(&mut self, i: usize, (x, y): (f32, f32), point: Vector) {
         let hand = self.world.insert_body(RigidBodyBuilder::kinematic_position_based().translation(Vector::new(x, y)));
         let joint = RevoluteJointBuilder::new().local_anchor1(Vector::ZERO).local_anchor2(point);
         let joint = self.world.insert_impulse_joint(hand, self.things[i].body, joint);
         self.grip = Some((hand, i, joint));
-        true
     }
 
     pub fn pull(&mut self, (x, y): (f32, f32)) {
@@ -249,7 +312,7 @@ impl Bag {
                 let place = self.place(i);
                 let body = &self.world.bodies[self.things[i].body];
                 let falling = body.linvel().y > 40.0;
-                let sticks_out = place.y < -self.room.1 + 1.0 && !falling || place.y > WALL || place.x.abs() > self.room.0 / 2.0;
+                let sticks_out = place.y < -self.room.1 - HEAP && !falling || place.y > WALL || place.x.abs() > self.room.0 / 2.0;
                 let thing = &mut self.things[i];
                 thing.out = if sticks_out { thing.out + STEP } else { 0.0 };
                 // A little shaking makes room.
@@ -307,6 +370,20 @@ mod tests {
         let mut again = Bag::new(None, &packed);
         assert!((0..60).all(|_| again.advance(1.0 / 60.0).is_empty()) && again.holds(&packed));
         assert!(packed.iter().zip(&again.contents()).all(|(a, b)| (a.x - b.x).hypot(a.y - b.y) < 6.0));
+    }
+
+    #[test]
+    fn a_gap_is_found_and_a_hand_can_turn_what_it_holds() {
+        let log = |x, y, turn| Packed { what: Material::Wood, x, y, turn };
+        // Two logs stand upright and leave a gap that is only wide enough for a third one next to them.
+        let mut bag = Bag::new(None, &[log(-36.0, -16.0, FRAC_PI_2), log(6.0, -6.0, 0.0), log(27.0, -16.0, FRAC_PI_2)]);
+        bag.drop_in(Material::Wood);
+        assert!((0..180).all(|_| bag.advance(1.0 / 60.0).is_empty()));
+        assert!(bag.contents()[3].y > -30.0);
+        bag.hand_over(Material::Wood, (0.0, -80.0));
+        bag.twist(FRAC_PI_2);
+        assert!((0..20).all(|_| bag.advance(1.0 / 60.0).is_empty()));
+        assert!((bag.contents()[4].turn - FRAC_PI_2).abs() < 0.2 && bag.held() == Some(4));
     }
 
     #[test]

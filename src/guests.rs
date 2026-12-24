@@ -1,4 +1,5 @@
 use bevy::prelude::*;
+use coffee_text::tr;
 use coffee_sim::{
     guests::{Mood, Taste, VILLAGERS, Villager, Visitor},
     recipes::Recipe,
@@ -12,7 +13,8 @@ use crate::{
     interact::Asked,
     player::{Facing, Player},
     talk::{Face, Talk},
-    ui::{GOLD, roast_icon},
+    ui::roast_icon,
+    weather::Air,
     world::{BUBBLE_LAYER, Map, SpotKind, place},
 };
 
@@ -76,7 +78,7 @@ struct NextGuest(f32);
 impl Guest {
     pub fn name(&self) -> &'static str {
         match &self.who {
-            Who::Villager(v) => v.name,
+            Who::Villager(v) => v.name(),
             Who::Visitor(v) => v.name,
         }
     }
@@ -110,24 +112,24 @@ impl Guest {
     pub fn request(&self, play: &Play) -> Option<(Request, String)> {
         let name = self.name();
         match self.phase {
-            Phase::Ordering => Some((Request::TakeOrder, format!("Take {name}'s order"))),
-            Phase::Waiting if play.cup.is_some() => Some((Request::Serve, format!("Serve {name}"))),
-            Phase::Waiting | Phase::Drinking(_) if !self.chatted && play.cup.is_none() => Some((Request::Chat, format!("Chat with {name}"))),
+            Phase::Ordering => Some((Request::TakeOrder, tr!("ask-order", name = name))),
+            Phase::Waiting if play.cup.is_some() => Some((Request::Serve, tr!("ask-serve", name = name))),
+            Phase::Waiting | Phase::Drinking(_) if !self.chatted && play.cup.is_none() => Some((Request::Chat, tr!("ask-chat", name = name))),
             _ => None,
         }
     }
 
     fn line(&self, play: &Play, text: String) -> Talk {
         let (role, hearts) = match self.villager() {
-            Some(v) => (v.role, Some(play.hearts(v.id))),
-            None => ("passing through", None),
+            Some(v) => (v.role(), Some(play.hearts(v.id))),
+            None => (tr!("passing-through"), None),
         };
         Talk { face: Face::Person(self.face()), name: self.name().into(), role: role.into(), hearts, page: None, text }
     }
 
     /// Hands over a recipe page.
     fn tell(&self, play: &Play, recipe: &'static Recipe) -> Talk {
-        Talk { page: Some((recipe, play.pieces(recipe.drink))), ..self.line(play, recipe.told.into()) }
+        Talk { page: Some((recipe, play.pieces(recipe.drink))), ..self.line(play, recipe.told().into()) }
     }
 }
 
@@ -172,12 +174,12 @@ fn welcome(
             (Who::Villager(villager), villager.id)
         }
         None => {
-            let visitor = Visitor::random(&mut dice.0, &play.menu());
+            let visitor = Visitor::random(&mut dice.0, &play.cravings());
             let sheet = VISITOR_SHEETS[visitor.look];
             (Who::Visitor(visitor), sheet)
         }
     };
-    next.0 = play.hour + dice.0.range(0.35, 0.8) * (1.0 - charm.min(120.0) / 300.0) * if play.knows_how(Perk::SlowCoffee) { 2.0 } else { 1.0 };
+    next.0 = play.hour + dice.0.range(0.35, 0.8) * play.reluctance() * (1.0 - charm.min(120.0) / 300.0) * if play.knows_how(Perk::SlowCoffee) { 2.0 } else { 1.0 };
     let at = map.spot(SpotKind::Entrance, 0).at();
     let taste = match &who {
         Who::Villager(v) if play.made.contains_key(&v.taste.other) && dice.0.unit() < 0.5 => Taste { drink: v.taste.other, ..v.taste },
@@ -201,6 +203,7 @@ fn welcome(
 
 fn stroll(
     time: Res<Time>,
+    air: Res<Air>,
     map: Res<Map>,
     mut guests: Query<(Entity, &mut Guest, &mut Transform, &mut Animation, Option<&Children>), Without<Player>>,
     mut player: Single<&mut Player>,
@@ -212,7 +215,8 @@ fn stroll(
         let mut arrived = false;
         if let Some(&to) = guest.path.first() {
             let hurry = guest.taste().hurry;
-            let reach = PACE * (1.0 + 0.7 * hurry) * dt;
+            let wet = if map.is_dry(guest.at) { 0.0 } else { air.sky.rain };
+            let reach = PACE * (1.0 + 0.7 * hurry + 0.5 * wet) * dt;
             let delta = to - guest.at;
             if delta.length() <= reach {
                 guest.at = to;
@@ -223,7 +227,7 @@ fn stroll(
             }
             if delta.length() > 1.0 {
                 animation.play(Facing::towards(delta).of(["walk_down", "walk_up", "walk_left", "walk_right"]));
-                animation.speed = 0.75 * (1.0 + 0.7 * hurry);
+                animation.speed = 0.75 * (1.0 + 0.7 * hurry + 0.5 * wet);
             }
         }
         if arrived {
@@ -265,7 +269,7 @@ fn stroll(
             _ => {}
         }
         if guest.waited > PATIENCE_SECONDS && matches!(guest.phase, Phase::Ordering | Phase::Waiting) {
-            fx.say(guest.at, "I'll come back another day!");
+            fx.say(guest.at, tr!("no-seat"));
             guest.phase = Phase::Leaving;
             guest.path = map.path(guest.at, map.spot(SpotKind::Entrance, 0).at());
         }
@@ -318,8 +322,8 @@ fn answer(
         match request {
             Request::TakeOrder => {
                 let text = match &guest.who {
-                    Who::Villager(v) if guest.taste.drink != v.taste.drink => v.other_order.to_string(),
-                    Who::Villager(v) => fx.dice.0.choose(&v.order).to_string(),
+                    Who::Villager(v) if guest.taste.drink != v.taste.drink => v.other_order().to_string(),
+                    Who::Villager(v) => v.order(&mut fx.dice.0).to_string(),
                     Who::Visitor(v) => v.order(),
                 };
                 fx.commands.insert_resource(guest.line(&play, text));
@@ -328,7 +332,7 @@ fn answer(
                 guest.path = map.path(guest.at, guest.seat);
             }
             Request::Chat if let Some(gift) = guest.villager().and_then(|v| play.gift_from(v.id)) => {
-                fx.commands.insert_resource(guest.line(&play, gift.text.into()));
+                fx.commands.insert_resource(guest.line(&play, gift.text().into()));
                 fx.sounds.play("quest");
                 next.set(Mode::Talk);
             }
@@ -340,7 +344,9 @@ fn answer(
             }
             Request::Chat => {
                 let points = guest.villager().map(|v| play.friendship.get(v.id).copied().unwrap_or(0));
+                let weather = play.small_talk();
                 let text = match &guest.who {
+                    _ if weather.is_some() => weather.unwrap_or_default(),
                     Who::Villager(v) => v.line(points.unwrap_or(0), &mut fx.dice.0),
                     Who::Visitor(v) => v.talk(),
                 };
@@ -362,14 +368,13 @@ fn answer(
                     fx.lift(guest.at + Vec2::X * 12.0, sprite);
                 }
                 let reaction = match &guest.who {
-                    _ if cold => "Mm. It was hot once, wasn't it?",
-                    Who::Villager(v) => v.reactions[verdict.mood as usize],
+                    _ if cold => tr!("cold-coffee"),
+                    Who::Villager(v) => v.reaction(verdict.mood),
                     Who::Visitor(v) => v.reaction(verdict.mood),
                 };
                 fx.say(guest.at, reaction);
-                let tip = if verdict.tip > 0 { format!("  +{} tip", verdict.tip) } else { String::new() };
-                fx.text(player.at, format!("+{}{tip}", verdict.price), GOLD);
-                fx.icon(player.at, "coin");
+                let tip = if verdict.tip > 0 { tr!("tip", coins = verdict.tip) } else { String::new() };
+                fx.gain(player.at, "coin", format!("{}  {tip}", verdict.price).trim_end());
                 fx.puff(Puff::Steam, guest.at, 26.0, if cold { 0 } else { 5 });
                 if verdict.mood > Mood::Polite {
                     fx.puff(Puff::Spark, player.at, 26.0, 14);

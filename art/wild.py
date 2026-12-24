@@ -68,23 +68,28 @@ def notches():
     return {"cut": (1, out)}
 
 
-def hand_tools():
-    """Axe and pickaxe, standing on the end of the handle: the old ones of the farm, then copper, iron and star."""
-    out = []
-    for back, side, face, edge, wood in (("stone2", "stone2", "stone3", "stone5", "wood"), ("amber1", "amber2", "amber3", "amber5", "wood"), ("metal1", "metal2", "metal3", "metal5", "ironbark"), ("sky1", "sky2", "sky3", "sky5", "moonbark")):
-        axe = Canvas(24, 26)
-        axe.rect(11, 5, 2, 20, f"{wood}3"); axe.rect(11, 5, 1, 20, f"{wood}4"); axe.rect(11, 22, 2, 3, f"{wood}2")
-        for y, x1 in ((4, 17), (5, 18), (6, 19), (7, 19), (8, 19), (9, 18), (10, 16)):
-            axe.rect(10, y, x1 - 10, 1, face if y < 8 else side); axe.rect(x1 - 2, y, 2, 1, edge)
-        axe.rect(9, 5, 2, 5, back)
-        pick = Canvas(24, 26)
-        pick.rect(11, 4, 2, 21, f"{wood}3"); pick.rect(11, 4, 1, 21, f"{wood}4"); pick.rect(11, 22, 2, 3, f"{wood}2")
+# back, side, face, edge, and three tones of the handle
+TOOLS = {
+    "old": ("stone1", "stone2", "stone3", "stone5", ("wood2", "wood3", "wood4")), "copper": ("amber1", "amber2", "amber3", "amber5", ("wood2", "wood3", "wood4")),
+    "iron": ("metal1", "metal2", "metal3", "metal5", ("ironbark2", "ironbark3", "ironbark4")), "star": ("sky1", "sky2", "sky3", "sky5", ("moonbark2", "moonbark3", "moonbark4")),
+}
+
+
+def hand_tool(kind, back, side, face, edge, handle, rim=True):
+    """An axe or a pickaxe, standing on the end of the handle. handle: its tones from dark to light."""
+    tool = Canvas(24, 26)
+    if kind == "axe":
+        tool.rect(11, 5, 2, 20, handle[1]); tool.rect(11, 5, 1, 20, handle[2]); tool.rect(11, 22, 2, 3, handle[0])
+        for x, y0, y1 in ((9, 5, 9), (10, 5, 9), (13, 5, 9), (14, 5, 9), (15, 5, 10), (16, 4, 11), (17, 3, 12), (18, 3, 12), (19, 4, 11)):
+            tool.rect(x, y0, 1, y1 - y0, side if x > 14 else back); tool.rect(x, y0, 1, max(1, (y1 - y0) // 2), face)
+        tool.rect(11, 4, 2, 6, back); tool.rect(18, 3, 1, 9, edge); tool.rect(19, 4, 1, 7, edge)
+    else:
+        tool.rect(11, 4, 2, 21, handle[1]); tool.rect(11, 4, 1, 21, handle[2]); tool.rect(11, 22, 2, 3, handle[0])
         for x in range(2, 22):
             y = 3 + round(((x - 11.5) / 9.5) ** 2 * 5)
-            pick.rect(x, y, 1, 3 if 6 < x < 17 else 2, face); pick.px(x, y, edge)
-        pick.rect(10, 2, 4, 5, side); pick.rect(10, 2, 4, 1, edge)
-        out += [axe.outline(), pick.outline()]
-    return {"tools": (1, out)}
+            tool.rect(x, y, 1, 3 if 6 < x < 17 else 2, face); tool.px(x, y, edge)
+        tool.rect(10, 2, 4, 5, side); tool.rect(10, 2, 4, 1, edge)
+    return tool.outline() if rim else tool
 
 
 def soft_spot():
@@ -674,7 +679,7 @@ def angler():
 
 
 WILD = {
-    "notches": notches, "hand_tools": hand_tools, "soft_spot": soft_spot,
+    "notches": notches, "soft_spot": soft_spot,
     "flare": flare, "fish": fish, "splash_ring": splash_ring,
     "clover": clover, "trunk_bridge": trunk_bridge, "cart": cart, "stone_lantern": stone_lantern, "fairy_ring": fairy_ring, "picnic": picnic,
     "beehives": beehives, "campfire": campfire, "tent": tent, "sawbuck": sawbuck, "light_shaft": light_shaft, "mine_mouth": mine_mouth, "minecart": minecart, "crane": crane,

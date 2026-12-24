@@ -1,5 +1,6 @@
 //! Things found while walking through the valley.
 
+use coffee_text::{self as text};
 use serde::{Deserialize, Serialize};
 
 use crate::rng::Rng;
@@ -55,48 +56,20 @@ impl Material {
     }
 
     pub fn name(self) -> &'static str {
-        match self {
-            Self::Wood => "Wood",
-            Self::Stone => "Stone",
-            Self::Flower => "Wildflowers",
-            Self::Berry => "Berries",
-            Self::Glowcap => "Glowcaps",
-            Self::Clay => "River clay",
-            Self::Kaolin => "White clay",
-            Self::Copper => "Copper",
-            Self::Crystal => "Crystals",
-            Self::Ironbark => "Ironbark",
-            Self::Moonwood => "Moonwood",
-            Self::Iron => "Iron",
-            Self::Skystone => "Skystone",
-            Self::Charcoal => "Charcoal",
-            Self::Ash => "Ash",
-            Self::Compost => "Compost",
-            Self::Brick => "Bricks",
-        }
+        text::name("material", self)
     }
 
+
     pub fn about(self) -> &'static str {
-        match self {
-            Self::Wood => "For furniture at the carpenter's bench, and to heat the kiln and the forge.",
-            Self::Stone => "For lamps, bird baths and other solid things at the carpenter's bench.",
-            Self::Flower => "For planters and hedges, and for a sunny yellow glaze. Some people drink them.",
-            Self::Berry => "Makes a rose glaze for your cups. Also goes with coffee, if you know how.",
-            Self::Glowcap => "Makes a sky blue glaze for your cups. Alma kept a jar of them next to the sugar.",
-            Self::Clay => "Shape it into cups on the potter's wheel.",
-            Self::Kaolin => "Turns into fine porcelain on the potter's wheel. Trickier, but worth more.",
-            Self::Copper => "Soft and red. It takes any shape over a wood fire at the forge. Also for the rollers of belts.",
-            Self::Crystal => "Clears the head. At the six stones, one crystal lets you take back something you learned.",
-            Self::Ironbark => "Dark and heavy. It burns much hotter than any other wood around here.",
-            Self::Moonwood => "It glows a little at night. Alma wrote that it burns white.",
-            Self::Iron => "Grey and stubborn. In a fire of ordinary wood it turns red, and no brighter.",
-            Self::Skystone => "It fell from the sky and is still a bit offended. No smith in the village has ever seen it glow.",
-            Self::Charcoal => "Wood that burned without air. It burns hot and steady, without smoke and surprises. The kiln makes it, and so does a log that is stamped out in time.",
-            Self::Ash => "What a fire leaves behind. The plants in the field like it.",
-            Self::Compost => "Cherry skins, chaff and old coffee grounds. The plants in the field love it.",
-            Self::Brick => "Clay that lay in a fire for a while. Hold it against a hole in the roaster, and it stays there.",
-        }
+        text::said("material", self, "about")
     }
+
+
+    /// Where to look for it.
+    pub fn place(self) -> &'static str {
+        text::said("material", self, "place")
+    }
+
 
     /// Seconds until it has burned down, for whatever burns.
     pub fn burns(self) -> Option<f32> {

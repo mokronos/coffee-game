@@ -1,6 +1,7 @@
 //! Picking from a branch in close-up, with a basket below.
 
 use bevy::{prelude::*, sprite::Anchor};
+use coffee_text::tr;
 use coffee_sim::{
     pick::{BASKET_Y, Branch, Event, Grade, Mood, PICTURE, State},
     skills::Perk,
@@ -76,7 +77,7 @@ fn enter(mut commands: Commands, ui: Ui, play: Res<Play>, mut dice: ResMut<Dice>
     });
     let cursor = branch.nearest(240.0, 100.0).map_or(0, |n| n.0);
     commands.insert_resource(Picking { branch, cursor, pointer: Vec2::ZERO, done: false });
-    stage(&mut commands, Mode::Pick).with_children(|stage| footer(stage, &ui, "Hold the mouse on a cherry, or A/D and hold Space: pull    Click the bird: shoo    E: enough"));
+    stage(&mut commands, Mode::Pick).with_children(|stage| footer(stage, &ui, tr!("pick-keys")));
 }
 
 fn beside(branch: &Branch, from: usize, step: i32) -> usize {
@@ -111,14 +112,14 @@ fn pick(time: Res<Time>, hands: Hands, ui: Ui, job: Res<Job>, mut game: ResMut<P
         if hands.clicked() && on_bird && branch.shoo() {
             fx.sounds.play("bird_flap");
             fx.puff(Puff::Leaf, hands.over(branch.bird.x, branch.bird.y), 0.0, 6);
-            remarks.say("Shoo! These are for coffee.");
+            remarks.say(tr!("pick-shoo"));
         } else if hands.keys.just_pressed(Control::Space) || hands.clicked() && near.is_some() {
             let scared = matches!(branch.bird.mood, Mood::Coming(at) | Mood::Pecking(at, _) if at == *cursor);
             if branch.grab(*cursor) {
                 fx.sounds.play_at("rustle", 0.5, 1.6);
                 if scared {
                     fx.sounds.play("bird_flap");
-                    remarks.say("You were quicker than the bird.");
+                    remarks.say(tr!("pick-quicker"));
                 }
             }
         }
@@ -141,18 +142,18 @@ fn pick(time: Res<Time>, hands: Hands, ui: Ui, job: Res<Job>, mut game: ResMut<P
                     Grade::Ripe => {
                         fx.sounds.play("pop");
                         fx.puff(Puff::Spark, here, 0.0, 8);
-                        fx.text(here, "Ripe", GOLD);
+                        fx.text(here, tr!("cherry-ripe"), GOLD);
                     }
                     Grade::Green => {
                         fx.sounds.play("pick_bad");
                         fx.puff(Puff::Leaf, here, 0.0, 14);
                         fx.shake.0 = 0.3;
-                        fx.text(here, "Green", Color::srgb_u8(0xdb, 0xe3, 0x8a));
+                        fx.text(here, tr!("cherry-green"), Color::srgb_u8(0xdb, 0xe3, 0x8a));
                     }
                     Grade::Overripe => {
                         fx.sounds.play_at("pop", 0.8, 0.7);
                         fx.puff(Puff::Cherry, here, 0.0, 8);
-                        fx.text(here, "Overripe", Color::srgb_u8(0xf7, 0xa9, 0x8a));
+                        fx.text(here, tr!("cherry-overripe"), Color::srgb_u8(0xf7, 0xa9, 0x8a));
                     }
                 }
             }
@@ -160,7 +161,7 @@ fn pick(time: Res<Time>, hands: Hands, ui: Ui, job: Res<Job>, mut game: ResMut<P
                 let (x, y) = spot(i);
                 fx.sounds.play_at("rustle", 0.8, 0.9);
                 fx.puff(Puff::Leaf, hands.over(x, y), 0.0, 5);
-                remarks.say("The shaking brings down an overripe one.");
+                remarks.say(tr!("pick-shaken"));
             }
             Event::InBasket(_) => {
                 fx.sounds.play_at("place", 0.4, 1.7);
@@ -169,13 +170,13 @@ fn pick(time: Res<Time>, hands: Hands, ui: Ui, job: Res<Job>, mut game: ResMut<P
             Event::InGrass => fx.sounds.play_at("rustle", 0.6, 0.7),
             Event::BirdCame => {
                 fx.sounds.play_at("bird_flap", 0.7, 1.1);
-                remarks.say(if play.knows_how(Perk::NoBirds) { "A friend comes to watch." } else { "A bird has its eye on the ripest one." });
+                remarks.say(if play.knows_how(Perk::NoBirds) { tr!("pick-friend") } else { tr!("pick-bird") });
             }
             Event::BirdAte(i) => {
                 let (x, y) = spot(i);
                 fx.sounds.play("bird_flap");
                 fx.puff(Puff::Cherry, hands.over(x, y), 0.0, 10);
-                remarks.say("Gone. The bird had that one.");
+                remarks.say(tr!("pick-stolen"));
             }
             Event::BirdLeft => {}
         }
@@ -186,7 +187,7 @@ fn pick(time: Res<Time>, hands: Hands, ui: Ui, job: Res<Job>, mut game: ResMut<P
         && branch.cherries[i].grade() == Grade::Green
     {
         fx.sounds.play_at("rustle", 0.9, 0.8);
-        remarks.say("Still green, it holds on tight. Let go, or keep pulling?");
+        remarks.say(tr!("pick-tight"));
     }
     if branch.is_done() {
         game.done = true;
@@ -203,27 +204,26 @@ fn finish(branch: &Branch, job: Job, play: &mut Play, ui: &Ui, fx: &mut Fx) {
         }
     }
     let title = match (red, green) {
-        (0, 0) => "The basket is empty",
-        (0, _) => "A basket full of green",
-        _ if quality > 0.95 => "A perfect basket",
-        _ => "Into the basket",
+        (0, 0) => tr!("basket-empty"),
+        (0, _) => tr!("basket-green"),
+        _ if quality > 0.95 => tr!("basket-perfect"),
+        _ => tr!("basket"),
     };
-    let some = |n: u32, one: &str, more: &str| if n == 1 { format!("1 {one}") } else { format!("{n} {more}") };
-    let mut notes = vec![format!("{} in the basket.", some(red, "red cherry", "red cherries"))];
+    let mut notes = vec![tr!("picked-red", count = red)];
     let overripe = branch.basket_holds(Grade::Overripe);
     if overripe > 0 {
-        notes.push(format!("{overripe} overripe."));
+        notes.push(tr!("picked-overripe", count = overripe));
     }
     if green > 0 {
-        notes.push(format!("{green} green in a bag of their own."));
+        notes.push(tr!("picked-green", count = green));
     }
     let lost = branch.cherries.iter().filter(|c| c.state == State::Lost).count() as u32;
     if lost > 0 {
-        notes.push(format!("{lost} lost to the bird and the grass."));
+        notes.push(tr!("picked-lost", count = lost));
     }
     let left = branch.cherries.iter().filter(|c| c.hangs()).count();
     if left > 0 {
-        notes.push(format!("{left} left on the branch."));
+        notes.push(tr!("picked-left", count = left));
     }
     outcome(&mut fx.commands, ui, Mode::Pick, None, title, quality, &notes.join(" "));
 }

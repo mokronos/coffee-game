@@ -1,0 +1,244 @@
+{
+ "frames": [
+  {
+   "filename": "skirt 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 128,
+    "h": 12
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "skirt 1.aseprite",
+   "frame": {
+    "x": 128,
+    "y": 0,
+    "w": 128,
+    "h": 12
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "skirt 2.aseprite",
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 128,
+    "h": 12
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "skirt 3.aseprite",
+   "frame": {
+    "x": 384,
+    "y": 0,
+    "w": 128,
+    "h": 12
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "skirt 4.aseprite",
+   "frame": {
+    "x": 512,
+    "y": 0,
+    "w": 128,
+    "h": 12
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "skirt 5.aseprite",
+   "frame": {
+    "x": 640,
+    "y": 0,
+    "w": 128,
+    "h": 12
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "skirt 6.aseprite",
+   "frame": {
+    "x": 768,
+    "y": 0,
+    "w": 128,
+    "h": 12
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "skirt 7.aseprite",
+   "frame": {
+    "x": 896,
+    "y": 0,
+    "w": 128,
+    "h": 12
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "skirt 8.aseprite",
+   "frame": {
+    "x": 1024,
+    "y": 0,
+    "w": 128,
+    "h": 12
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "skirt 9.aseprite",
+   "frame": {
+    "x": 1152,
+    "y": 0,
+    "w": 128,
+    "h": 12
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "skirt 10.aseprite",
+   "frame": {
+    "x": 1280,
+    "y": 0,
+    "w": 128,
+    "h": 12
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "skirt 11.aseprite",
+   "frame": {
+    "x": 1408,
+    "y": 0,
+    "w": 128,
+    "h": 12
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "skirt 12.aseprite",
+   "frame": {
+    "x": 1536,
+    "y": 0,
+    "w": 128,
+    "h": 12
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "skirt 13.aseprite",
+   "frame": {
+    "x": 1664,
+    "y": 0,
+    "w": 128,
+    "h": 12
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "skirt 14.aseprite",
+   "frame": {
+    "x": 1792,
+    "y": 0,
+    "w": 128,
+    "h": 12
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "skirt 15.aseprite",
+   "frame": {
+    "x": 1920,
+    "y": 0,
+    "w": 128,
+    "h": 12
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "skirt 16.aseprite",
+   "frame": {
+    "x": 2048,
+    "y": 0,
+    "w": 128,
+    "h": 12
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "skirt 17.aseprite",
+   "frame": {
+    "x": 2176,
+    "y": 0,
+    "w": 128,
+    "h": 12
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "skirt 18.aseprite",
+   "frame": {
+    "x": 2304,
+    "y": 0,
+    "w": 128,
+    "h": 12
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "skirt 19.aseprite",
+   "frame": {
+    "x": 2432,
+    "y": 0,
+    "w": 128,
+    "h": 12
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "skirt.png",
+  "size": {
+   "w": 2560,
+   "h": 12
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "grass",
+    "from": 0,
+    "to": 3,
+    "direction": "forward"
+   },
+   {
+    "name": "dry",
+    "from": 4,
+    "to": 7,
+    "direction": "forward"
+   },
+   {
+    "name": "dark",
+    "from": 8,
+    "to": 11,
+    "direction": "forward"
+   },
+   {
+    "name": "heath",
+    "from": 12,
+    "to": 15,
+    "direction": "forward"
+   },
+   {
+    "name": "sand",
+    "from": 16,
+    "to": 19,
+    "direction": "forward"
+   }
+  ]
+ }
+}

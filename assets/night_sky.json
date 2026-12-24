@@ -1,0 +1,46 @@
+{
+ "frames": [
+  {
+   "filename": "night_sky 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 640,
+    "h": 270
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "night_sky 1.aseprite",
+   "frame": {
+    "x": 640,
+    "y": 0,
+    "w": 640,
+    "h": 270
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "night_sky.png",
+  "size": {
+   "w": 1280,
+   "h": 270
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "night",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   },
+   {
+    "name": "dawn",
+    "from": 1,
+    "to": 1,
+    "direction": "forward"
+   }
+  ]
+ }
+}

@@ -505,7 +505,7 @@ fn shower() -> Vec<Step> {
     vec![
         act(|w| {
             let mut play = w.resource_mut::<Play>();
-            let hours = |day| (0..80).map(move |i| 8.0 + i as f32 * 0.1).find(move |&h| coffee_sim::rain::rain(day, h) > 0.75);
+            let hours = |day| (0..80).map(move |i| 8.0 + i as f32 * 0.1).find(move |&h| coffee_sim::weather::sky(day, h).rain > 0.75);
             let (day, hour) = (3..200).find_map(|day| Some((day, hours(day)?))).expect("it rains on some day");
             (play.day, play.hour) = (day, hour);
             play.cup = Some(Coffee { drink: Drink::Latte, variety: Variety::Valley, roast: RoastLevel::Medium, beans: 0.8, shot: 0.8, art: coffee_sim::latte::Star::Gold, heat: Coffee::fresh() });

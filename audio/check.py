@@ -9,12 +9,13 @@ import numpy as np
 from dsp import SR, db, loudness
 
 FOLDER = Path(__file__).resolve().parent.parent / "assets" / "sounds"
-LOOPS = {"grind", "brew", "milk", "roast_fire", "mill_wheel", "wheel_spin", "kettle_pour", "pull_pour", "boil", "steam_wand"}
+LOOPS = {"grind", "brew", "milk", "roast_fire", "mill_wheel", "wheel_spin", "kettle_pour", "pull_pour", "boil", "steam_wand", "waterfall"}
 # These are heard while walking about, so they must not drone.
-AFAR = {"roast_fire", "mill_wheel", "wheel_spin"}
+AFAR = {"roast_fire", "mill_wheel", "wheel_spin", "waterfall"}
 # Loudness units that the ambience stays below the music at the default settings.
 UNDER_MUSIC = 12
-RESTS = {"music_morning", "music_day", "music_evening", "music_night"}
+# These end, and it is quiet for a while.
+RESTS = {f.stem for f in FOLDER.glob("music_*.ogg")} - {"music_title", "music_festival"}
 
 
 def mix():

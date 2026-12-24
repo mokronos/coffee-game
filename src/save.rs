@@ -1,13 +1,99 @@
-use std::{fs, path::PathBuf};
+//! Save games: ten places for them, kept up to date on their own.
 
-use bevy::{prelude::*, window::WindowCloseRequested};
-use coffee_sim::game::Game;
+use std::{
+    fs,
+    path::PathBuf,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+
+use bevy::prelude::*;
+use coffee_sim::{game::Game, skills::Which};
 use serde::Serialize;
 
 use crate::{Mode, Play};
 
+pub const SLOTS: usize = 10;
+const EVERY: Duration = Duration::from_secs(30);
+
+pub enum Slot {
+    Empty,
+    Taken { day: u32, coins: u32, level: u32, kept: SystemTime },
+    /// There is a file, but it makes no sense.
+    Broken,
+}
+
+#[derive(Resource)]
+pub struct Saves {
+    pub slots: Vec<Slot>,
+    /// The one that is played.
+    pub current: usize,
+}
+
+/// Another valley than before lies behind the title.
+#[derive(Event)]
+pub struct Opened;
+
+impl Saves {
+    fn find() -> Self {
+        let mut saves = Self { slots: Vec::new(), current: 0 };
+        saves.look();
+        saves.current = saves.newest().or(saves.free()).unwrap_or(0);
+        saves
+    }
+
+    pub fn look(&mut self) {
+        self.slots = (0..SLOTS).map(peek).collect();
+    }
+
+    pub fn newest(&self) -> Option<usize> {
+        let kept = |i: usize| match self.slots[i] {
+            Slot::Taken { kept, .. } => Some((kept, i)),
+            _ => None,
+        };
+        (0..SLOTS).filter_map(kept).max().map(|(_, i)| i)
+    }
+
+    pub fn free(&self) -> Option<usize> {
+        self.slots.iter().position(|slot| matches!(slot, Slot::Empty))
+    }
+
+    /// Takes a save off the list. The file stays under another name, so that nothing is ever lost.
+    pub fn put_away(&mut self, slot: usize) {
+        if let Some(folder) = folder() {
+            let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
+            let to = folder.join(format!("removed_{now}_{}", name(slot)));
+            if let Err(e) = fs::rename(folder.join(name(slot)), to) {
+                error!("Putting away save {slot} failed: {e}");
+            }
+        }
+        self.look();
+    }
+
+    pub fn store(&self, play: &Play) {
+        write(&name(self.current), &play.0);
+    }
+}
+
 pub fn plugin(app: &mut App) {
-    app.add_systems(Update, (every_hour.run_if(in_state(Mode::World)), at_the_end));
+    let saves = Saves::find();
+    app.insert_resource(Play(load(saves.current).unwrap_or_else(new_game)))
+        .insert_resource(saves)
+        .add_systems(Update, now_and_then.run_if(is_playing))
+        .add_systems(Last, at_the_end.run_if(is_playing).run_if(on_message::<AppExit>));
+}
+
+fn is_playing(mode: Res<State<Mode>>) -> bool {
+    !matches!(**mode, Mode::Loading | Mode::Title | Mode::Story)
+}
+
+fn name(slot: usize) -> String {
+    if slot == 0 { "save.json".into() } else { format!("save_{}.json", slot + 1) }
+}
+
+fn peek(slot: usize) -> Slot {
+    let file = folder().map(|folder| folder.join(name(slot)));
+    let Some(kept) = file.and_then(|file| fs::metadata(file).ok()).and_then(|about| about.modified().ok()) else { return Slot::Empty };
+    load(slot).map_or(Slot::Broken, |game| Slot::Taken { day: game.day, coins: game.coins, level: game.skills.level(Which::Great).level, kept })
 }
 
 fn folder() -> Option<PathBuf> {
@@ -33,44 +119,23 @@ pub fn write(name: &str, value: &impl Serialize) {
     }
 }
 
-pub fn exists() -> bool {
-    folder().is_some_and(|f| f.join("save.json").exists())
-}
-
 pub fn new_game() -> Game {
-    let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
+    let seed = SystemTime::now().duration_since(UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
     Game::new(seed)
 }
 
-/// Puts the save aside under another name, so that nothing is ever lost.
-pub fn set_aside(name: &str) {
-    if let Some(folder) = folder() {
-        let _ = fs::rename(folder.join("save.json"), folder.join(name));
+pub fn load(slot: usize) -> Option<Game> {
+    serde_json::from_str(&read(&name(slot))?).inspect_err(|e| warn!("Save {slot} cannot be read: {e}")).ok()
+}
+
+fn now_and_then(time: Res<Time<Real>>, saves: Res<Saves>, play: Res<Play>, mut since: Local<Duration>) {
+    *since += time.delta();
+    if *since >= EVERY {
+        *since = Duration::ZERO;
+        saves.store(&play);
     }
 }
 
-pub fn load() -> Game {
-    let Some(text) = read("save.json") else { return new_game() };
-    serde_json::from_str(&text).unwrap_or_else(|e| {
-        set_aside("save.broken.json");
-        eprintln!("The save could not be read, starting a new game: {e}");
-        new_game()
-    })
-}
-
-pub fn store(play: &Play) {
-    write("save.json", &play.0);
-}
-
-fn every_hour(play: Res<Play>, mut last: Local<Option<u32>>) {
-    let hour = play.hour as u32;
-    if last.replace(hour).is_some_and(|last| last != hour) {
-        store(&play);
-    }
-}
-
-fn at_the_end(mut closing: MessageReader<WindowCloseRequested>, mode: Res<State<Mode>>, play: Res<Play>) {
-    if closing.read().count() > 0 && !matches!(**mode, Mode::Loading | Mode::Title | Mode::Story) {
-        store(&play);
-    }
+fn at_the_end(saves: Res<Saves>, play: Res<Play>) {
+    saves.store(&play);
 }

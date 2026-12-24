@@ -246,8 +246,9 @@ def sack():
 
 
 def crate():
+    """Empty, then apples, pears, cabbage, clay, ore, firewood and charcoal."""
     out = []
-    for fill in (None, ("red2", "red4", "red1"), ("gold2", "gold3", "gold0"), ("leaf3", "leaf5", "leaf1")):
+    for fill in (None, ("red2", "red4", "red1"), ("gold2", "gold3", "gold0"), ("leaf3", "leaf5", "leaf1"), ("dirt2", "dirt4", "dirt0"), ("stone3", "amber3", "stone1"), ("wood3", "wood5", "wood1"), ("coal2", "coal4", "coal0")):
         c = Canvas(28, 26)
         _shadow(c, 14, 23, 13, 2.5)
         b = Canvas(28, 26)
@@ -262,6 +263,8 @@ def crate():
             for i in range(14):
                 x, y = 5 + (i * 5) % 17, 4 + (i * 3) % 5
                 c.rect(x, y, 3, 3, fill[0]); c.px(x, y, fill[1]); c.px(x + 2, y + 2, fill[2])
+        else:
+            c.rect(5, 7, 18, 3, "wood1"); c.rect(5, 7, 18, 1, "ink"); c.rect(9, 9, 5, 1, "gold2"); c.rect(16, 8, 3, 1, "gold1")
         out.append(c)
     return {"crates": (1, out)}
 
@@ -276,9 +279,11 @@ def barrel():
             b.px(x, y, ramp("wood", 0.72 - 0.3 * (x - 12) / 9 - (0.16 if (x - 4) % 5 == 0 else 0)))
     for y in (9, 21):
         b.rect(3, y, 19, 2, "metal1"); b.rect(5, y, 4, 1, "metal3")
+    shut = b.copy()
     b.ellipse(12, 6, 8.5, 2.8, "wood4"); b.ellipse(12, 6, 7, 2, "water2"); b.rect(8, 5, 5, 1, "water4")
-    c.blit(b.outline())
-    return {"barrel": (1, [c])}
+    # a lid with a cloth below it and a stone on top
+    shut.rect(3, 6, 19, 3, "cream2"); shut.rect(3, 8, 19, 1, "cream1"); shut.ellipse(12, 5, 9, 2.8, "wood4"); shut.ellipse(12, 5, 7.5, 1.8, "wood3"); shut.ellipse(12, 3, 3.5, 2.2, "stone3"); shut.rect(10, 2, 3, 1, "stone5")
+    return {"barrel": (1, [c.copy().blit(b.outline()), c.copy().blit(shut.outline())])}
 
 
 def fence():

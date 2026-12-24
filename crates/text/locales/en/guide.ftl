@@ -1,0 +1,24 @@
+# What to do next, on the screen and in the notebook. Two lines at most.
+guide-cup = Bring the cup to your guest.
+guide-lanterns-now = All six stones glow. Go up to the stone circle in the forest.
+guide-lanterns-later = Alma's list is done. Come to the stone circle when it gets dark.
+guide-bed = It's getting late. Go to bed in your cottage to start a new day.
+guide-open = You have roasted beans. Turn the sign at the terrace to open the cafe.
+guide-dry = The beans on the patio are dry. Collect them.
+guide-turn = The drying beans want to be turned, or they spoil.
+guide-ripe = There are ripe coffee cherries in the field. Pick them.
+guide-thirsty = Water the bushes. They only grow overnight if they are wet.
+guide-cherries = There are coffee beans inside your cherries. Wash them out at the water mill.
+guide-washed = Your washed beans have to dry. Spread them on a drying bed at the patio.
+guide-green = Your green beans are ready for the fire. Roast them at the brick yard.
+guide-kiln-done = The kiln has cooled down. See what became of your cups.
+guide-plant = You have seeds and a free plot. Plant them.
+guide-board = You have what somebody on the notice board is looking for.
+guide-serve = Take orders at the counter, then make the coffee at the machine.
+guide-wild = Wild coffee is ripe in the cloud forest, up the stairs.
+guide-kiln = Your clay cups are waiting in the kiln. Light it.
+guide-clay = You have clay. Shape a cup on the potter's wheel.
+guide-axe = You have copper and wood. Light the forge and make yourself a better axe.
+guide-wood = You have wood. Build something nice at the carpenter's bench.
+guide-coins = You have saved some coins. See what the market has.
+guide-rest = Take a walk and gather what you find, or rest on a bench until something is ready.

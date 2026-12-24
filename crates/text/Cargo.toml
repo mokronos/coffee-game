@@ -1,0 +1,13 @@
+[package]
+name = "coffee-text"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+fluent-bundle = "0.16.0"
+fluent-syntax = "0.12.0"
+sys-locale = "0.3"
+unic-langid = "0.9"
+
+[build-dependencies]
+fluent-syntax = "0.12.0"

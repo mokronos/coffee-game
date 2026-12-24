@@ -1,18 +1,21 @@
 //! Everything that is saved, and the rules for changing it.
 
+use coffee_text::{self as text};
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    boons::Boon,
     beans::{Beans, Form, Pantry, RoastLevel, Variety},
     belts::{self, Belt, Line},
     decor::{self, Kind, Piece},
     errands::{BOARD, ERRANDS, FINE_CUP, Want},
-    farm::{Bed, Bush, Plot, RIPE, Weather},
+    farm::{Air, Bed, Bush, Plot, RIPE},
     gear::{Gear, Part, evenness},
     guests::{Coffee, GIFT_LEVEL, GIFTS, Gift, Table, Taste, VILLAGERS, Verdict, Villager, judge},
     latte::Star,
+    look::Look,
     material::Material,
     matter::{Fire, Loose},
     pack::Packed,
@@ -22,7 +25,9 @@ use crate::{
     brew::{Charge, Cup, Extra},
     rng::Rng,
     skills::{Growth, Perk, Skill, Stat, Which},
+    stash::{Cask, Emptied},
     story::Wish,
+    weather::Omens,
 };
 
 pub const MILK_PRICE: u32 = 2;
@@ -36,6 +41,7 @@ const HELPER_QUALITY: f32 = 0.65;
 /// Nights until a felled tree or an opened rock can be worked again.
 const TREE_DAYS: u8 = 4;
 const ROCK_DAYS: u8 = 3;
+const CRYSTAL_DAYS: u8 = 7;
 const LAST_ORDER: f32 = 18.5;
 /// How likely a bush with compost grows twice in a night, and for how many nights compost and ash last.
 const RICH: f32 = 0.6;
@@ -67,47 +73,24 @@ pub enum Upgrade {
     Pot,
     Filter,
     Jugs,
+    Mirror,
 }
 
 impl Upgrade {
-    pub const ALL: [Self; 13] = [
-        Self::Pot, Self::Filter, Self::Jugs, Self::WideCan, Self::SecondBed, Self::SecondRow, Self::PreciseGrinder, Self::ThirdRow, Self::ThirdBed, Self::Sprinkler, Self::AutoRake,
-        Self::AutoMill, Self::AutoRoaster,
+    pub const ALL: [Self; 14] = [
+        Self::Pot, Self::Filter, Self::Jugs, Self::WideCan, Self::SecondBed, Self::SecondRow, Self::PreciseGrinder, Self::ThirdRow, Self::ThirdBed, Self::Mirror, Self::Sprinkler,
+        Self::AutoRake, Self::AutoMill, Self::AutoRoaster,
     ];
 
     pub fn name(self) -> &'static str {
-        match self {
-            Self::WideCan => "Three-nosed can",
-            Self::PreciseGrinder => "Counterweight scale",
-            Self::SecondBed => "Second drying bed",
-            Self::SecondRow => "Second field row",
-            Self::ThirdBed => "Third drying bed",
-            Self::ThirdRow => "Third field row",
-            Self::Sprinkler => "Wind pump",
-            Self::AutoRake => "Rake beetle",
-            Self::AutoMill => "Bucket ladder",
-            Self::AutoRoaster => "Damper balloon",
-            Self::Pot => "Copper pot and hot sand",
-            Self::Filter => "Cloth filter and kettle",
-            Self::Jugs => "Two tin jugs",
-        }
+        text::name("upgrade", self)
     }
 
+
     pub fn about(self) -> &'static str {
-        match self {
-            Self::WideCan => "Three spouts, three plots at once.",
-            Self::PreciseGrinder => "Stands under the grinder and shows to a tenth of a spoon how much is in the jar.",
-            Self::SecondBed | Self::ThirdBed => "Dry another batch at the same time.",
-            Self::SecondRow | Self::ThirdRow => "Five more plots.",
-            Self::Sprinkler => "The wind lifts water from the well and rains it on every plot at dawn.",
-            Self::AutoRake => "Wind it up once. It walks along the beds and turns the beans.",
-            Self::AutoMill => "The mill wheel hauls cherries up by itself, a handful an hour. A bit rough with them.",
-            Self::AutoRoaster => "Too hot, and the balloon rises and shuts the vent. Roasts a handful an hour, roughly right.",
-            Self::Pot => "For your coffee bench. Everything that is cooked rather than pressed starts in here.",
-            Self::Filter => "For your coffee bench. Water, coffee, a piece of cloth and a calm hand.",
-            Self::Jugs => "For your coffee bench. Throw coffee from one into the other, as far apart as you dare.",
-        }
+        text::said("upgrade", self, "about")
     }
+
 
     pub fn price(self) -> u32 {
         match self {
@@ -124,6 +107,7 @@ impl Upgrade {
             Self::Pot => 45,
             Self::Filter => 60,
             Self::Jugs => 40,
+            Self::Mirror => 120,
         }
     }
 
@@ -229,7 +213,7 @@ pub struct Game {
     #[serde(default)]
     pub visited: BTreeSet<String>,
     #[serde(default)]
-    gifts: BTreeSet<String>,
+    pub(crate) gifts: BTreeSet<String>,
     /// Things that have been explained once.
     #[serde(default)]
     known: BTreeSet<String>,
@@ -276,6 +260,22 @@ pub struct Game {
     /// The drum of the roaster has a hole.
     #[serde(default)]
     pub leaky: bool,
+    /// Crates and sacks that somebody has emptied, and beans that rest in barrels.
+    #[serde(default)]
+    pub(crate) emptied: Vec<Emptied>,
+    #[serde(default)]
+    pub(crate) casks: Vec<Cask>,
+    #[serde(default)]
+    pub(crate) keepsakes: BTreeSet<usize>,
+    #[serde(default)]
+    pub(crate) omens: Omens,
+    #[serde(default)]
+    pub(crate) boons: Vec<(Boon, f32)>,
+    /// Stumps that have lost the axe that stuck in them.
+    #[serde(default)]
+    pub(crate) pulled: Vec<(i32, i32)>,
+    #[serde(default)]
+    pub look: Look,
 }
 
 impl Game {
@@ -334,6 +334,13 @@ impl Game {
             last_id: 0,
             scraps: 0.0,
             leaky: false,
+            emptied: Vec::new(),
+            casks: Vec::new(),
+            keepsakes: BTreeSet::new(),
+            omens: Omens::default(),
+            boons: Vec::new(),
+            pulled: Vec::new(),
+            look: Look::default(),
         }
     }
 
@@ -353,6 +360,7 @@ impl Game {
             self.dry(hours);
         }
         self.kiln.pass(hours);
+        self.wear_off(hours);
         self.burn_fires(hours);
         if let Some(cup) = &mut self.cup {
             cup.cool(hours);
@@ -360,6 +368,7 @@ impl Game {
         if self.rain() > 0.3 {
             self.plots.iter_mut().for_each(|p| p.watered = true);
         }
+        self.look_up();
         self.work(hours);
     }
 
@@ -437,7 +446,7 @@ impl Game {
         let ready = self.may_lay(line) && path.len() > 1 && self.take_materials(&[(Material::Wood, pieces), (Material::Copper, pieces)]);
         if ready {
             self.belts.push(Belt::new(line, path));
-            self.skills.first(line.name(), 40.0);
+            self.skills.first(&line.memory(), 40.0);
         }
         ready
     }
@@ -453,7 +462,7 @@ impl Game {
     }
 
     pub fn stat(&self, stat: Stat) -> f32 {
-        self.skills.stat(stat)
+        self.skills.stat(stat) + self.boost(stat)
     }
 
     pub fn knows_how(&self, perk: Perk) -> bool {
@@ -468,7 +477,7 @@ impl Game {
     pub fn practise(&mut self, skill: Skill, least: f32, most: f32, score: f32) -> f32 {
         let hollow = self.knows_how(Perk::Clockwork) && matches!(skill, Skill::Washing | Skill::Roasting);
         if !hollow {
-            let fresh = if self.bathed { 1.25 } else { 1.0 };
+            let fresh = if self.bathed { 1.25 } else { 1.0 } + self.boost(Stat::Wisdom);
             self.skills.practise(skill, (least + (most - least) * score) * fresh);
         }
         self.skills.polish(skill, score)
@@ -485,6 +494,10 @@ impl Game {
     }
 
     /// Whether this was the first visit.
+    pub fn go_over_the_falls(&mut self) {
+        self.skills.first("went over the waterfall", 40.0);
+    }
+
     pub fn visit(&mut self, area: &str) -> bool {
         self.skills.first(area, 25.0)
     }
@@ -519,7 +532,10 @@ impl Game {
 
     /// A rock broke, with what fell out of it in one piece.
     pub fn open_rock(&mut self, rock: usize, what: Material, (stone, ore, crystal): (u32, u32, u32), score: f32) -> Vec<(Material, u32)> {
-        self.rubble.insert(rock, ROCK_DAYS);
+        self.rubble.insert(rock, if what == Material::Crystal { CRYSTAL_DAYS } else { ROCK_DAYS });
+        if what == Material::Crystal {
+            self.skills.first("brought down a crystal", 25.0);
+        }
         self.practise(Skill::Mining, 8.0, 18.0, score);
         let more = 1.0 + self.stat(Stat::Ore);
         let haul: Vec<_> = [(Material::Stone, (stone as f32 * more).round() as u32), (what, (ore as f32 * more).round() as u32), (Material::Crystal, crystal)]
@@ -531,16 +547,17 @@ impl Game {
 
     fn dry(&mut self, hours: f32) {
         let rake = self.has(Upgrade::AutoRake) && !self.knows_how(Perk::OwnHands);
-        let weather = Weather {
-            sun: (1.0 + self.stat(Stat::Sun)) * (1.0 - self.rain()),
-            stillness: if self.knows_how(Perk::LazyBeans) { 0.5 } else { 1.0 } * (1.0 - self.rain()),
-            spoiling: 1.0 - self.stat(Stat::Fresh).min(0.9),
+        let sky = self.sky();
+        let air = Air {
+            sun: (1.0 + self.stat(Stat::Sun)) * (1.0 - sky.rain) * (1.0 - 0.45 * sky.cloud) * (1.0 - 0.4 * sky.fog) * (1.0 + 0.7 * sky.heat + 0.4 * sky.wind),
+            stillness: if self.knows_how(Perk::LazyBeans) { 0.5 } else { 1.0 } * (1.0 - sky.rain) * (1.0 - 0.75 * sky.wind),
+            spoiling: (1.0 - self.stat(Stat::Fresh).min(0.9)) * (1.0 + 0.5 * sky.heat),
         };
         for bed in &mut self.beds {
             if rake && bed.wants_turning() {
                 bed.turn();
             }
-            bed.dry(hours, weather);
+            bed.dry(hours, air);
         }
     }
 
@@ -590,6 +607,7 @@ impl Game {
         }
         self.gathered.clear();
         self.touched.clear();
+        self.boons.clear();
         self.bather.wake();
         self.visited.clear();
         if self.board.len() < BOARD {
@@ -615,7 +633,7 @@ impl Game {
     }
 
     pub fn is_lying_there(&self, place: usize, material: Material) -> bool {
-        (self.knows_how(Perk::EverySeason) || material.turns_up(place, self.day, self.stat(Stat::Finds))) && !self.gathered.contains(&place)
+        (self.knows_how(Perk::EverySeason) || self.blows_in(material) || material.turns_up(place, self.day, self.stat(Stat::Finds))) && !self.gathered.contains(&place)
     }
 
     pub fn gather(&mut self, place: usize, material: Material) -> u32 {
@@ -694,6 +712,7 @@ impl Game {
         }
         let (cups, left) = self.kiln.open();
         self.cupboard.extend(&cups);
+        cups.iter().for_each(|cup| _ = self.skills.first(&cup.memory(), 8.0));
         left.into_iter().for_each(|(material, amount)| self.add_materials(material, amount));
         (cups, left.to_vec())
     }
@@ -1001,7 +1020,7 @@ impl Game {
         let (drink, score) = cup.name();
         let score = self.practise(Skill::Brewing, 5.0, 16.0, score);
         if drink != Drink::House {
-            self.skills.first(drink.name(), 40.0);
+            self.skills.first(&drink.memory(), 40.0);
         }
         let charge = brewed.charge;
         let coffee = Coffee { drink, variety: charge.variety, roast: charge.roast(), beans: charge.quality, shot: score, art: cup.art.0, heat: cup.heat() };

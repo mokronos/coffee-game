@@ -8,7 +8,7 @@ use bevy::{
 };
 use serde::Deserialize;
 
-use crate::player::Player;
+use crate::{player::Player, weather::Air};
 
 /// Plants up to this height give way to legs.
 const LOW: f32 = 34.0;
@@ -25,6 +25,8 @@ struct SheetFile {
     density: u32,
     frames: u32,
     tags: HashMap<String, Span>,
+    /// Which layers of the wardrobe it is painted from.
+    worn: Option<String>,
 }
 
 struct Sheet {
@@ -51,6 +53,14 @@ pub struct Animation {
 impl Animation {
     pub fn tag(&self) -> &'static str {
         self.tag
+    }
+
+    /// Goes on with the pictures of another sheet.
+    pub fn change(&mut self, sheets: &Sheets, sheet: &'static str, sprite: &mut Sprite) {
+        if self.sheet != sheet {
+            (self.sheet, self.span) = (sheet, None);
+            *sprite = Sprite { color: sprite.color, ..sheets.still(sheet, 0) };
+        }
     }
 
     pub fn play(&mut self, tag: &'static str) {
@@ -83,12 +93,12 @@ pub fn picture(assets: &AssetServer, path: impl Into<String>) -> Handle<Image> {
     assets.load_builder().with_settings(|settings: &mut ImageLoaderSettings| settings.asset_usage = RenderAssetUsages::RENDER_WORLD).load(path.into())
 }
 
-fn load(mut commands: Commands, assets: Res<AssetServer>, mut layouts: ResMut<Assets<TextureAtlasLayout>>) {
+fn load(mut commands: Commands, assets: Res<AssetServer>, images: Res<Assets<Image>>, mut layouts: ResMut<Assets<TextureAtlasLayout>>) {
     let files: HashMap<String, SheetFile> = serde_json::from_str(include_str!("../assets/sheets.json")).expect("generated sheets are valid");
     let sheets = files.into_iter().map(|(name, file)| {
         let size = UVec2::new(file.width, file.height);
         let sheet = Sheet {
-            image: picture(&assets, format!("{name}.png")),
+            image: if file.worn.is_some() { images.reserve_handle() } else { picture(&assets, format!("{name}.png")) },
             layout: layouts.add(TextureAtlasLayout::from_grid(size * file.density, file.frames, 1, None, None)),
             size: size.as_vec2(),
             tags: file.tags,
@@ -119,6 +129,12 @@ impl Sheets {
         TextureAtlas { layout: self.0[sheet].layout.clone(), index: self.0[sheet].tags[tag].0 }
     }
 
+    /// The frame of a tag that shows after some time.
+    pub fn frame(&self, sheet: &str, tag: &str, seconds: f32) -> usize {
+        let (from, to, millis) = self.0[sheet].tags[tag];
+        from + (seconds * 1000.0 / millis as f32) as usize % (to - from + 1)
+    }
+
     /// A single frame, centred on its transform.
     pub fn still(&self, sheet: &str, index: usize) -> Sprite {
         let sheet = &self.0[sheet];
@@ -142,16 +158,16 @@ impl Sheets {
 }
 
 /// How hard it blows somewhere, from 0 to 1. Gusts wander across the valley from the west.
-fn gust(at: Vec2, seconds: f32) -> f32 {
+fn gust(at: Vec2, seconds: f32, wind: f32) -> f32 {
     let along = at.x * 0.007 - at.y * 0.0025;
     let near = 0.5 + 0.5 * (along - seconds * 0.5).sin();
     let far = 0.5 + 0.5 * (along * 0.37 - seconds * 0.21 + 1.3).sin();
-    near * far
+    near * far * (0.75 + 0.9 * wind) + 0.45 * wind
 }
 
 /// How far a plant bends, from 0 for left to 1 for right. Tall ones answer slowly.
-fn bend(at: Vec2, height: f32, phase: f32, seconds: f32) -> f32 {
-    let gust = gust(at, seconds);
+fn bend(at: Vec2, height: f32, phase: f32, seconds: f32, wind: f32) -> f32 {
+    let gust = gust(at, seconds, wind);
     let own = seconds * 13.0 / height.sqrt() * (0.85 + 0.3 * (phase * 7.0).fract()) + phase * 5.0;
     0.42 + 0.32 * gust + (0.06 + 0.17 * gust) * (own.sin() + 0.35 * (own * 2.3).sin())
 }
@@ -166,7 +182,7 @@ fn brush(at: Vec2, height: f32, walker: Vec2) -> f32 {
 }
 
 /// Only what is in sight moves. The map holds thousands of plants.
-pub fn animate(player: Single<&Player>, time: Res<Time>, clock: Res<Time<Real>>, sheets: Res<Sheets>, mut query: Query<(&mut Animation, &mut Sprite, &GlobalTransform, &ViewVisibility)>) {
+pub fn animate(player: Single<&Player>, air: Res<Air>, time: Res<Time>, clock: Res<Time<Real>>, sheets: Res<Sheets>, mut query: Query<(&mut Animation, &mut Sprite, &GlobalTransform, &ViewVisibility)>) {
     for (mut animation, mut sprite, transform, seen) in &mut query {
         if !seen.get() {
             continue;
@@ -178,7 +194,7 @@ pub fn animate(player: Single<&Player>, time: Res<Time>, clock: Res<Time<Real>>,
             Some(frame) => (from + frame).min(to),
             None if millis == 0 => {
                 let (at, height) = (transform.translation().truncate(), sheets.0[sheet].size.y);
-                let bend = bend(at, height, animation.elapsed, clock.elapsed_secs()) + 0.7 * brush(at, height, player.at * Vec2::new(1.0, -1.0));
+                let bend = bend(at, height, animation.elapsed, clock.elapsed_secs(), air.sky.wind) + 0.7 * brush(at, height, player.at * Vec2::new(1.0, -1.0));
                 from + (bend.clamp(0.0, 1.0) * (to - from) as f32).round() as usize
             }
             None => {

@@ -8,7 +8,7 @@
     "w": 88,
     "h": 92
    },
-   "duration": 167
+   "duration": 1000
   },
   {
    "filename": "crystal 1.aseprite",
@@ -18,7 +18,7 @@
     "w": 88,
     "h": 92
    },
-   "duration": 167
+   "duration": 1000
   },
   {
    "filename": "crystal 2.aseprite",
@@ -28,7 +28,7 @@
     "w": 88,
     "h": 92
    },
-   "duration": 167
+   "duration": 1000
   },
   {
    "filename": "crystal 3.aseprite",
@@ -38,61 +38,21 @@
     "w": 88,
     "h": 92
    },
-   "duration": 167
-  },
-  {
-   "filename": "crystal 4.aseprite",
-   "frame": {
-    "x": 352,
-    "y": 0,
-    "w": 88,
-    "h": 92
-   },
-   "duration": 167
-  },
-  {
-   "filename": "crystal 5.aseprite",
-   "frame": {
-    "x": 440,
-    "y": 0,
-    "w": 88,
-    "h": 92
-   },
-   "duration": 167
-  },
-  {
-   "filename": "crystal 6.aseprite",
-   "frame": {
-    "x": 528,
-    "y": 0,
-    "w": 88,
-    "h": 92
-   },
-   "duration": 167
-  },
-  {
-   "filename": "crystal 7.aseprite",
-   "frame": {
-    "x": 616,
-    "y": 0,
-    "w": 88,
-    "h": 92
-   },
-   "duration": 167
+   "duration": 1000
   }
  ],
  "meta": {
   "image": "crystal.png",
   "size": {
-   "w": 704,
+   "w": 352,
    "h": 92
   },
   "scale": "2",
   "frameTags": [
    {
-    "name": "glint",
+    "name": "ore",
     "from": 0,
-    "to": 7,
+    "to": 3,
     "direction": "forward"
    }
   ]

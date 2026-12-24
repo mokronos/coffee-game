@@ -1,5 +1,5 @@
 //! A scripted player for checking the game without a person:
-//! `COFFEE_DEMO=<folder> COFFEE_PART=<tour|farm|wild|beans|cafe|bench|pots|boiled|iced|screens|world|craft|gadgets|story|paper|festival|areas|growth|belts|pack|forge|hard|touch|solid|solid_too|fire|water|rain|melt|old|soak|speed> cargo dev` plays one part with real key presses,
+//! `COFFEE_DEMO=<folder> COFFEE_PART=<tour|farm|wild|beans|cafe|bench|pots|boiled|iced|screens|world|craft|gadgets|story|paper|festival|areas|growth|belts|pack|forge|hard|touch|solid|solid_too|fire|water|rain|rough|mild|stash|labour|useful|saves|falls|melt|old|soak|speed> cargo dev` plays one part with real key presses,
 //! saves screenshots, reports text that reaches out of its box, logs frame rate and memory, and quits. Its save lives in the same folder, so use an empty one for each run.
 
 use std::collections::{HashSet, VecDeque};
@@ -47,7 +47,10 @@ use crate::{
 };
 
 mod film;
+mod house;
+mod labour;
 mod solid;
+mod weather;
 
 /// Runs every frame with the seconds since it started, until it returns true.
 type Step = Box<dyn FnMut(&mut World, f32) -> bool + Send + Sync>;
@@ -84,6 +87,7 @@ pub fn plugin(app: &mut App) {
         "boiled" => boiled(),
         "iced" => iced(),
         "screens" => screens(),
+        "trees" => trees(),
         "world" => world_part(),
         "craft" => craft(),
         "gadgets" => gadgets(),
@@ -103,7 +107,16 @@ pub fn plugin(app: &mut App) {
         "fire" => fire(),
         "water" => water(),
         "rain" => rain(),
+        "rough" => weather::rough(),
+        "mild" => weather::mild(),
+        "stash" => weather::stash(),
+        "labour" => labour::labour(),
+        "useful" => labour::useful(),
         "melt" => melt(),
+        "saves" => saves(),
+        "falls" => falls(),
+        "house" => house::house(),
+        "looks" => house::looks(),
         "old" => old(),
         "soak" => soak(),
         "speed" => speed(),
@@ -267,6 +280,15 @@ fn walk(kind: SpotKind, index: usize) -> Step {
     })
 }
 
+/// Through all pages of what somebody says.
+fn read() -> Step {
+    Box::new(|world, t| {
+        let over = *world.resource::<State<Mode>>().get() == Mode::World;
+        key(world, Control::Use, !over && t % 0.15 < 0.06);
+        over
+    })
+}
+
 /// Points at a node of the tree on screen.
 fn choose(id: u16) -> Step {
     act(move |world| world.resource_mut::<Eye>().choose(id))
@@ -286,30 +308,100 @@ fn check(what: &'static str, holds: impl Fn(&Play) -> bool + Send + Sync + 'stat
     })
 }
 
-/// From the title through the skipped intro, as somebody who knows everything already.
+/// Takes the look that is offered.
+fn thats_me() -> Vec<Step> {
+    vec![until(Mode::Mirror), wait(0.2), tap(Control::Up), wait(0.05), tap(Control::Use), until(Mode::Story)]
+}
+
+/// Nothing has to be explained any more.
+fn know_all() -> Step {
+    act(|w| {
+        let mut play = w.resource_mut::<Play>();
+        let finds = Material::ALL.map(Material::id);
+        ["cherry", "unripe", "washed", "green", "roasted", "cup", "furniture", "seed", "points", "pack"].into_iter().chain(finds).for_each(|thing| play.learn(thing));
+    })
+}
+
+/// Skips the intro of a new game, as somebody who knows everything already.
+fn begin() -> Vec<Step> {
+    let mut steps = thats_me();
+    steps.extend([
+        know_all(),
+        wait(0.3), tap(Control::Back), until(Mode::World), wait(0.2),
+    ]);
+    steps
+}
+
 fn start() -> Vec<Step> {
-    vec![
-        until(Mode::Title),
-        act(|w| {
-            let mut play = w.resource_mut::<Play>();
-            let finds = Material::ALL.map(Material::id);
-            ["cherry", "unripe", "washed", "green", "roasted", "cup", "furniture", "seed", "points", "pack"].into_iter().chain(finds).for_each(|thing| play.learn(thing));
-        }),
-        wait(0.4), tap(Control::Use), until(Mode::Story), wait(0.3), tap(Control::Back), until(Mode::World), wait(0.2),
-    ]
+    [until(Mode::Title), wait(0.4), tap(Control::Use)].into_iter().chain(begin()).collect()
 }
 
 fn after_start(steps: Vec<Step>) -> Vec<Step> {
     start().into_iter().chain(steps).collect()
 }
 
+/// A place in the falling water.
+const FALL: (f32, f32) = (1953.0, 384.0);
+
+/// Its top and its foot.
+fn waterfall(world: &World) -> (Vec2, Vec2) {
+    let grid = &world.resource::<Valley>().grid;
+    let foot = Vec2::from(grid.below_fall(FALL).expect("the waterfall is there"));
+    (Vec2::from(FALL), foot)
+}
+
+/// Down the waterfall, which nobody gets up again.
+fn falls() -> Vec<Step> {
+    use Control::*;
+    let brink = || act(|w| {
+        let (top, _) = waterfall(w);
+        put(w, top - Vec2::Y * 34.0);
+        w.query::<&mut Player>().single_mut(w).expect("there is a player").in_water = true;
+    });
+    let below = |what: &'static str| act(move |w| {
+        let (_, foot) = waterfall(w);
+        let at = player(w, |p| p.at);
+        if at.y > foot.y { info!("demo check passed: {what}") } else { error!("demo check FAILED: {what}, {at} is above {foot}") }
+    });
+    after_start(vec![
+        hour(11.0), brink(), wait(0.3), shot("falls_brink"), act(|w| key(w, Down, true)), wait(0.9), shot("falls_over"), wait(0.35), shot("falls_foot"), wait(1.2), act(|w| key(w, Down, false)), below("down the waterfall"), shot("falls_below"),
+        hold(Up, 5.0), shot("falls_up"), below("nobody swims up"), hold(Sprint, 0.1), brink(), wait(0.2), carry(&[Material::Wood]), tap(Remove), wait(9.0),
+        act(|w| {
+            let (_, foot) = waterfall(w);
+            let things: Vec<f32> = w.resource::<Play>().loose.iter().map(|l| l.y).collect();
+            if things.iter().any(|y| *y > foot.y) { info!("demo check passed: a log goes over") } else { error!("demo check FAILED: a log goes over, {things:?} and {foot}") }
+        }), shot("falls_log"),
+    ])
+}
+
+/// Two games next to each other, and what is on the disk without anybody saving.
+fn saves() -> Vec<Step> {
+    use Control::*;
+    let coins = |amount: u32| act(move |w| w.resource_mut::<Play>().coins = amount);
+    let title = || vec![tap(Back), until(Mode::Paused), wait(0.2), tap(Down), tap(Down), tap(Down), tap(Use), until(Mode::Title), wait(0.4)];
+    let place = |slot: usize| act(move |w| {
+        let current = w.resource::<crate::save::Saves>().current;
+        if current == slot { info!("demo check passed: slot {slot} is played") } else { error!("demo check FAILED: slot {slot} is played, not {current}") }
+    });
+    let mut steps = after_start(vec![wait(1.5), shot("saves_first"), tap(Journal), until(Mode::Notebook), wait(0.4), shot("saves_discoveries"), tap(Back), until(Mode::World), coins(77), wait(16.0), wait(15.0),
+        check("it saves itself", |_| crate::save::load(0).is_some_and(|game| game.coins == 77)), coins(88), jump(SpotKind::Forge, 0), wait(0.3)]);
+    steps.extend(title());
+    steps.extend([tap(Down), tap(Use)]);
+    steps.extend(begin());
+    steps.extend([wait(0.6), shot("saves_second"), place(1), check("a new game starts from nothing", |p| p.coins < 77), see("a new game starts at home", |p| p.at.distance(Vec2::new(330.0, 660.0)) < 40.0)]);
+    steps.extend(title());
+    steps.extend([tap(Down), tap(Down), tap(Use), wait(0.3), shot("saves_slots"), tap(Up), wait(0.1), tap(Use), until(Mode::World), wait(0.4), place(0), check("the first game is still there", |p| p.coins == 88), coins(99), wait(0.1)]);
+    steps
+}
+
 fn story() -> Vec<Step> {
     use Control::*;
-    let mut steps = vec![until(Mode::Title), wait(1.5), shot("story_title"), tap(Down), tap(Use), wait(0.4), shot("story_settings"), tap(Back), wait(0.3), tap(Use), until(Mode::Story)];
+    let mut steps = vec![until(Mode::Title), wait(1.5), shot("story_title"), tap(Down), tap(Use), wait(0.4), shot("story_settings"), tap(Back), wait(0.3), tap(Use)];
+    steps.extend(thats_me());
     for name in ["story_1", "story_2", "story_3", "story_4", "story_5", "story_6"] {
         steps.extend([wait(1.0), shot(name), tap(Use)]);
     }
-    steps.extend([until(Mode::Talk), wait(0.6), shot("story_note"), tap(Use), until(Mode::World), wait(3.0), shot("story_world")]);
+    steps.extend([until(Mode::Talk), wait(0.6), shot("story_note"), tap(Use), until(Mode::World), wait(3.0), shot("story_world"), tap(Journal), until(Mode::Notebook), wait(0.4), shot("story_discoveries"), tap(Left), wait(0.3), shot("story_you")]);
     steps
 }
 
@@ -322,10 +414,10 @@ fn paper() -> Vec<Step> {
             VILLAGERS.iter().for_each(|v| play.befriend(v.id, 90));
         }),
         tap(Journal), until(Mode::Notebook), wait(0.4), shot("notebook_1"), tap(Right), wait(0.3), shot("notebook_2"), tap(Right), wait(0.3), shot("notebook_3"), tap(Right), wait(0.3), shot("notebook_4"),
-        tap(Right), wait(0.3), shot("notebook_5"), tap(Right), wait(0.3), shot("notebook_6"), tap(Right), wait(0.3), shot("notebook_7"), tap(Right), wait(0.3), shot("notebook_8"), tap(Back), until(Mode::World), wait(0.3), tap(Map), until(Mode::Chart), wait(0.4), shot("story_map"), tap(Map), until(Mode::World), wait(0.3),
+        tap(Right), wait(0.3), shot("notebook_5"), tap(Right), wait(0.3), shot("notebook_6"), tap(Right), wait(0.3), shot("notebook_7"), tap(Right), wait(0.3), shot("notebook_8"), tap(Right), wait(0.3), shot("notebook_9"), tap(Back), until(Mode::World), wait(0.3), tap(Map), until(Mode::Chart), wait(0.4), shot("story_map"), tap(Map), until(Mode::World), wait(0.3),
         jump(SpotKind::Board, 0), wait(0.8), tap(Use), until(Mode::Board), wait(0.4), shot("story_board"), tap(Use), wait(0.4), check("a favour was done", |p| p.coins > 20), tap(Back), until(Mode::World),
         wait(0.2), tap(Back), until(Mode::Paused), wait(0.4), shot("story_pause"), tap(Use), until(Mode::World),
-        jump(SpotKind::Home, 0), wait(0.4), tap(Use), until(Mode::Talk), check("nobody sleeps in the morning", |p| p.day == 1), wait(0.5), tap(Use), until(Mode::World),
+        jump(SpotKind::WaterBed, 0), wait(0.4), tap(Use), wait(2.0), check("nobody sleeps in the morning", |p| p.day == 1), hold(Down, 0.5),
         jump(SpotKind::Bench, 0), wait(0.4), tap(Use), wait(3.0), shot("story_rest"), check("time flies on a bench", |p| p.hour > 6.35), hold(Down, 0.5), wait(0.3), shot("story_up"),
     ])
 }
@@ -343,8 +435,7 @@ fn enjoy(thing: Thing, n: usize, beside: f32, before: &'static str, during: &'st
     use Control::*;
     let offered = act(move |world| {
         let action = world.resource::<Offer>().action;
-        let map = world.resource::<Valley>();
-        if matches!(action, Some(Action::Touch(i)) if map.things[i].thing == thing) {
+        if matches!(action, Some(Action::Touch(_, near)) if near == thing) {
             info!("demo check passed: {thing:?} can be touched");
         } else {
             error!("demo check FAILED: {thing:?} can be touched, but {action:?}");
@@ -363,9 +454,9 @@ fn touch() -> Vec<Step> {
     for (thing, n, beside, before, during) in [
         (Thing::Stump, 0, 0.0, "stump_a", "stump_b"), (Thing::Log, 1, 6.0, "log_a", "log_b"), (Thing::GiantLog, 0, 10.0, "giant_a", "giant_b"), (Thing::Boulder, 3, 0.0, "boulder_a", "boulder_b"),
         (Thing::Slab, 2, 0.0, "slab_a", "slab_b"), (Thing::Swing, 0, 0.0, "swing_a", "swing_b"), (Thing::Hammock, 0, 0.0, "hammock_a", "hammock_b"), (Thing::Tent, 0, 0.0, "tent_a", "tent_b"),
-        (Thing::Tree, 5, 0.0, "tree_a", "tree_b"), (Thing::Tree, 200, 0.0, "tree2_a", "tree2_b"), (Thing::Blossom, 6, 0.0, "blossom_a", "blossom_b"), (Thing::Sign, 2, 0.0, "sign_a", "sign_b"), (Thing::Barrel, 2, 0.0, "barrel_a", "barrel_b"),
+        (Thing::Tree, 5, 0.0, "tree_a", "tree_b"), (Thing::Tree, 200, 0.0, "tree2_a", "tree2_b"), (Thing::Blossom, 6, 0.0, "blossom_a", "blossom_b"), (Thing::Sign, 2, 0.0, "sign_a", "sign_b"),
         (Thing::Picnic, 0, 0.0, "picnic_a", "picnic_b"), (Thing::Hay, 0, 0.0, "hay_a", "hay_b"), (Thing::Fountain, 0, 0.0, "fountain_a", "fountain_b"), (Thing::Minecart, 0, 0.0, "minecart_a", "minecart_b"),
-        (Thing::Crate, 2, 0.0, "crate_a", "crate_b"), (Thing::Cart, 0, 0.0, "cart_a", "cart_b"),
+        (Thing::Cart, 0, 0.0, "cart_a", "cart_b"),
     ] {
         steps.extend(enjoy(thing, n, beside, before, during));
     }
@@ -456,7 +547,7 @@ fn rain() -> Vec<Step> {
     after_start(vec![
         act(|w| {
             let mut play = w.resource_mut::<Play>();
-            let hours = |day| (0..80).map(move |i| 8.0 + i as f32 * 0.1).find(move |&h| coffee_sim::rain::rain(day, h) > 0.75);
+            let hours = |day| (0..80).map(move |i| 8.0 + i as f32 * 0.1).find(move |&h| coffee_sim::weather::sky(day, h).rain > 0.75);
             let (day, hour) = (3..200).find_map(|day| Some((day, hours(day)?))).expect("it rains on some day");
             (play.day, play.hour) = (day, hour);
             play.cup = Some(Coffee { drink: Drink::Latte, variety: Variety::Valley, roast: RoastLevel::Medium, beans: 0.8, shot: 0.8, art: coffee_sim::latte::Star::Gold, heat: Coffee::fresh() });
@@ -635,7 +726,7 @@ fn growth() -> Vec<Step> {
     let mut steps = after_start(vec![
         hour(9.0), wait(0.6), check("no points at first", |p| p.skills.points(Which::Great) == 0), jump(SpotKind::Market, 0), wait(1.6), shot("growth_visit"),
         act(|w| _ = w.resource_mut::<Play>().practise(Skill::Picking, 40.0, 60.0, 1.0)), wait(0.35), shot("growth_level"), wait(1.2), shot("growth_level_2"),
-        tap(Skills), until(Mode::Skills), wait(0.8), shot("growth_away"), tap(Use), wait(0.2), check("the great tree only grows at the stones", |p| p.skills.taken(Which::Great).is_empty()),
+        tap(Skills), until(Mode::Skills), wait(0.8), shot("growth_away"), tap(Use), wait(0.2), check("the great tree grows anywhere", |p| p.skills.taken(Which::Great).len() == 1),
         tap(Turn), wait(0.1), tap(Turn), wait(0.5), shot("growth_sapling"), tap(Use), wait(0.25), shot("growth_runs"), wait(0.8), shot("growth_sapling_1"), check("a small tree grows anywhere", |p| p.skills.taken(Which::Of(Skill::Picking)).len() == 1),
         act(|w| {
             let mut play = w.resource_mut::<Play>();
@@ -757,6 +848,8 @@ fn speed() -> Vec<Step> {
         steps.extend([hour(at), jump(kind, 0)]);
         steps.extend(clocked(name));
     }
+    steps.extend([weather::storm(), jump(SpotKind::Tree, 0)]);
+    steps.extend(clocked("speed_storm"));
     steps.extend([
         tap(Control::Skills), until(Mode::Skills),
     ]);
@@ -798,7 +891,7 @@ fn swing(job: Job, late: Option<f32>, blows: usize) -> Step {
     Box::new(move |world, t| {
         let tools = world.resource::<Tools>();
         let (free, glints, gone) = (tools.is_free(), tools.glints(), tools.block(job).is_none() && t > 0.3);
-        if gone || struck == blows && free || t > 14.0 {
+        if gone || struck == blows && free || t > 18.0 {
             key(world, Use, false);
             return true;
         }
@@ -1020,7 +1113,7 @@ fn beans() -> Vec<Step> {
             play.add_materials(Material::Wood, 9);
         }),
         jump(SpotKind::Wash, 0), wait(0.5), tap(Use), until(Mode::Wash), wait(1.0), shot("beans_wash_open"), mill(9.0), shot("beans_wash"),
-        mill(8.0), shot("beans_wash_later"), mill(8.0), shot("beans_wash_late"), mill(LIMIT_SECONDS - 1.0),
+        mill(8.0), shot("beans_wash_later"), mill(8.0), shot("beans_wash_late"), mill(LIMIT_SECONDS - 1.0), mill(LIMIT_SECONDS - 1.0),
         wait(1.5), shot("beans_wash_done"), tap(Use), until(Mode::World), check("the beans are washed", |p| p.pantry.count(|f| f == Form::Washed) >= 8),
         jump(SpotKind::Bed, 0), wait(0.4), tap(Use), wait(0.9), shot("beans_bed"), check("the bed is full", |p| p.beds[0].beans.is_some()),
         act(|w| w.resource_mut::<Play>().pass(1.8)), wait(0.3), tap(Use), wait(0.45), shot("beans_rake"), wait(0.4), check("the beans were turned", |p| p.beds[0].still_hours < 0.5),
@@ -1198,7 +1291,7 @@ fn pots() -> Vec<Step> {
     also(vec![until(Mode::Toss), hold(Space, 2.0), shot("bench_toss"), hold(Space, 2.0), wait(0.8), hold(Space, 4.0), wait(0.8), hold(Space, 4.0), wait(0.8), hold(Space, 4.0), wait(0.8)]);
     also(take());
     also(finish(Drink::PulledCoffee, "bench_pulled"));
-    also(vec![tap(Journal), until(Mode::Notebook), wait(0.4), shot("bench_notebook"), tap(Down), tap(Down), tap(Down), tap(Down), tap(Down), tap(Down), wait(0.3), shot("bench_notebook_2"), tap(Back), until(Mode::World)]);
+    also(vec![tap(Journal), until(Mode::Notebook), wait(0.4), tap(Right), wait(0.3), shot("bench_notebook"), tap(Down), tap(Down), tap(Down), tap(Down), tap(Down), tap(Down), wait(0.3), shot("bench_notebook_2"), tap(Back), until(Mode::World)]);
     steps
 }
 
@@ -1278,13 +1371,14 @@ fn iced() -> Vec<Step> {
 /// Every menu and page with as much in it as there can be.
 fn screens() -> Vec<Step> {
     use Control::*;
-    let mut steps = vec![until(Mode::Title), wait(0.6), tap(Down), tap(Use), wait(0.2), shot("screens_settings"), tap(Back), wait(0.1), tap(Down), tap(Down), tap(Use), wait(0.2), shot("screens_keys"), tap(Back), wait(0.2)];
+    let asked = || std::env::var("COFFEE_LANGUAGE").expect("demo.sh sets it");
+    let mut steps = vec![until(Mode::Title), wait(0.6), act(move |_| assert_eq!(coffee_text::spoken(), asked())), tap(Down), tap(Use), wait(0.2), shot("screens_settings"), tap(Down), wait(0.2), tap(Down), wait(0.2), tap(Down), wait(0.2), tap(Down), wait(0.2), tap(Right), wait(0.2), shot("screens_other_language"), act(move |_| assert_ne!(coffee_text::spoken(), asked())), tap(Left), wait(0.1), tap(Back), wait(0.1), tap(Down), tap(Down), tap(Use), wait(0.2), shot("screens_keys"), tap(Back), wait(0.2)];
     steps.extend(start());
     let mut also = |more: Vec<Step>| steps.extend(more);
     let down = |times: usize| (0..times).flat_map(|_| [tap(Down), wait(0.07)]).collect::<Vec<_>>();
     also(vec![
         tap(Back), until(Mode::Paused), wait(0.2), tap(Down), tap(Down), tap(Use), wait(0.2), shot("screens_pause_keys"), tap(Back), wait(0.1), tap(Down), tap(Use), wait(0.2), shot("screens_pause_settings"), tap(Back), wait(0.1),
-        tap(Down), tap(Down), tap(Down), tap(Use), until(Mode::Title), wait(0.3), tap(Down), tap(Use), wait(0.2), shot("screens_start_over"), tap(Back), wait(0.2), tap(Use), until(Mode::World),
+        tap(Down), tap(Down), tap(Down), tap(Use), until(Mode::Title), wait(0.3), tap(Down), tap(Down), tap(Use), wait(0.2), shot("screens_slots"), tap(Remove), wait(0.2), shot("screens_put_away"), tap(Back), wait(0.1), tap(Back), wait(0.2), tap(Use), until(Mode::World),
         // The market while there is still everything to buy.
         act(|w| {
             let mut play = w.resource_mut::<Play>();
@@ -1317,7 +1411,9 @@ fn screens() -> Vec<Step> {
         }
         RECIPES.iter().for_each(|r| _ = play.made.insert(r.drink, Best { score: 0.7, cup }));
         w.resource_mut::<Bench>().cup = cup;
-    }), tap(Journal), until(Mode::Notebook), wait(0.2)]);
+    }), tap(Journal), until(Mode::Notebook), wait(0.2), shot("screens_discoveries")]);
+    also((0..12).flat_map(|_| [tap(Down), wait(0.15)]).collect());
+    also(vec![shot("screens_discoveries_2"), tap(Right), wait(0.2)]);
     also(down(5));
     also(vec![shot("screens_recipes")]);
     also(down(RECIPES.len() - 5));
@@ -1326,7 +1422,14 @@ fn screens() -> Vec<Step> {
     also(vec![at_tool(Tool::Cup), wait(0.3), shot("screens_cup"), at_tool(Tool::Board), wait(0.2)]);
     also((0..RECIPES.len()).flat_map(|_| [tap(Swap), wait(0.1)]).collect());
     also(vec![shot("screens_page"), tap(Back), until(Mode::World)]);
-    // Every node of every tree, and the longest list of bonuses.
+    steps
+}
+
+/// Every node of every tree, the longest list of bonuses, and what comes with each recipe.
+fn trees() -> Vec<Step> {
+    use Control::*;
+    let mut steps = start();
+    let mut also = |more: Vec<Step>| steps.extend(more);
     also(vec![jump(SpotKind::Stones, 0), wait(0.3), act(|w| {
         let mut play = w.resource_mut::<Play>();
         Skill::ALL.into_iter().for_each(|s| _ = play.practise(s, 4000.0, 4000.0, 1.0));
@@ -1335,8 +1438,8 @@ fn screens() -> Vec<Step> {
             (0..which.tree().nodes.len()).cycle().take(40).for_each(|i| _ = play.skills.take(which, i));
         }
     }), wait(1.0), tap(Skills), until(Mode::Skills), wait(0.4)]);
-    for (branch, name) in [(0, "screens_tree_1"), (1, "screens_tree_2"), (2, "screens_tree_3"), (3, "screens_tree_4"), (4, "screens_tree_5"), (5, "screens_tree_6")] {
-        for slot in [16, 26, 36, 40, 50, 70] {
+    for (branch, name) in [(0, "trees_tree_1"), (1, "trees_tree_2"), (2, "trees_tree_3"), (3, "trees_tree_4"), (4, "trees_tree_5"), (5, "trees_tree_6")] {
+        for slot in [16, 26, 36, 40, 50, 70].into_iter().chain((branch == 3).then_some(80)) {
             also(vec![choose(branch * 100 + slot), wait(0.12)]);
         }
         also(vec![choose(branch * 100 + 40), wait(0.5), shot(name)]);
@@ -1345,22 +1448,22 @@ fn screens() -> Vec<Step> {
         let mut play = w.resource_mut::<Play>();
         let nodes = Which::Great.tree().nodes.len();
         (0..nodes).cycle().take(nodes * 12).for_each(|i| _ = play.skills.take(Which::Great, i));
-    }), tap(Back), until(Mode::World), tap(Skills), until(Mode::Skills), wait(0.2), tap(Swap), wait(0.4), shot("screens_tree_half"), tap(Swap), wait(0.4), shot("screens_tree_full"), tap(Color), wait(0.3), shot("screens_bonuses"), tap(Color)]);
+    }), tap(Back), until(Mode::World), tap(Skills), until(Mode::Skills), wait(0.2), tap(Swap), wait(0.4), shot("trees_tree_half"), tap(Swap), wait(0.4), shot("trees_tree_full"), tap(Color), wait(0.3), shot("trees_bonuses"), tap(Color)]);
     also(Skill::ALL.into_iter().flat_map(|_| [tap(Turn), wait(0.15)]).collect());
-    also(vec![shot("screens_sapling"), tap(Back), until(Mode::World)]);
-    for (i, recipe) in RECIPES.iter().enumerate() {
+    also(vec![shot("trees_sapling"), tap(Back), until(Mode::World)]);
+    for (i, recipe) in RECIPES.iter().filter(|r| matches!(r.source, coffee_sim::recipes::Source::Friend(..) | coffee_sim::recipes::Source::Traveller)).enumerate() {
         let villager = &VILLAGERS[i % VILLAGERS.len()];
         also(vec![
             act(move |w| {
-                w.insert_resource(Talk { face: Face::Person(face_of(villager.id)), name: villager.name.into(), role: villager.role.into(), hearts: Some(3), page: Some((recipe, 1)), text: recipe.told.into() });
+                w.insert_resource(Talk { face: Face::Person(face_of(villager.id)), name: villager.name().into(), role: villager.role().into(), hearts: Some(3), page: Some((recipe, 1)), text: recipe.told().into() });
                 w.resource_mut::<NextState<Mode>>().set(Mode::Talk);
             }),
             until(Mode::Talk), wait(0.25),
         ]);
         if i == 6 {
-            also(vec![shot("screens_told")]);
+            also(vec![shot("trees_told")]);
         }
-        also(vec![tap(Use), until(Mode::World)]);
+        also(vec![read()]);
     }
     steps
 }
@@ -1436,8 +1539,8 @@ fn cafe() -> Vec<Step> {
         wait(0.5), hold(Right, 0.4), shot("cafe_carry"),
         meet(|p| p == Phase::Waiting, Vec2::new(0.0, 16.0)), wait(1.0), tap(Use), wait(0.6), shot("cafe_serve"), check("the guest paid", |p| p.today.cups == 1 && p.coins > 25), wait(0.8),
         jump(SpotKind::Market, 0), wait(0.4), tap(Use), until(Mode::Market), wait(0.4), tap(Use), wait(0.2), shot("cafe_market"), check("milk was bought", |p| p.milk == 5), tap(Back),
-        until(Mode::World), hour(19.5), jump(SpotKind::Home, 0), wait(0.4), tap(Use), until(Mode::Night), wait(1.4), shot("cafe_night"), tap(Use), until(Mode::World), wait(0.5),
+        until(Mode::World), hour(19.5), jump(SpotKind::WaterBed, 0), wait(0.4), tap(Use), until(Mode::Night), wait(6.6), shot("cafe_night"), tap(Use), until(Mode::World), wait(0.5),
         check("a new day began", |p| p.day == 2 && p.hour < 7.0),
-        check("the save holds the new day", |p| crate::save::load().day == 2 && crate::save::load().coins == p.coins),
+        check("the save holds the new day", |p| crate::save::load(0).is_some_and(|saved| saved.day == 2 && saved.coins == p.coins)),
     ])
 }

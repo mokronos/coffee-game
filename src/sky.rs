@@ -11,6 +11,7 @@ use crate::{
     light::Moment,
     player::Player,
     sound::Sounds,
+    weather::Air,
     world::{GLOW_LAYER, Map, place},
 };
 
@@ -107,17 +108,19 @@ fn drift(time: Res<Time>, map: Res<Map>, mut drifting: Query<(&Drift, &mut Trans
     }
 }
 
-fn flutter(time: Res<Time>, play: Res<Play>, mut butterflies: Query<(&Flutter, &mut Transform, &mut Visibility)>) {
+fn flutter(time: Res<Time>, play: Res<Play>, air: Res<Air>, mut butterflies: Query<(&Flutter, &mut Transform, &mut Visibility)>) {
+    let sky = &air.sky;
+    let calm = play.is_daylight() && sky.rain.max(sky.thunder) < 0.15 && sky.wind.max(sky.fog) < 0.5;
     for (flutter, mut transform, mut visibility) in &mut butterflies {
         let t = time.elapsed_secs() * 0.5 + flutter.phase;
         let at = flutter.home + Vec2::new((t * 0.9).sin() * 38.0 + (t * 2.3).sin() * 9.0, (t * 0.7).cos() * 24.0);
         transform.translation = place(at) + Vec3::Y * (14.0 + (t * 5.0).sin() * 4.0);
-        visibility.set_if_neq(if play.is_daylight() && play.rain() < 0.15 { Visibility::Inherited } else { Visibility::Hidden });
+        visibility.set_if_neq(if calm { Visibility::Inherited } else { Visibility::Hidden });
     }
 }
 
-fn blink(time: Res<Time>, play: Res<Play>, moment: Res<Moment>, mut fireflies: Query<(&Firefly, &mut Transform, &mut Sprite, &mut Visibility)>) {
-    let night = (moment.0.unwrap_or(play.hour) - 19.0).clamp(0.0, 1.0);
+fn blink(time: Res<Time>, play: Res<Play>, air: Res<Air>, moment: Res<Moment>, mut fireflies: Query<(&Firefly, &mut Transform, &mut Sprite, &mut Visibility)>) {
+    let night = (moment.0.unwrap_or(play.hour) - 19.0).clamp(0.0, 1.0) * (1.0 - air.sky.rain.max(air.sky.wind)).max(0.0);
     for (fly, mut transform, mut sprite, mut visibility) in &mut fireflies {
         visibility.set_if_neq(if night > 0.0 { Visibility::Inherited } else { Visibility::Hidden });
         if night == 0.0 {

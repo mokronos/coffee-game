@@ -10,7 +10,7 @@ const INNER: Rect = Rect { min: Vec2::new(11.0, 17.0), max: Vec2::new(89.0, 119.
 
 pub fn card(parent: &mut ChildSpawnerCommands, ui: &Ui, recipe: &Recipe, pieces: u8, scale: f32) {
     let torn = recipe.pieces() > 1;
-    let look = if torn { 2 } else { matches!(recipe.page, Page::Words(_)) as usize * (recipe.name.len() % 2) };
+    let look = if torn { 2 } else { matches!(recipe.page, Page::Words) as usize * (recipe.icon.len() % 2) };
     parent.spawn(ui.picture("recipe_card", look, scale)).with_children(|card| {
         let paper = Node {
             position_type: PositionType::Absolute,
@@ -24,9 +24,10 @@ pub fn card(parent: &mut ChildSpawnerCommands, ui: &Ui, recipe: &Recipe, pieces:
             ..default()
         };
         card.spawn(paper).with_children(|paper| {
-            paper.spawn((ui.text(recipe.name, 8.4 * scale, RUST), TextLayout::justify(Justify::Center)));
+            paper.spawn((ui.text(recipe.name(), 8.4 * scale, RUST), TextLayout::justify(Justify::Center)));
             match recipe.page {
-                Page::Words(words) => {
+                Page::Words => {
+                    let words = recipe.words();
                     let parts: Vec<&str> = words.split(" | ").collect();
                     let shown: Vec<&str> = parts.iter().enumerate().map(|(i, part)| if torn && i as u8 >= pieces { "- - - - -" } else { part }).collect();
                     paper.spawn((ui.text(shown.join("\n\n"), 5.7 * scale, INK), Node { width: percent(100), ..default() }));

@@ -120,7 +120,7 @@ pub fn seed_icon(variety: Variety) -> String {
 }
 
 pub fn roast_icon(level: RoastLevel) -> String {
-    format!("{}_valley", level.name())
+    format!("{}_valley", level.id())
 }
 
 pub fn bean_icon(beans: &Beans) -> String {
@@ -129,7 +129,7 @@ pub fn bean_icon(beans: &Beans) -> String {
         Form::Unripe => "unripe",
         Form::Washed => "washed",
         Form::Green => "green",
-        Form::Roasted(level) => level.name(),
+        Form::Roasted(level) => level.id(),
     };
     format!("{form}_{}", variety_tag(beans.variety))
 }

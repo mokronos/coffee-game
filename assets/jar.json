@@ -1,0 +1,80 @@
+{
+ "frames": [
+  {
+   "filename": "jar 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 28,
+    "h": 30
+   },
+   "duration": 200
+  },
+  {
+   "filename": "jar 1.aseprite",
+   "frame": {
+    "x": 28,
+    "y": 0,
+    "w": 28,
+    "h": 30
+   },
+   "duration": 200
+  },
+  {
+   "filename": "jar 2.aseprite",
+   "frame": {
+    "x": 56,
+    "y": 0,
+    "w": 28,
+    "h": 30
+   },
+   "duration": 200
+  },
+  {
+   "filename": "jar 3.aseprite",
+   "frame": {
+    "x": 84,
+    "y": 0,
+    "w": 28,
+    "h": 30
+   },
+   "duration": 200
+  },
+  {
+   "filename": "jar 4.aseprite",
+   "frame": {
+    "x": 112,
+    "y": 0,
+    "w": 28,
+    "h": 30
+   },
+   "duration": 200
+  },
+  {
+   "filename": "jar 5.aseprite",
+   "frame": {
+    "x": 140,
+    "y": 0,
+    "w": 28,
+    "h": 30
+   },
+   "duration": 200
+  }
+ ],
+ "meta": {
+  "image": "jar.png",
+  "size": {
+   "w": 168,
+   "h": 30
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "glint",
+    "from": 0,
+    "to": 5,
+    "direction": "forward"
+   }
+  ]
+ }
+}

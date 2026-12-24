@@ -1,0 +1,378 @@
+{
+ "frames": [
+  {
+   "filename": "water_bed 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 167
+  },
+  {
+   "filename": "water_bed 1.aseprite",
+   "frame": {
+    "x": 92,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 167
+  },
+  {
+   "filename": "water_bed 2.aseprite",
+   "frame": {
+    "x": 184,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 167
+  },
+  {
+   "filename": "water_bed 3.aseprite",
+   "frame": {
+    "x": 276,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 167
+  },
+  {
+   "filename": "water_bed 4.aseprite",
+   "frame": {
+    "x": 368,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 167
+  },
+  {
+   "filename": "water_bed 5.aseprite",
+   "frame": {
+    "x": 460,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 167
+  },
+  {
+   "filename": "water_bed 6.aseprite",
+   "frame": {
+    "x": 552,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 167
+  },
+  {
+   "filename": "water_bed 7.aseprite",
+   "frame": {
+    "x": 644,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 167
+  },
+  {
+   "filename": "water_bed 8.aseprite",
+   "frame": {
+    "x": 736,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 167
+  },
+  {
+   "filename": "water_bed 9.aseprite",
+   "frame": {
+    "x": 828,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 167
+  },
+  {
+   "filename": "water_bed 10.aseprite",
+   "frame": {
+    "x": 920,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 71
+  },
+  {
+   "filename": "water_bed 11.aseprite",
+   "frame": {
+    "x": 1012,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 71
+  },
+  {
+   "filename": "water_bed 12.aseprite",
+   "frame": {
+    "x": 1104,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 71
+  },
+  {
+   "filename": "water_bed 13.aseprite",
+   "frame": {
+    "x": 1196,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 71
+  },
+  {
+   "filename": "water_bed 14.aseprite",
+   "frame": {
+    "x": 1288,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 83
+  },
+  {
+   "filename": "water_bed 15.aseprite",
+   "frame": {
+    "x": 1380,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 83
+  },
+  {
+   "filename": "water_bed 16.aseprite",
+   "frame": {
+    "x": 1472,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 83
+  },
+  {
+   "filename": "water_bed 17.aseprite",
+   "frame": {
+    "x": 1564,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 83
+  },
+  {
+   "filename": "water_bed 18.aseprite",
+   "frame": {
+    "x": 1656,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 83
+  },
+  {
+   "filename": "water_bed 19.aseprite",
+   "frame": {
+    "x": 1748,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 83
+  },
+  {
+   "filename": "water_bed 20.aseprite",
+   "frame": {
+    "x": 1840,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 83
+  },
+  {
+   "filename": "water_bed 21.aseprite",
+   "frame": {
+    "x": 1932,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 83
+  },
+  {
+   "filename": "water_bed 22.aseprite",
+   "frame": {
+    "x": 2024,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 83
+  },
+  {
+   "filename": "water_bed 23.aseprite",
+   "frame": {
+    "x": 2116,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 83
+  },
+  {
+   "filename": "water_bed 24.aseprite",
+   "frame": {
+    "x": 2208,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 167
+  },
+  {
+   "filename": "water_bed 25.aseprite",
+   "frame": {
+    "x": 2300,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 167
+  },
+  {
+   "filename": "water_bed 26.aseprite",
+   "frame": {
+    "x": 2392,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 167
+  },
+  {
+   "filename": "water_bed 27.aseprite",
+   "frame": {
+    "x": 2484,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 167
+  },
+  {
+   "filename": "water_bed 28.aseprite",
+   "frame": {
+    "x": 2576,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 167
+  },
+  {
+   "filename": "water_bed 29.aseprite",
+   "frame": {
+    "x": 2668,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 167
+  },
+  {
+   "filename": "water_bed 30.aseprite",
+   "frame": {
+    "x": 2760,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 167
+  },
+  {
+   "filename": "water_bed 31.aseprite",
+   "frame": {
+    "x": 2852,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 167
+  },
+  {
+   "filename": "water_bed 32.aseprite",
+   "frame": {
+    "x": 2944,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 167
+  },
+  {
+   "filename": "water_bed 33.aseprite",
+   "frame": {
+    "x": 3036,
+    "y": 0,
+    "w": 92,
+    "h": 104
+   },
+   "duration": 167
+  }
+ ],
+ "meta": {
+  "image": "water_bed.png",
+  "size": {
+   "w": 3128,
+   "h": 104
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "still",
+    "from": 0,
+    "to": 9,
+    "direction": "forward"
+   },
+   {
+    "name": "press",
+    "from": 10,
+    "to": 13,
+    "direction": "forward"
+   },
+   {
+    "name": "wave",
+    "from": 14,
+    "to": 23,
+    "direction": "forward"
+   },
+   {
+    "name": "sunk",
+    "from": 24,
+    "to": 33,
+    "direction": "forward"
+   }
+  ]
+ }
+}

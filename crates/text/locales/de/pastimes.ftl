@@ -1,0 +1,189 @@
+thing-stump =
+    .deed = Auf einem Baumstumpf sitzen
+    .tease = Ein Platz zum Sitzen:
+    .verb = Hinsetzen
+thing-log =
+    .deed = Auf einem Baumstamm sitzen
+    .tease = { thing-stump.tease }
+    .verb = { thing-stump.verb }
+thing-giant-log =
+    .deed = Auf einen Riesenstamm klettern
+    .tease = Etwas zum Klettern:
+    .verb = Hochklettern
+thing-boulder =
+    .deed = Auf einen Findling klettern
+    .tease = { thing-giant-log.tease }
+    .verb = { thing-giant-log.verb }
+thing-slab =
+    .deed = Auf einer Ruine sitzen
+    .tease = { thing-stump.tease }
+    .verb = { thing-stump.verb }
+thing-hay =
+    .deed = Im Heu sitzen
+    .tease = { thing-stump.tease }
+    .verb = { thing-stump.verb }
+thing-crate =
+    .deed = Eine Kiste öffnen
+    .tease = Vielleicht ist etwas drin:
+    .verb = { thing-stump.verb }
+thing-sack =
+    .deed = In einen Sack greifen
+    .tease = { thing-crate.tease }
+    .verb = Stupsen
+thing-cart =
+    .deed = Auf einen Karren klettern
+    .tease = { thing-giant-log.tease }
+    .verb = { thing-giant-log.verb }
+thing-minecart =
+    .deed = In eine Lore klettern
+    .tease = Etwas auf Rädern:
+    .verb = Einsteigen
+thing-boat =
+    .deed = In einem Boot sitzen
+    .tease = { thing-stump.tease }
+    .verb = { thing-stump.verb }
+thing-picnic =
+    .deed = Zum Picknick hinsetzen
+    .tease = { thing-stump.tease }
+    .verb = { thing-stump.verb }
+thing-tent =
+    .deed = In einem Zelt dösen
+    .tease = Gut für ein Nickerchen:
+    .verb = Dösen
+thing-hammock =
+    .deed = In einer Hängematte dösen
+    .tease = { thing-tent.tease }
+    .verb = { thing-tent.verb }
+thing-swing =
+    .deed = Unter einer Eiche schaukeln
+    .tease = Da hängt etwas an einem Ast:
+    .verb = Schaukeln
+thing-tree =
+    .deed = An einem Baum lehnen
+    .tease = { thing-stump.tease }
+    .verb = Anlehnen
+thing-fruit-tree =
+    .deed = Einen Obstbaum schütteln
+    .tease = Bäume, die loslassen können:
+    .verb = Schütteln
+    .lines =
+        Ein Apfel! Nach vier Bissen ist er weg.
+        Zwei Äpfel. Einer für später. Nein, beide für jetzt.
+thing-blossom =
+    .deed = Einen blühenden Baum schütteln
+    .tease = { thing-fruit-tree.tease }
+    .verb = { thing-fruit-tree.verb }
+    .lines = Es schneit in Rosa, und ein paar bleiben ganz.
+thing-hollow-oak =
+    .deed = In die hohle Eiche schauen
+    .tease = Da drin wohnt jemand:
+    .verb = Hineinschauen
+    .lines =
+        Zwei gelbe Augen schauen zurück. Etwas wird dir hingeschoben.
+        „Huu.“ Das war ein Ja.
+thing-woodpile =
+    .deed = Ein Scheit vom Holzstapel nehmen
+    .tease = { thing-barrel.tease }
+    .verb = Scheit nehmen
+    .lines =
+        Trocken. Das brennt bestimmt gut.
+        Eine Maus rennt heraus und ist beleidigt.
+thing-sign =
+    .deed = Einen Wegweiser lesen
+    .tease = Es steht am Weg:
+    .verb = Lesen
+thing-mailbox =
+    .deed = Einen Briefkasten öffnen
+    .tease = { thing-crate.tease }
+    .verb = Öffnen
+    .lines =
+        Ein Gast schickt Münzen für die nächste Tasse.
+        „Bester Kaffee seit Alma.“ Und etwas für die Kasse.
+thing-birdhouse =
+    .deed = In ein Vogelhaus spähen
+    .tease = { thing-hollow-oak.tease }
+    .verb = Hineinspähen
+    .lines =
+        Niemand zu Hause, aber hier wird gesammelt.
+        Ein Nest voller Glitzerkram. Eins davon wird keiner vermissen.
+thing-beehives =
+    .deed = Vom Honig naschen
+    .tease = Etwas summt oder klingt:
+    .verb = Honig naschen
+    .lines = Hmmmmmm. Genug Honig für den ganzen Tresen.
+thing-scarecrow =
+    .deed = Der Vogelscheuche in die Taschen greifen
+    .tease = Da antwortet jemand nie:
+    .verb = Taschen filzen
+    .lines =
+        Ein Samen in der linken Tasche. Da haben die Krähen nie nachgesehen.
+        Sie nickt. Nimm es, sagt der Wind.
+thing-lantern =
+    .deed = Eine Laterne an- oder ausmachen
+    .tease = { thing-sign.tease }
+    .verb = Licht
+thing-shrine =
+    .deed = Den Schrein läuten
+    .tease = { thing-beehives.tease }
+    .verb = Läuten
+    .lines = Ein klarer, kleiner Ton. Er braucht lange zum Verklingen, und die Ruhe auch.
+thing-cairn =
+    .deed = Zwischen die Steine eines Steinmännchens schauen
+    .tease = Da hat jemand Steine gezählt:
+    .verb = Nachschauen
+    .lines =
+        Das hat jemand für die dagelassen, die danach kommen.
+        Zwischen zwei Steinen, in ein Blatt gewickelt.
+thing-well =
+    .deed = Aus dem Brunnen trinken
+    .tease = Klares Wasser:
+    .verb = Trinken
+    .lines =
+        Eiskalt! Deine Arme wachen auf.
+        Es schmeckt nach Steinen. Auf die starke Art.
+thing-fountain =
+    .deed = Sich etwas wünschen
+    .tease = { thing-well.tease }
+    .verb = Münze werfen
+    .lines = Plopp. Du hast ein gutes Gefühl dabei.
+thing-easel =
+    .deed = An einem fremden Bild mitmalen
+    .tease = Jemand hat das stehen lassen:
+    .verb = Malen
+    .lines = Du malst eine kleine Wolke dazu. Jetzt lächeln alle auf dem Bild.
+thing-fairy-ring =
+    .deed = In einem Hexenring tanzen
+    .tease = Etwas Kleines und Rundes:
+    .verb = Tanzen
+    .lines = Die Pilze leuchten ein bisschen heller. Deine Finger auch.
+thing-laundry =
+    .deed = Ein trockenes Hemd ausleihen
+    .tease = Für alle, die nass bis auf die Haut sind:
+    .verb = Hemd leihen
+    .lines = Sonne und Seife, und trocken! Deins lässt du auf der Leine.
+thing-mushrooms =
+    .deed = Einen leuchtenden Pilzhut pflücken
+    .tease = { thing-fairy-ring.tease }
+    .verb = Pilzhut pflücken
+    .lines = Puff! Er löst sich ganz von allein.
+thing-coop =
+    .deed = Bei den Hühnern anklopfen
+    .tease = { thing-barrel.tease }
+    .verb = { thing-barrel.verb }
+    .lines = „Gock?“ Da war jemand fleißig. Die Pflanzen werden es lieben.
+thing-axe-stump =
+    .deed = Die alte Axt herausziehen
+    .tease = Hier hat jemand aufgegeben. Das braucht stärkere Arme:
+    .verb = Ziehen
+thing-barrel =
+    .tease = Einen Blick wert:
+    .verb = Hineinschauen
+thing-campfire =
+    .verb = Aufwärmen
+
+# Unter Wasser
+dive-yours = Die war von dir!
+dive-nothing = Nur deine eigenen Füße.
+dive-trout = Eine Forelle schaut dich an, sehr überrascht.
+dive-wishes = Da liegen Wünsche von jemandem!
+dive-find = Da unten war etwas!

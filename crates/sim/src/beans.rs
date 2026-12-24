@@ -1,3 +1,4 @@
+use coffee_text::{self as text, tr};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -11,20 +12,14 @@ impl Variety {
     pub const ALL: [Self; 3] = [Self::Valley, Self::Cloud, Self::Ember];
 
     pub fn name(self) -> &'static str {
-        match self {
-            Self::Valley => "Valley",
-            Self::Cloud => "Cloud",
-            Self::Ember => "Ember",
-        }
+        text::name("variety", self)
     }
 
+
     pub fn notes(self) -> &'static str {
-        match self {
-            Self::Valley => "Nutty and easygoing. Shines at a medium roast.",
-            Self::Cloud => "Floral and bright. Shines at a light roast.",
-            Self::Ember => "Cocoa and smoke. Shines at a dark roast.",
-        }
+        text::said("variety", self, "notes")
     }
+
 
     pub fn seed_price(self) -> u32 {
         match self {
@@ -61,13 +56,14 @@ pub enum RoastLevel {
 impl RoastLevel {
     pub const ALL: [Self; 3] = [Self::Light, Self::Medium, Self::Dark];
 
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Light => "light",
-            Self::Medium => "medium",
-            Self::Dark => "dark",
-        }
+    pub fn id(self) -> &'static str {
+        ["light", "medium", "dark"][self as usize]
     }
+
+    pub fn name(self) -> &'static str {
+        text::name("roast", self)
+    }
+
 
     /// 1 for the same roast, less for each step away.
     pub fn closeness(self, other: Self) -> f32 {
@@ -96,11 +92,11 @@ impl Beans {
     pub fn name(&self) -> String {
         let variety = self.variety.name();
         match self.form {
-            Form::Cherry => format!("{variety} cherries"),
-            Form::Unripe => format!("{variety} green cherries"),
-            Form::Washed => format!("{variety} washed beans"),
-            Form::Green => format!("{variety} green beans"),
-            Form::Roasted(level) => format!("{variety} {} roast", level.name()),
+            Form::Cherry => tr!("beans-cherry", variety = variety),
+            Form::Unripe => tr!("beans-unripe", variety = variety),
+            Form::Washed => tr!("beans-washed", variety = variety),
+            Form::Green => tr!("beans-green", variety = variety),
+            Form::Roasted(level) => tr!("beans-roasted", variety = variety, roast = level.name()),
         }
     }
 }

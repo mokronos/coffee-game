@@ -241,16 +241,13 @@ def willow():
 CEDAR = [(45, 14, 9), (38, 25, 11), (54, 28, 11), (46, 36, 13), (29, 43, 12), (61, 45, 12), (45, 52, 15), (23, 61, 12), (67, 63, 12), (36, 68, 13), (55, 71, 13), (45, 80, 11)]
 
 
-def cedar(ramp="cedar", bark="bark", mark=False, cut=0):
+def cedar(ramp="cedar", bark="bark", mark=False):
     foot = 144
-    tube([(0, 0, cut - 1), (0.4, 0, 30 + cut * 0.5), (0, 0, 60), (0, 0, 92)], lambda t: 7.6 * (1 - 0.35 * t) * (1 + (0 if cut else 0.75) * max(0, 1 - t * 5) ** 2), bark, 20, 0.2)
-    if cut:
-        disc(cut, 7.4)
-    else:
-        for i in range(7):
-            a = TAU * (i + 0.3) / 7
-            c, s = math.cos(a), math.sin(a)
-            tube([(c * 5, s * 5, 9), (c * 10, s * 8, 3), (c * 16, s * 12, -1)], lambda t: 3.2 * (1 - 0.6 * t), bark, 8)
+    tube([(0, 0, -1), (0.4, 0, 30), (0, 0, 60), (0, 0, 92)], lambda t: 7.6 * (1 - 0.35 * t) * (1 + 0.75 * max(0, 1 - t * 5) ** 2), bark, 20, 0.2)
+    for i in range(7):
+        a = TAU * (i + 0.3) / 7
+        c, s = math.cos(a), math.sin(a)
+        tube([(c * 5, s * 5, 9), (c * 10, s * 8, 3), (c * 16, s * 12, -1)], lambda t: 3.2 * (1 - 0.6 * t), bark, 8)
     branch((-2, 0, 46), (-18, -2, 60), 1.5, bark)
     branch((2, 0, 41), (19, -2, 56), 1.5, bark)
     if mark:
@@ -270,18 +267,11 @@ def disc(z, r, x=0.0, pale="wood"):
 
 
 def timber(frame, ramp="cedar", bark="bark", pale="wood", mark=True):
-    if frame == 1:
-        tube([(0, 0, -1), (0, 0, 6), (0, 0, 12), (0, 0, 17)], lambda t: 9.4 * (1 + 0.6 * max(0, 1 - t * 2.4) ** 2), bark, 22, 0.2)
-        disc(17, 9.2, pale=pale)
-        for i in range(7):
-            a = TAU * (i + 0.3) / 7
-            c, s = math.cos(a), math.sin(a)
-            tube([(c * 7, s * 7, 6), (c * 13, s * 10, 2), (c * 18, s * 13, -1)], lambda t: 3.2 * (1 - 0.6 * t), bark, 8)
-        tube([(19, -4, 0), (19, -4, 6), (19, -4, 12)], lambda t: 0.7, bark, 6)
-        for x, z, r in ((19, 16, 4), (16, 12, 3.4), (22, 12, 3.4)):
-            lump(x, -4, z, r, ramp, 2.4)
+    """The tree and the face of its cut, with which `sculpt.py` saws the picture in two."""
+    if frame:
+        disc(17, 7.4, 0.3, pale)
     else:
-        cedar(ramp, bark, mark, 17 if frame == 2 else 0)
+        cedar(ramp, bark, mark)
 
 
 def bush():
@@ -514,15 +504,14 @@ def ore_rock(frame, ramp="stone", ore="amber", spots="amber", width=0.085):
 
 
 def crystal(frame):
-    stone(0, 1, 15, (1, 0.62, 0.36), 5, light=-0.06)
-    for x, h, lean, r in ((-10, 18, -5, 3), (10, 20, 6, 3), (-5, 27, -2, 4), (5, 24, 3, 4), (0, 34, 0, 5)):
+    """Whole, broken off, and the two steps in between."""
+    stone(0, 1, 15, (1, 0.62, 0.36), 5, light=-0.06, cracks=(0, 5, 2, 4)[frame])
+    left = ((1, 1, 1, 1, 1), (0.28, 0.24, 0.2, 0.3, 0.22), (1, 0.45, 1, 1, 1), (0.4, 0.35, 1, 0.45, 0.8))[frame]
+    for (x, h, lean, r), share in zip(((-10, 18, -5, 3), (10, 20, 6, 3), (-5, 27, -2, 4), (5, 24, 3, 4), (0, 34, 0, 5)), left):
         y = -2 - 3 * (h < 22) + 2 * (h > 30)
-        prism((x, y, 1), (x + lean, y, h + 1), r, "gem", 0.25 + 0.05 * x)
-    for i, (x, z) in enumerate(((-7, 24), (5, 22), (0, 33), (12, 18))):
-        size = (frame + i * 2) % 8
-        if size < 2:
-            for w, h in ((0.3, 1.2 + size), (1.2 + size, 0.3)):
-                add([(x - w, -14, z - h - 6), (x + w, -14, z - h - 6), (x + w, -14, z + h - 6), (x - w, -14, z + h - 6)], [(0, 1, 2, 3)], (1.6, 1.6, 1.6), np.tile([0.0, 0.0, 1.0], (4, 1)))
+        prism((x, y, 1), (x + lean * share, y, h * share + 1), r, "gem", 0.25 + 0.05 * x)
+    for x, y, h in ((-15, -6, 5), (14, -8, 4), (-3, -11, 5))[:(0, 3, 1, 2)[frame]]:
+        prism((x, y, 0), (x + 3, y - 2, h), 1.8, "gem", 0.1 * x)
 
 
 def cairn(frame):
@@ -618,8 +607,11 @@ def giant_log():
         dots([(x - 0.8, -2, 25.2 + h), (x + 1, -1.6, 24.8 + h)], 0.45, "cream", 0.9, 0)
 
 
-def axe_stump():
+def axe_stump(empty):
+    """With the axe that somebody left in it, and without."""
     stump()
+    if empty:
+        return
     unit, faces = ball(8, 12)
     tube([(1, -2, 15), (6, -2, 24), (12, -2, 33)], lambda t: 0.95, "wood", 8, 0.05, base=0.72)
     blade = [(-8, -2, 11), (-7, -2, 18), (2, -2, 18.5), (3, -2, 14)]
@@ -719,14 +711,14 @@ MODELS = {  # what makes every picture, and how the wind stands in it
     "oak": bending(7, broadleaf, "leaf", 1), "birch": bending(7, broadleaf, "leaf", 2), "maple": bending(7, broadleaf, "amber", 3), "blossom": bending(7, broadleaf, "bloom", 4, 2.7),
     "fruit_tree": bending(7, fruit_tree), "birch_tree": bending(7, birch_tree), "poplar": bending(7, column, "birch", 103, 2.8, True), "cypress": bending(7, column, "pine", 107, 2.6, False),
     "willow": bending(7, willow), "pine": bending(7, pine), "moor_pine": bending(7, moor_pine), "cedar": bending(7, cedar),
-    "timber": still(3, timber), "ironbark": still(3, timber, "ironleaf", "ironbark", "wood", False), "moonwood": still(3, timber, "moonleaf", "moonbark", "cream", False),
+    "timber": still(2, timber), "ironbark": still(2, timber, "ironleaf", "ironbark", "wood", False), "moonwood": still(2, timber, "moonleaf", "moonbark", "cream", False),
     "bush": bending(5, bush), "fern": [f for ramp in ("leaf", "amber", "cedar") for f in bending(5, fern, ramp)], "heather": [f for ramp in ("heath", "lav", "bloom") for f in bending(5, heather, ramp)],
     "tuft": [f for flower in FLOWERS for f in bending(5, tuft, flower)], "reeds": bending(5, reeds),
     "rock": still(3, rock), "boulder": still(3, boulder), "slab": still(3, slab), "stump": [(stump, (), None)], "log": [(log, (), None)], "snag": [(snag, (), None)],
     "hollow_oak": [(hollow_oak, (i > 0,), math.pi * (i / 6 - 0.5)) for i in range(7)], "arch": bending(7, arch),
     "swing": [(swing, (2 * (i / 3 - 1),), math.pi * (i / 6 - 0.5)) for i in range(7)] + [(swing, (SWING * math.sin(TAU * i / 20),), 0.0) for i in range(20)],
     "copper_rock": still(2, copper_rock), "ore_rock": still(4, ore_rock), "iron_rock": still(4, ore_rock, "iron", "ore", "metal", 0.15), "sky_rock": still(4, ore_rock, "sky", "sky", "sky"),
-    "crystal": still(8, crystal), "cairn": still(2, cairn), "giant_log": [(giant_log, (), None)], "axe_stump": [(axe_stump, (), None)],
+    "crystal": still(4, crystal), "cairn": still(2, cairn), "giant_log": [(giant_log, (), None)], "axe_stump": still(2, axe_stump),
     "coffee_plant": still(5, coffee_plant) + bending(7, coffee_plant, 4), "wild_coffee": [(wild_coffee, (True,), 0.4 * math.sin(TAU * i / 8)) for i in range(8)] + [(wild_coffee, (False,), None)],
     "hedge": [(hedge, (blossoms,), 0.6 * math.sin(TAU * i / 4)) for blossoms in ("red", None, "lav", "gold") for i in range(4)],
 }

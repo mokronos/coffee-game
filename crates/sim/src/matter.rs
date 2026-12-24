@@ -273,7 +273,9 @@ impl Loose {
         // Sooner or later everything is washed ashore.
         let side = if self.id.is_multiple_of(2) { 0.07 } else { -0.07 };
         let to = (self.x + (vx * 0.9 - vy * side) * dt, self.y + (vy * 0.9 + vx * side) * dt);
-        if land.grid.is_water(to, 1.0) {
+        if let Some((x, y)) = land.grid.below_fall(to) {
+            (self.x, self.y) = (x, y + 6.0);
+        } else if land.grid.is_water(to, 1.0) {
             (self.x, self.y) = to;
         }
     }
@@ -285,7 +287,7 @@ mod tests {
 
     fn valley() -> (Grid, River) {
         let rows: Vec<String> = (0..60).map(|_| format!("{}{}{}", ".".repeat(30), "~".repeat(10), ".".repeat(20))).collect();
-        (Grid::new(&rows, 4.0), River::new(&[(140.0, -10.0), (140.0, 250.0)], 20.0, 30.0))
+        (Grid::new(&rows, 4.0), River::new(&[(140.0, -10.0), (140.0, 250.0)], 20.0, 30.0, None))
     }
 
     fn wait(game: &mut Game, seconds: u32) -> Vec<Change> {

@@ -22,16 +22,21 @@ const SOUNDS: &[(&str, f32)] = &[
     ("steam_wand", 0.28), ("drip", 0.6), ("foam_rise", 0.35), ("boil_over", 0.7), ("lever", 0.75), ("ice", 0.42), ("sugar", 0.45),
     ("spice", 0.9), ("squirt", 0.5), ("dial", 0.7), ("cup_down", 0.85), ("pour_out", 0.7), ("sink", 0.55), ("rustle", 0.45),
     ("paper_found", 0.42), ("axe_hit", 0.8), ("pick_hit", 0.6), ("glint", 0.22), ("tree_creak", 0.6), ("tree_fall", 0.8), ("rock_break", 0.8), ("bounce", 0.5), ("anvil", 0.75), ("anvil_cold", 0.5), ("quench", 0.55),
-    ("discover", 0.55), ("amb_meadow", 0.42), ("amb_forest", 0.42), ("amb_river", 0.34), ("amb_village", 0.38),
-    ("amb_night", 0.34), ("amb_rain", 0.36), ("amb_cafe", 0.38), ("music_title", 1.0), ("music_morning", 1.0),
-    ("music_day", 1.0), ("music_evening", 1.0), ("music_night", 1.0), ("music_festival", 1.0),
+    ("discover", 0.55), ("boing", 0.6), ("yawn", 0.4), ("door", 0.5), ("waterfall", 0.4), ("amb_meadow", 0.42), ("amb_forest", 0.42), ("amb_river", 0.34), ("amb_village", 0.38),
+    ("amb_night", 0.34), ("amb_rain", 0.36), ("amb_cafe", 0.38), ("amb_downpour", 0.4), ("amb_wind", 0.38), ("amb_heat", 0.3),
+    ("thunder_near", 0.9), ("thunder_crack", 0.9), ("thunder_far", 0.7), ("music_title", 1.0), ("music_morning", 1.0),
+    ("music_day", 1.0), ("music_evening", 1.0), ("music_night", 1.0), ("music_festival", 1.0), ("music_dew", 1.0),
+    ("music_errand", 1.0), ("music_porch", 1.0), ("music_stars", 1.0), ("music_forest", 1.0), ("music_rain", 1.0),
+    ("music_storm", 1.0), ("music_wind", 1.0),
 ];
 
 const LOOP_FADE: f32 = 0.2;
 const AMBIENCE_FADE: f32 = 1.5;
 const MUSIC_FADE: f32 = 2.5;
-/// Seconds of quiet before a piece of music comes back.
+/// Seconds of quiet between two pieces of music.
 const MUSIC_REST: (f32, f32) = (20.0, 40.0);
+/// These go on for as long as they fit. All others are played once, to the end.
+const ENDLESS: [&str; 2] = ["music_title", "music_festival"];
 /// The same effect twice within this time only sounds louder, not richer.
 const SAME_AGAIN: f32 = 0.035;
 
@@ -87,7 +92,10 @@ pub struct Heard(pub Vec<(&'static str, f32, f32)>);
 /// What the place and the hour sound like. Changes fade over.
 #[derive(Resource, Default)]
 pub struct Mood {
-    pub music: Option<&'static str>,
+    /// The pieces that fit. The jukebox picks one after the other.
+    pub music: Vec<&'static str>,
+    /// Whatever else is playing breaks off.
+    pub sudden: bool,
     pub ambience: Vec<(&'static str, f32)>,
 }
 
@@ -168,10 +176,10 @@ struct Recent {
     last: HashMap<&'static str, f32>,
 }
 
-/// The piece that played last, and how long it still rests.
+/// The piece that played last, and how long the next one still waits.
 #[derive(Resource, Default)]
 struct Jukebox {
-    piece: Option<&'static str>,
+    last: Option<&'static str>,
     rest: f32,
 }
 
@@ -255,29 +263,34 @@ fn follow_music(
     mut recent: ResMut<Recent>,
     mut voices: Query<&mut Voice>,
 ) {
-    let (mut playing, mut others) = (false, false);
+    let (mut playing, mut leaving) = (false, false);
     for mut voice in voices.iter_mut().filter(|voice| voice.kind == Kind::Music) {
-        voice.wanted = mood.music == Some(voice.name);
+        let stays = mood.music.contains(&voice.name) || !mood.sudden && !ENDLESS.contains(&voice.name);
+        voice.wanted &= stays;
         playing |= voice.wanted;
-        others |= !voice.wanted;
+        leaving |= !voice.wanted;
     }
-    if jukebox.piece != mood.music {
-        *jukebox = Jukebox { piece: mood.music, rest: 0.0 };
-    }
-    let Some(name) = mood.music else { return };
-    let Some(sample) = bank.0.get(name) else { return };
     if playing {
         return;
+    }
+    if leaving {
+        jukebox.rest = 0.0;
     }
     jukebox.rest -= time.delta_secs();
     if jukebox.rest > 0.0 {
         return;
     }
-    jukebox.rest = recent.rng.range(MUSIC_REST.0, MUSIC_REST.1);
-    let restless = matches!(name, "music_title" | "music_festival");
-    let mode = if restless { PlaybackMode::Loop } else { PlaybackMode::Despawn };
+    let fresh: Vec<_> = mood.music.iter().copied().filter(|&name| Some(name) != jukebox.last).collect();
+    let choice = if fresh.is_empty() { &mood.music } else { &fresh };
+    if choice.is_empty() {
+        return;
+    }
+    let name = recent.rng.choose(choice);
+    let Some(sample) = bank.0.get(name) else { return };
+    *jukebox = Jukebox { last: Some(name), rest: recent.rng.range(MUSIC_REST.0, MUSIC_REST.1) };
+    let mode = if ENDLESS.contains(&name) { PlaybackMode::Loop } else { PlaybackMode::Despawn };
     // Out of silence a piece starts with its first note, not with a fade.
-    let fade = if others { 0.0 } else { 1.0 };
+    let fade = if leaving { 0.0 } else { 1.0 };
     begin(&mut commands, sample, Voice { name, kind: Kind::Music, volume: sample.gain, target: sample.gain, fade, wanted: true, waited: 0.0 }, mode);
 }
 

@@ -1,8 +1,9 @@
 //! What can be forged out of ore, and what it is good for.
 
+use coffee_text::{self as text, tr};
 use serde::{Deserialize, Serialize};
 
-use crate::{material::Material, pack::room};
+use crate::{material::Material, pack::room, swing::Grain};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Metal {
@@ -14,8 +15,12 @@ pub enum Metal {
 impl Metal {
     pub const ALL: [Self; 3] = [Self::Copper, Self::Iron, Self::Star];
 
+    pub fn id(self) -> &'static str {
+        ["copper", "iron", "star"][self as usize]
+    }
+
     pub fn name(self) -> &'static str {
-        ["Copper", "Iron", "Star"][self as usize]
+        text::name("metal", self)
     }
 
     pub fn ore(self) -> Material {
@@ -72,19 +77,13 @@ impl Part {
     }
 
     pub fn name(self) -> &'static str {
-        ["axe", "pickaxe", "grinder burrs", "roasting drum", "boiler", "pack frame"][self as usize]
+        text::name("part", self)
     }
 
     pub fn about(self) -> &'static str {
-        match self {
-            Self::Axe => "Bites deeper into wood.",
-            Self::Pick => "Bites deeper into stone.",
-            Self::Burrs => "Cut the beans more evenly, with less dust among the grounds.",
-            Self::Drum => "Spreads the heat, and stands hotter fires.",
-            Self::Boiler => "Keeps up the pressure of the coffee machine for longer.",
-            Self::Frame => "Holds a bigger backpack open.",
-        }
+        text::said("part", self, "about")
     }
+
 
     pub fn cost(self, metal: Metal) -> Vec<(Material, u32)> {
         let (ore, more) = match self {
@@ -123,6 +122,14 @@ pub fn edge(tool: Option<Gear>) -> f32 {
     tool.map_or(1.0, |g| 2.1 * g.worth())
 }
 
+/// The simplest metal that makes a mark on something this hard, even if it was only forged half well.
+pub fn needed(grain: Grain) -> Option<Metal> {
+    if grain.yields_to(edge(None)) {
+        return None;
+    }
+    Metal::ALL.into_iter().find(|&metal| grain.yields_to(edge(Some(Gear { metal, quality: 0.5 }))))
+}
+
 /// How even the grounds are, from 0 to 1.
 pub fn evenness(burrs: Option<Gear>) -> f32 {
     burrs.map_or(0.68, |g| [0.8, 0.9, 0.98][g.metal as usize] - 0.16 * (1.0 - g.quality))
@@ -148,18 +155,18 @@ pub fn bulk(drum: Option<Gear>) -> f32 {
 pub fn effect(part: Part, gear: Option<Gear>) -> String {
     match part {
         Part::Axe | Part::Pick => match gear {
-            None => "the old one of the farm".into(),
-            Some(_) => format!("bites {:.1} times as deep", edge(gear)),
+            None => tr!("effect-old").into(),
+            Some(_) => tr!("effect-edge", times = text::decimal(edge(gear), 1)),
         },
-        Part::Burrs => format!("{:.0}% even grounds", 100.0 * evenness(gear)),
+        Part::Burrs => tr!("effect-burrs", share = (100.0 * evenness(gear)).round()),
         Part::Drum => match gear {
-            None => "thin zinc, melts at 419 °C".into(),
-            Some(_) => format!("spreads {:.1} times the heat, melts at {:.0} °C", 1.0 + bulk(gear), limits(gear).1),
+            None => tr!("effect-zinc").into(),
+            Some(_) => tr!("effect-drum", times = text::decimal(1.0 + bulk(gear), 1), heat = limits(gear).1.round()),
         },
-        Part::Boiler => format!("{:.0} s of pressure", steam(gear)),
+        Part::Boiler => tr!("effect-boiler", seconds = steam(gear).round()),
         Part::Frame => {
             let (width, height) = room(gear);
-            format!("room for {:.0} logs", width * height / 500.0)
+            tr!("effect-frame", logs = (width * height / 500.0).round())
         }
     }
 }

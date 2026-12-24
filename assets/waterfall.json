@@ -5,94 +5,174 @@
    "frame": {
     "x": 0,
     "y": 0,
-    "w": 96,
-    "h": 72
+    "w": 148,
+    "h": 88
    },
-   "duration": 83
+   "duration": 62
   },
   {
    "filename": "waterfall 1.aseprite",
    "frame": {
-    "x": 96,
+    "x": 148,
     "y": 0,
-    "w": 96,
-    "h": 72
+    "w": 148,
+    "h": 88
    },
-   "duration": 83
+   "duration": 62
   },
   {
    "filename": "waterfall 2.aseprite",
    "frame": {
-    "x": 192,
+    "x": 296,
     "y": 0,
-    "w": 96,
-    "h": 72
+    "w": 148,
+    "h": 88
    },
-   "duration": 83
+   "duration": 62
   },
   {
    "filename": "waterfall 3.aseprite",
    "frame": {
-    "x": 288,
+    "x": 444,
     "y": 0,
-    "w": 96,
-    "h": 72
+    "w": 148,
+    "h": 88
    },
-   "duration": 83
+   "duration": 62
   },
   {
    "filename": "waterfall 4.aseprite",
    "frame": {
-    "x": 384,
+    "x": 592,
     "y": 0,
-    "w": 96,
-    "h": 72
+    "w": 148,
+    "h": 88
    },
-   "duration": 83
+   "duration": 62
   },
   {
    "filename": "waterfall 5.aseprite",
    "frame": {
-    "x": 480,
+    "x": 740,
     "y": 0,
-    "w": 96,
-    "h": 72
+    "w": 148,
+    "h": 88
    },
-   "duration": 83
+   "duration": 62
   },
   {
    "filename": "waterfall 6.aseprite",
    "frame": {
-    "x": 576,
+    "x": 888,
     "y": 0,
-    "w": 96,
-    "h": 72
+    "w": 148,
+    "h": 88
    },
-   "duration": 83
+   "duration": 62
   },
   {
    "filename": "waterfall 7.aseprite",
    "frame": {
-    "x": 672,
+    "x": 1036,
     "y": 0,
-    "w": 96,
-    "h": 72
+    "w": 148,
+    "h": 88
    },
-   "duration": 83
+   "duration": 62
+  },
+  {
+   "filename": "waterfall 8.aseprite",
+   "frame": {
+    "x": 1184,
+    "y": 0,
+    "w": 148,
+    "h": 88
+   },
+   "duration": 62
+  },
+  {
+   "filename": "waterfall 9.aseprite",
+   "frame": {
+    "x": 1332,
+    "y": 0,
+    "w": 148,
+    "h": 88
+   },
+   "duration": 62
+  },
+  {
+   "filename": "waterfall 10.aseprite",
+   "frame": {
+    "x": 1480,
+    "y": 0,
+    "w": 148,
+    "h": 88
+   },
+   "duration": 62
+  },
+  {
+   "filename": "waterfall 11.aseprite",
+   "frame": {
+    "x": 1628,
+    "y": 0,
+    "w": 148,
+    "h": 88
+   },
+   "duration": 62
+  },
+  {
+   "filename": "waterfall 12.aseprite",
+   "frame": {
+    "x": 1776,
+    "y": 0,
+    "w": 148,
+    "h": 88
+   },
+   "duration": 62
+  },
+  {
+   "filename": "waterfall 13.aseprite",
+   "frame": {
+    "x": 1924,
+    "y": 0,
+    "w": 148,
+    "h": 88
+   },
+   "duration": 62
+  },
+  {
+   "filename": "waterfall 14.aseprite",
+   "frame": {
+    "x": 2072,
+    "y": 0,
+    "w": 148,
+    "h": 88
+   },
+   "duration": 62
+  },
+  {
+   "filename": "waterfall 15.aseprite",
+   "frame": {
+    "x": 2220,
+    "y": 0,
+    "w": 148,
+    "h": 88
+   },
+   "duration": 62
   }
  ],
  "meta": {
   "image": "waterfall.png",
   "size": {
-   "w": 768,
-   "h": 72
+   "w": 2368,
+   "h": 88
   },
   "scale": "1",
   "frameTags": [
    {
     "name": "fall",
     "from": 0,
-    "to": 7,
+    "to": 15,
     "direction": "forward"
    }
   ]

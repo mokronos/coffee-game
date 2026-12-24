@@ -1,5 +1,6 @@
 //! Experience, the great tree that grows from it, and a small tree for every craft.
 
+use coffee_text::{self as text, tr};
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
     f32::consts::TAU,
@@ -62,38 +63,9 @@ pub enum Stat {
 
 impl Stat {
     pub fn about(self) -> &'static str {
-        match self {
-            Self::Growth => "chance that a watered bush grows twice in a night",
-            Self::Dew => "chance that a plot is still wet in the morning",
-            Self::Cherries => "chance of an extra cherry for each one you pick",
-            Self::PickCare => "of what a picked basket lacks in quality is forgiven",
-            Self::MillCare => "of what washed beans lack in quality is forgiven",
-            Self::Sun => "faster drying",
-            Self::Fresh => "slower spoiling on the drying beds",
-            Self::RoastCare => "of what a roast lacks in quality is forgiven",
-            Self::BrewCare => "of what a cup lacks in quality is forgiven",
-            Self::Frugal => "chance that beans and milk for a cup last for another",
-            Self::Tips => "more tips",
-            Self::Price => "higher prices for coffee",
-            Self::Patience => "less bothered guests while they wait",
-            Self::Friends => "faster friendship",
-            Self::Charm => "more charm from your furniture",
-            Self::ClayCare => "of what a cup from the wheel lacks is forgiven",
-            Self::JointCare => "of what furniture lacks in quality is forgiven",
-            Self::Thrift => "chance to keep each piece of material when building",
-            Self::Helpers => "faster machines",
-            Self::HelperCare => "of what machines lack in care is forgiven",
-            Self::Walk => "faster walking",
-            Self::Finds => "chance that something lies where nothing was",
-            Self::Gather => "chance to find one more",
-            Self::Timber => "more wood from trees",
-            Self::Ore => "more stone and copper from rock",
-            Self::Strength => "stronger swings with axe and pick",
-            Self::Wisdom => "more experience",
-            Self::Slow => "longer days",
-            Self::Haggle => "lower prices at the market",
-        }
+        text::name("stat", self)
     }
+
 }
 
 /// Something that changes how a thing is done.
@@ -135,90 +107,19 @@ pub enum Perk {
     Gallery,
     Tinker,
     LightFeet,
+    ManyFaces,
 }
 
 impl Perk {
     pub fn name(self) -> &'static str {
-        match self {
-            Self::Mulch => "Mulch",
-            Self::RainDance => "Rain dance",
-            Self::LongBranch => "Reach further",
-            Self::NoBirds => "Friend of the birds",
-            Self::Flywheel => "Flywheel",
-            Self::FineSieve => "Fine sieve",
-            Self::EveningSun => "Evening sun",
-            Self::LazyBeans => "Lazy beans",
-            Self::HeavyDrum => "Heavy drum",
-            Self::CoolingTray => "Cooling tray",
-            Self::SecondPortion => "Second portion",
-            Self::HouseSpecial => "House special",
-            Self::WarmWelcome => "Warm welcome",
-            Self::Regulars => "The usual?",
-            Self::BigKiln => "Stack them higher",
-            Self::Kintsugi => "Golden cracks",
-            Self::Offcuts => "Offcuts",
-            Self::MasterJoint => "Hidden joints",
-            Self::DeepPockets => "Deep pockets",
-            Self::EverySeason => "Every season",
-            Self::CleanAxe => "Oiled axe",
-            Self::Crown => "Shake the crown",
-            Self::TrueEar => "Hollow sound",
-            Self::SoftStrike => "Velvet hammer",
-            Self::DryFarming => "Deep Roots",
-            Self::Clockwork => "Clockwork Heart",
-            Self::Purist => "The Purist",
-            Self::SlowCoffee => "Slow Coffee",
-            Self::OwnHands => "Own Two Hands",
-            Self::NightOwl => "Night Owl",
-            Self::WildHeart => "Wild Heart",
-            Self::NightShift => "Night Shift",
-            Self::OnTheHouse => "On the House",
-            Self::Gallery => "The Gallery",
-            Self::Tinker => "Tinker",
-            Self::LightFeet => "Light Feet",
-        }
+        text::name("perk", self)
     }
 
+
     pub fn about(self) -> &'static str {
-        match self {
-            Self::Mulch => "New seeds start as a small bush.",
-            Self::RainDance => "On every other morning it has rained on your field.",
-            Self::LongBranch => "Two more cherries hang on every branch.",
-            Self::NoBirds => "The birds watch you pick and leave the cherries alone.",
-            Self::Flywheel => "The mill wheel is heavier. It speeds up and slows down gently.",
-            Self::FineSieve => "Skins let go of the beans and float away sooner.",
-            Self::EveningSun => "Beans go on drying until nine in the evening.",
-            Self::LazyBeans => "Drying beans want to be turned half as often.",
-            Self::HeavyDrum => "The drum holds its heat. Fewer hot spots.",
-            Self::CoolingTray => "Beans stop the moment they leave the drum. Everybody else's roast on for a breath.",
-            Self::SecondPortion => "One portion of beans in four turns out to be two.",
-            Self::HouseSpecial => "Coffees from found recipes cost a fifth more.",
-            Self::WarmWelcome => "The first minute of waiting bothers nobody.",
-            Self::Regulars => "Neighbours like you twice as fast when they get their favourite drink.",
-            Self::BigKiln => "Twelve cups fit into the kiln.",
-            Self::Kintsugi => "No cup is worse than three stars. You mend them with gold.",
-            Self::Offcuts => "Every piece of furniture leaves one wood over.",
-            Self::MasterJoint => "Everything you build is at least four stars.",
-            Self::DeepPockets => "Every find is one more.",
-            Self::EverySeason => "Something lies in every place, every day.",
-            Self::CleanAxe => "The glint on axe and pick lasts longer, so more blows strike twice.",
-            Self::Crown => "Berries and flowers fall out of every tree you fell.",
-            Self::TrueEar => "Rocks that hide a crystal sparkle from afar.",
-            Self::SoftStrike => "Crystals never break, whatever the last blow was like.",
-            Self::DryFarming => "Bushes grow without any water. They bear a quarter fewer cherries.",
-            Self::Clockwork => "Machines work twice as fast. What you wash and roast by hand teaches you nothing.",
-            Self::Purist => "Coffee without milk costs a third more, coffee with milk a third less.",
-            Self::SlowCoffee => "Guests never mind waiting and tip half as much again. Only half as many come.",
-            Self::OwnHands => "Machines stand still. A third of what your own work lacks is forgiven.",
-            Self::NightOwl => "You wake up at nine. Guests come until eleven at night, and tip double after seven.",
-            Self::WildHeart => "Wild coffee is ripe again every morning.",
-            Self::NightShift => "Machines go on for four hours after you fall asleep.",
-            Self::OnTheHouse => "Every fifth cup is free. Its guest becomes a friend four times as fast.",
-            Self::Gallery => "Every cup on your shelf adds one charm, up to twelve.",
-            Self::Tinker => "Gadgets at the market cost a quarter less.",
-            Self::LightFeet => "You walk a quarter faster and never dash.",
-        }
+        text::said("perk", self, "about")
     }
+
 }
 
 impl Skill {
@@ -228,21 +129,9 @@ impl Skill {
     ];
 
     pub fn name(self) -> &'static str {
-        match self {
-            Self::Gardening => "Gardening",
-            Self::Picking => "Picking",
-            Self::Washing => "Washing",
-            Self::Drying => "Drying",
-            Self::Roasting => "Roasting",
-            Self::Brewing => "Brewing",
-            Self::Hosting => "Hosting",
-            Self::Pottery => "Pottery",
-            Self::Carpentry => "Carpentry",
-            Self::Foraging => "Foraging",
-            Self::Woodcutting => "Woodcutting",
-            Self::Mining => "Mining",
-        }
+        text::name("skill", self)
     }
+
 
     pub fn icon(self) -> &'static str {
         match self {
@@ -263,39 +152,27 @@ impl Skill {
 
     /// How you get better at it.
     pub fn grows_by(self) -> &'static str {
-        match self {
-            Self::Gardening => "planting and watering",
-            Self::Picking => "picking cherries, the riper the better",
-            Self::Washing => "washing beans at the mill",
-            Self::Drying => "spreading, turning and collecting beans",
-            Self::Roasting => "roasting",
-            Self::Brewing => "every cup from your bench",
-            Self::Hosting => "serving guests",
-            Self::Pottery => "shaping cups on the wheel",
-            Self::Carpentry => "building furniture",
-            Self::Foraging => "picking up what lies around",
-            Self::Woodcutting => "felling trees in the Whispering Timber",
-            Self::Mining => "breaking rocks in Copper Hollow",
-        }
+        text::said("skill", self, "grows-by")
     }
+
 
     fn plan(self) -> Plan {
         use Perk::*;
         use Stat::*;
         let plan = |left, right, perks, crown, more| Plan { left, right, perks, crown, more };
         match self {
-            Self::Gardening => plan((Growth, 0.05), (Dew, 0.06), [Mulch, RainDance], "Green thumb", &[(Growth, 0.1), (Dew, 0.1)]),
-            Self::Picking => plan((Cherries, 0.04), (PickCare, 0.08), [LongBranch, NoBirds], "Quick fingers", &[(Cherries, 0.08), (PickCare, 0.1)]),
-            Self::Washing => plan((MillCare, 0.05), (HelperCare, 0.07), [Flywheel, FineSieve], "Miller", &[(MillCare, 0.1), (Helpers, 0.1)]),
-            Self::Drying => plan((Sun, 0.05), (Fresh, 0.1), [EveningSun, LazyBeans], "Sunday child", &[(Sun, 0.1), (Fresh, 0.2)]),
-            Self::Roasting => plan((RoastCare, 0.05), (HelperCare, 0.07), [HeavyDrum, CoolingTray], "Nose for smoke", &[(RoastCare, 0.1), (Price, 0.03)]),
-            Self::Brewing => plan((BrewCare, 0.04), (Frugal, 0.04), [SecondPortion, HouseSpecial], "Barista", &[(BrewCare, 0.08), (Price, 0.04)]),
-            Self::Hosting => plan((Tips, 0.05), (Friends, 0.07), [WarmWelcome, Regulars], "Good company", &[(Tips, 0.08), (Friends, 0.12)]),
-            Self::Pottery => plan((ClayCare, 0.05), (Thrift, 0.05), [BigKiln, Kintsugi], "Centred", &[(ClayCare, 0.12), (Charm, 0.05)]),
-            Self::Carpentry => plan((JointCare, 0.05), (Thrift, 0.05), [Offcuts, MasterJoint], "Measured twice", &[(JointCare, 0.12), (Charm, 0.05)]),
-            Self::Foraging => plan((Gather, 0.07), (Finds, 0.05), [DeepPockets, EverySeason], "Nose to the ground", &[(Gather, 0.12), (Walk, 0.03)]),
-            Self::Woodcutting => plan((Timber, 0.07), (Strength, 0.05), [CleanAxe, Crown], "Lumberjack", &[(Timber, 0.15), (Strength, 0.08)]),
-            Self::Mining => plan((Ore, 0.07), (Strength, 0.05), [TrueEar, SoftStrike], "Old miner", &[(Ore, 0.15), (Strength, 0.08)]),
+            Self::Gardening => plan((Growth, 0.05), (Dew, 0.06), [Mulch, RainDance], "green-thumb", &[(Growth, 0.1), (Dew, 0.1)]),
+            Self::Picking => plan((Cherries, 0.04), (PickCare, 0.08), [LongBranch, NoBirds], "quick-fingers", &[(Cherries, 0.08), (PickCare, 0.1)]),
+            Self::Washing => plan((MillCare, 0.05), (HelperCare, 0.07), [Flywheel, FineSieve], "miller", &[(MillCare, 0.1), (Helpers, 0.1)]),
+            Self::Drying => plan((Sun, 0.05), (Fresh, 0.1), [EveningSun, LazyBeans], "sunday-child", &[(Sun, 0.1), (Fresh, 0.2)]),
+            Self::Roasting => plan((RoastCare, 0.05), (HelperCare, 0.07), [HeavyDrum, CoolingTray], "nose-for-smoke", &[(RoastCare, 0.1), (Price, 0.03)]),
+            Self::Brewing => plan((BrewCare, 0.04), (Frugal, 0.04), [SecondPortion, HouseSpecial], "barista", &[(BrewCare, 0.08), (Price, 0.04)]),
+            Self::Hosting => plan((Tips, 0.05), (Friends, 0.07), [WarmWelcome, Regulars], "good-company", &[(Tips, 0.08), (Friends, 0.12)]),
+            Self::Pottery => plan((ClayCare, 0.05), (Thrift, 0.05), [BigKiln, Kintsugi], "centred", &[(ClayCare, 0.12), (Charm, 0.05)]),
+            Self::Carpentry => plan((JointCare, 0.05), (Thrift, 0.05), [Offcuts, MasterJoint], "measured-twice", &[(JointCare, 0.12), (Charm, 0.05)]),
+            Self::Foraging => plan((Gather, 0.07), (Finds, 0.05), [DeepPockets, EverySeason], "nose-to-the-ground", &[(Gather, 0.12), (Walk, 0.03)]),
+            Self::Woodcutting => plan((Timber, 0.07), (Strength, 0.05), [CleanAxe, Crown], "lumberjack", &[(Timber, 0.15), (Strength, 0.08)]),
+            Self::Mining => plan((Ore, 0.07), (Strength, 0.05), [TrueEar, SoftStrike], "old-miner", &[(Ore, 0.15), (Strength, 0.08)]),
         }
     }
 
@@ -338,14 +215,30 @@ pub struct Node {
     pub size: Size,
     /// Which of the six great branches it grows on. Nodes between two belong to the first.
     pub branch: usize,
-    pub name: &'static str,
+    title: Title,
     pub gains: Vec<Gain>,
     pub perk: Option<Perk>,
 }
 
+/// Where the name of a bud comes from.
+#[derive(Clone, Copy, Debug)]
+enum Title {
+    Node(&'static str),
+    Perk(Perk),
+    Skill(Skill),
+}
+
 impl Node {
+    pub fn name(&self) -> &'static str {
+        match self.title {
+            Title::Node(key) => text::name("node", key),
+            Title::Perk(perk) => perk.name(),
+            Title::Skill(skill) => skill.name(),
+        }
+    }
+
     pub fn lines(&self) -> Vec<String> {
-        let gains = self.gains.iter().map(|(stat, by)| format!("{}% {}", (by * 100.0).round(), stat.about()));
+        let gains = self.gains.iter().map(|(stat, by)| tr!("gain", share = (by * 100.0).round(), what = stat.about()));
         gains.chain(self.perk.map(|p| p.about().to_string())).collect()
     }
 }
@@ -362,8 +255,8 @@ pub struct Tree {
 }
 
 impl Tree {
-    fn grow(&mut self, id: u16, at: (f32, f32), branch: usize, size: Size, name: &'static str, gains: &[Gain], perk: Option<Perk>) -> usize {
-        self.nodes.push(Node { id, at, size, branch, name, gains: gains.to_vec(), perk });
+    fn grow(&mut self, id: u16, at: (f32, f32), branch: usize, size: Size, title: Title, gains: &[Gain], perk: Option<Perk>) -> usize {
+        self.nodes.push(Node { id, at, size, branch, title, gains: gains.to_vec(), perk });
         self.nodes.len() - 1
     }
 
@@ -433,7 +326,7 @@ struct Limb {
     shared: [Gain; 2],
 }
 
-pub const BRANCHES: [&str; 6] = ["Earth", "Water", "Fire", "Hearth", "Hands", "Wind"];
+pub const BRANCHES: [&str; 6] = ["earth", "water", "fire", "hearth", "hands", "wind"];
 
 fn limbs() -> [Limb; 6] {
     use Stat::*;
@@ -443,9 +336,9 @@ fn limbs() -> [Limb; 6] {
             name: BRANCHES[0],
             trunk: (Cherries, 0.01),
             clusters: [
-                cluster("Old roots", (Growth, 0.02), &[(Growth, 0.08), (Wisdom, 0.03)]),
-                cluster("Morning dew", (Dew, 0.03), &[(Dew, 0.1), (Walk, 0.02)]),
-                cluster("Full baskets", (Cherries, 0.02), &[(Cherries, 0.06), (PickCare, 0.1)]),
+                cluster("old-roots", (Growth, 0.02), &[(Growth, 0.08), (Wisdom, 0.03)]),
+                cluster("morning-dew", (Dew, 0.03), &[(Dew, 0.1), (Walk, 0.02)]),
+                cluster("full-baskets", (Cherries, 0.02), &[(Cherries, 0.06), (PickCare, 0.1)]),
             ],
             keystone: Perk::DryFarming,
             between: Perk::WildHeart,
@@ -455,9 +348,9 @@ fn limbs() -> [Limb; 6] {
             name: BRANCHES[1],
             trunk: (MillCare, 0.01),
             clusters: [
-                cluster("Steady stream", (MillCare, 0.025), &[(MillCare, 0.08), (Fresh, 0.1)]),
-                cluster("Long summer", (Sun, 0.025), &[(Sun, 0.08), (Slow, 0.03)]),
-                cluster("Patient machines", (Helpers, 0.04), &[(Helpers, 0.12), (HelperCare, 0.12)]),
+                cluster("steady-stream", (MillCare, 0.025), &[(MillCare, 0.08), (Fresh, 0.1)]),
+                cluster("long-summer", (Sun, 0.025), &[(Sun, 0.08), (Slow, 0.03)]),
+                cluster("patient-machines", (Helpers, 0.04), &[(Helpers, 0.12), (HelperCare, 0.12)]),
             ],
             keystone: Perk::Clockwork,
             between: Perk::NightShift,
@@ -467,9 +360,9 @@ fn limbs() -> [Limb; 6] {
             name: BRANCHES[2],
             trunk: (RoastCare, 0.01),
             clusters: [
-                cluster("Even flame", (RoastCare, 0.025), &[(RoastCare, 0.08), (HelperCare, 0.08)]),
-                cluster("Calm pour", (BrewCare, 0.02), &[(BrewCare, 0.07), (Patience, 0.1)]),
-                cluster("Nothing wasted", (Frugal, 0.02), &[(Frugal, 0.07), (Haggle, 0.04)]),
+                cluster("even-flame", (RoastCare, 0.025), &[(RoastCare, 0.08), (HelperCare, 0.08)]),
+                cluster("calm-pour", (BrewCare, 0.02), &[(BrewCare, 0.07), (Patience, 0.1)]),
+                cluster("nothing-wasted", (Frugal, 0.02), &[(Frugal, 0.07), (Haggle, 0.04)]),
             ],
             keystone: Perk::Purist,
             between: Perk::OnTheHouse,
@@ -479,9 +372,9 @@ fn limbs() -> [Limb; 6] {
             name: BRANCHES[3],
             trunk: (Friends, 0.02),
             clusters: [
-                cluster("Good listener", (Friends, 0.04), &[(Friends, 0.12), (Wisdom, 0.03)]),
-                cluster("Round numbers", (Tips, 0.03), &[(Tips, 0.09), (Price, 0.02)]),
-                cluster("A nice place to sit", (Charm, 0.02), &[(Charm, 0.08), (Patience, 0.15)]),
+                cluster("good-listener", (Friends, 0.04), &[(Friends, 0.12), (Wisdom, 0.03)]),
+                cluster("round-numbers", (Tips, 0.03), &[(Tips, 0.09), (Price, 0.02)]),
+                cluster("a-nice-place-to-sit", (Charm, 0.02), &[(Charm, 0.08), (Patience, 0.15)]),
             ],
             keystone: Perk::SlowCoffee,
             between: Perk::Gallery,
@@ -491,9 +384,9 @@ fn limbs() -> [Limb; 6] {
             name: BRANCHES[4],
             trunk: (Thrift, 0.01),
             clusters: [
-                cluster("Clay under the nails", (ClayCare, 0.025), &[(ClayCare, 0.1), (Thrift, 0.05)]),
-                cluster("Straight nails", (JointCare, 0.025), &[(JointCare, 0.1), (Thrift, 0.05)]),
-                cluster("Sharp tools", (Strength, 0.02), &[(Timber, 0.1), (Ore, 0.1)]),
+                cluster("clay-under-the-nails", (ClayCare, 0.025), &[(ClayCare, 0.1), (Thrift, 0.05)]),
+                cluster("straight-nails", (JointCare, 0.025), &[(JointCare, 0.1), (Thrift, 0.05)]),
+                cluster("sharp-tools", (Strength, 0.02), &[(Timber, 0.1), (Ore, 0.1)]),
             ],
             keystone: Perk::OwnHands,
             between: Perk::Tinker,
@@ -503,9 +396,9 @@ fn limbs() -> [Limb; 6] {
             name: BRANCHES[5],
             trunk: (Walk, 0.01),
             clusters: [
-                cluster("Long strides", (Walk, 0.015), &[(Walk, 0.05), (Slow, 0.02)]),
-                cluster("Sharp eyes", (Finds, 0.025), &[(Finds, 0.08), (Gather, 0.1)]),
-                cluster("Open mind", (Wisdom, 0.02), &[(Wisdom, 0.08), (Slow, 0.03)]),
+                cluster("long-strides", (Walk, 0.015), &[(Walk, 0.05), (Slow, 0.02)]),
+                cluster("sharp-eyes", (Finds, 0.025), &[(Finds, 0.08), (Gather, 0.1)]),
+                cluster("open-mind", (Wisdom, 0.02), &[(Wisdom, 0.08), (Slow, 0.03)]),
             ],
             keystone: Perk::NightOwl,
             between: Perk::LightFeet,
@@ -513,6 +406,9 @@ fn limbs() -> [Limb; 6] {
         },
     ]
 }
+
+/// The branch where the magic mirror learns something new.
+const VAIN: &str = BRANCHES[3];
 
 const TRUNK: [f32; 6] = [62.0, 108.0, 156.0, 206.0, 258.0, 312.0];
 /// Reach of a wreath of buds around its blossom.
@@ -532,7 +428,7 @@ fn great_tree() -> Tree {
         // Branches wind a little, like real ones.
         let along = |r: f32, side: f32| (dx * r - dy * side, dy * r + dx * side);
         let id = |slot: u16| b as u16 * 100 + slot;
-        let trunk: Vec<usize> = TRUNK.iter().enumerate().map(|(i, &r)| tree.grow(id(i as u16), along(r, 11.0 * (i as f32 * 1.9).sin()), b, Size::Bud, limb.name, &[limb.trunk], None)).collect();
+        let trunk: Vec<usize> = TRUNK.iter().enumerate().map(|(i, &r)| tree.grow(id(i as u16), along(r, 11.0 * (i as f32 * 1.9).sin()), b, Size::Bud, Title::Node(limb.name), &[limb.trunk], None)).collect();
         tree.roots.push(trunk[0]);
         tree.twigs.extend(trunk.windows(2).map(|w| (w[0], w[1])));
         for (c, cluster) in limb.clusters.iter().enumerate() {
@@ -544,15 +440,15 @@ fn great_tree() -> Tree {
             let wreath: Vec<usize> = (0..6)
                 .map(|i| {
                     let (x, y) = polar(first + TAU * i as f32 / 6.0, WREATH);
-                    tree.grow(id(slot + i), (middle.0 + x, middle.1 + y), b, Size::Bud, cluster.name, &[cluster.small], None)
+                    tree.grow(id(slot + i), (middle.0 + x, middle.1 + y), b, Size::Bud, Title::Node(cluster.name), &[cluster.small], None)
                 })
                 .collect();
-            let blossom = tree.grow(id(slot + 6), middle, b, Size::Blossom, cluster.name, cluster.great, None);
+            let blossom = tree.grow(id(slot + 6), middle, b, Size::Blossom, Title::Node(cluster.name), cluster.great, None);
             tree.twigs.push((from, wreath[0]));
             tree.twigs.extend((0..6).map(|i| (wreath[i], wreath[(i + 1) % 6])));
             tree.twigs.extend([(wreath[2], blossom), (wreath[4], blossom)]);
             if c == 2 {
-                let lantern = tree.grow(id(40), along(488.0, 0.0), b, Size::Lantern, limb.keystone.name(), &[], Some(limb.keystone));
+                let lantern = tree.grow(id(40), along(488.0, 0.0), b, Size::Lantern, Title::Perk(limb.keystone), &[], Some(limb.keystone));
                 tree.twigs.push((wreath[3], lantern));
                 tips.push((wreath[5], wreath[1]));
             }
@@ -564,14 +460,18 @@ fn great_tree() -> Tree {
         let id = |slot: u16| b as u16 * 100 + slot;
         let between = |share: f32, r: f32| polar(way(b) + TAU / 6.0 * share, r);
         let bow = [0.33, 0.67].map(|k| (k, 150.0));
-        let inner: Vec<usize> = bow.iter().enumerate().map(|(i, &(k, r))| tree.grow(id(50 + i as u16), between(k, r), b, Size::Bud, "Side shoot", &[limb.shared[i]], None)).collect();
+        let inner: Vec<usize> = bow.iter().enumerate().map(|(i, &(k, r))| tree.grow(id(50 + i as u16), between(k, r), b, Size::Bud, Title::Node("side-shoot"), &[limb.shared[i]], None)).collect();
         tree.twigs.extend([(trunks[b][2], inner[0]), (inner[0], inner[1]), (inner[1], trunks[next][2])]);
+        if limb.name == VAIN {
+            let faces = tree.grow(id(80), between(0.5, 218.0), b, Size::Lantern, Title::Perk(Perk::ManyFaces), &[], Some(Perk::ManyFaces));
+            tree.twigs.extend(inner.iter().map(|&shoot| (shoot, faces)));
+        }
         let outer: Vec<usize> = [0.2, 0.35, 0.65, 0.8]
             .iter()
             .enumerate()
-            .map(|(i, &k)| tree.grow(id(60 + i as u16), between(k, 404.0 + 22.0 * (k * std::f32::consts::PI).sin()), b, Size::Bud, "Long twig", &[limb.shared[i % 2]], None))
+            .map(|(i, &k)| tree.grow(id(60 + i as u16), between(k, 404.0 + 22.0 * (k * std::f32::consts::PI).sin()), b, Size::Bud, Title::Node("long-twig"), &[limb.shared[i % 2]], None))
             .collect();
-        let lantern = tree.grow(id(70), between(0.5, 440.0), b, Size::Lantern, limb.between.name(), &[], Some(limb.between));
+        let lantern = tree.grow(id(70), between(0.5, 440.0), b, Size::Lantern, Title::Perk(limb.between), &[], Some(limb.between));
         let ends = [tips[b], tips[next]].map(|(a, c)| (a, c));
         let near = |tree: &Tree, (a, c): (usize, usize), to: usize| {
             let far = |i: usize| (tree.nodes[i].at.0 - tree.nodes[to].at.0).hypot(tree.nodes[i].at.1 - tree.nodes[to].at.1);
@@ -590,9 +490,9 @@ fn small_tree(skill: Skill) -> Tree {
     let form = form(skill);
     let half = |(stat, by): Gain| (stat, by * 0.5);
     for &(id, x, y) in form.buds {
-        let lantern = |perk: Perk| (Size::Lantern, perk.name(), Vec::new(), Some(perk));
-        let bud = |gains: Vec<Gain>| (Size::Bud, skill.name(), gains, None);
-        let (size, name, gains, perk) = match id {
+        let lantern = |perk: Perk| (Size::Lantern, Title::Perk(perk), Vec::new(), Some(perk));
+        let bud = |gains: Vec<Gain>| (Size::Bud, Title::Skill(skill), gains, None);
+        let (size, title, gains, perk) = match id {
             0 => bud(vec![half(plan.left), half(plan.right)]),
             1 | 2 => bud(vec![plan.left]),
             3 | 4 => bud(vec![plan.right]),
@@ -600,10 +500,10 @@ fn small_tree(skill: Skill) -> Tree {
             6 => lantern(plan.perks[1]),
             7 => bud(vec![plan.left, plan.right]),
             8 => bud(vec![(Stat::Wisdom, 0.03)]),
-            9 => (Size::Blossom, plan.crown, plan.more.to_vec(), None),
+            9 => (Size::Blossom, Title::Node(plan.crown), plan.more.to_vec(), None),
             _ => bud(vec![half(if id % 2 == 0 { plan.left } else { plan.right })]),
         };
-        tree.grow(id, (x, y), skill as usize % 6, size, name, &gains, perk);
+        tree.grow(id, (x, y), skill as usize % 6, size, title, &gains, perk);
     }
     let place = |id: u16| form.buds.iter().position(|b| b.0 == id).expect("threads join buds of the form");
     tree.twigs = form.threads.iter().map(|&(a, b)| (place(a), place(b))).collect();
@@ -629,7 +529,7 @@ impl Which {
 
     pub fn name(self) -> &'static str {
         match self {
-            Self::Great => "The great tree",
+            Self::Great => tr!("great-tree"),
             Self::Of(skill) => skill.name(),
         }
     }
@@ -756,10 +656,15 @@ impl Growth {
         self.live(experience * 0.5);
     }
 
+    pub fn knows(&self, thing: &str) -> bool {
+        self.firsts.contains(thing)
+    }
+
     /// Whether this is the first time.
     pub fn first(&mut self, thing: &str, experience: f32) -> bool {
-        let new = self.firsts.insert(thing.into());
+        let new = !self.knows(thing);
         if new {
+            self.firsts.insert(thing.into());
             self.live(experience);
         }
         new
@@ -795,7 +700,7 @@ mod tests {
     #[test]
     fn every_perk_grows_somewhere() {
         let all: BTreeSet<Perk> = trees().flat_map(|(_, t)| &t.nodes).filter_map(|n| n.perk).collect();
-        assert_eq!(all.len(), Perk::LightFeet as usize + 1);
+        assert_eq!(all.len(), Perk::ManyFaces as usize + 1);
     }
 
     #[test]

@@ -1,5 +1,6 @@
 //! The steam wand: near the surface it blows air into the milk, deeper down it spins it silky.
 
+use coffee_text::tr;
 use bevy::{prelude::*, sprite::Anchor};
 
 use super::{Bench, Held};
@@ -48,7 +49,7 @@ fn enter(mut commands: Commands, ui: Ui, milky: Res<Milky>, camera: Single<Entit
         scene.spawn((ui.sheets.still("steam_wand", 0), Anchor::TOP_LEFT, at(226.0, 42.0, 2.0)));
         scene.spawn((Needle, Sprite::from_color(Color::srgb_u8(0xc2, 0x44, 0x3f), Vec2::new(2.0, 26.0)), Anchor::BOTTOM_CENTER, at(382.5, 92.5, 2.0)));
     });
-    stage(&mut commands, Mode::Steam).with_children(|stage| footer(stage, &ui, "Mouse or W/S: raise and lower the jug    Hold Space or mouse: steam    E: take the jug    Esc: back"));
+    stage(&mut commands, Mode::Steam).with_children(|stage| footer(stage, &ui, tr!("steam-keys")));
 }
 
 /// How far the surface is above the inner floor.
@@ -118,7 +119,7 @@ fn steam(
         fx.puff(Puff::Steam, hands.over(TIP.x + aside, TIP.y - 4.0), 0.0, 1);
     }
     if before < 78.0 && milk.heat >= 78.0 {
-        remarks.say("It smells scalded.");
+        remarks.say(tr!("steam-scalded"));
         fx.sounds.play("dull");
     }
 }

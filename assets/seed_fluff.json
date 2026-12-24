@@ -1,0 +1,60 @@
+{
+ "frames": [
+  {
+   "filename": "seed_fluff 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 9,
+    "h": 11
+   },
+   "duration": 200
+  },
+  {
+   "filename": "seed_fluff 1.aseprite",
+   "frame": {
+    "x": 9,
+    "y": 0,
+    "w": 9,
+    "h": 11
+   },
+   "duration": 200
+  },
+  {
+   "filename": "seed_fluff 2.aseprite",
+   "frame": {
+    "x": 18,
+    "y": 0,
+    "w": 9,
+    "h": 11
+   },
+   "duration": 200
+  },
+  {
+   "filename": "seed_fluff 3.aseprite",
+   "frame": {
+    "x": 27,
+    "y": 0,
+    "w": 9,
+    "h": 11
+   },
+   "duration": 200
+  }
+ ],
+ "meta": {
+  "image": "seed_fluff.png",
+  "size": {
+   "w": 36,
+   "h": 11
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "drift",
+    "from": 0,
+    "to": 3,
+    "direction": "forward"
+   }
+  ]
+ }
+}

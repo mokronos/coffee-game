@@ -1,6 +1,7 @@
 //! Milk into the cup, seen from above, with a sketchbook next to it that shows how it could look.
 
 use bevy::{prelude::*, sprite::Anchor, window::PrimaryWindow};
+use coffee_text::{self as text, tr};
 use coffee_sim::{
     brew::CUP,
     latte::{FRAMES, N, Pattern, Pour, SKETCH, Star, Surface},
@@ -116,7 +117,7 @@ fn enter(
         stage.spawn(node(BOOK.x + 24.0, BOOK.y + 142.0, 70.0, 30.0)).with_child((PageNote, ui.text("", 27.0, RUST)));
         let glass = Node { border: px(3).all(), align_items: AlignItems::End, ..node(442.0, 68.0, 9.0, 134.0) };
         stage.spawn((glass, BorderColor::all(INK), BackgroundColor(Color::srgb_u8(0x4a, 0x21, 0x14)))).with_child((FillBar, Node { width: percent(100), height: percent(0), ..default() }, BackgroundColor(CREAM)));
-        footer(stage, &ui, "Left mouse or Space: pour    Right mouse or Shift: lift    Q: next sketch    E: done    Esc: back");
+        footer(stage, &ui, tr!("pour-keys"));
     });
 }
 
@@ -221,12 +222,12 @@ fn leaf(
         book.time = 0.0;
     }
     let jug = pattern.hand(book.time);
-    set_text(&mut name, pattern.name());
+    set_text(&mut name, text::name("pattern", pattern.name()));
     set_text(&mut note, match jug {
         Some(jug) if jug.flow == 0.0 => "wait",
-        Some(jug) if jug.height > 0.5 => "from up high, quick",
-        Some(_) => "close to the coffee",
-        None => "like this",
+        Some(jug) if jug.height > 0.5 => tr!("pour-high"),
+        Some(_) => tr!("pour-low"),
+        None => tr!("pour-like-this"),
     });
     let film = pattern.frame(((book.time / pattern.seconds()).min(1.0) * (FRAMES - 1) as f32) as usize);
     let done = pattern.frame(FRAMES - 1);
@@ -285,11 +286,11 @@ fn serve(
     (bench.held, bench.milk) = (Held::Nothing, None);
     let Some(pattern) = score.pattern else {
         fx.sounds.play("cup_down");
-        remarks.say("Milk in coffee. No picture this time.");
+        remarks.say(tr!("pour-plain"));
         return;
     };
-    let star = ["", "bronze", "silver", "gold", "diamond"][score.star as usize];
-    remarks.say(&format!("A {}! A {star} star for it.", pattern.name()));
+    let picture = text::name("pattern", pattern.name());
+    remarks.say(&if score.star == Star::None { tr!("pour-picture", picture = picture) } else { tr!("pour-star", picture = picture, star = text::name("star", score.star)) });
     fx.sounds.play(["star1", "star2", "star3", "star4", "star5"][score.star as usize]);
     if score.star > Star::None {
         fx.puff(Puff::Spark, hands.over(MIDDLE.x, MIDDLE.y), 0.0, 20);

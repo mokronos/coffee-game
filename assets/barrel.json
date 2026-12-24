@@ -9,12 +9,22 @@
     "h": 30
    },
    "duration": 1000
+  },
+  {
+   "filename": "barrel 1.aseprite",
+   "frame": {
+    "x": 24,
+    "y": 0,
+    "w": 24,
+    "h": 30
+   },
+   "duration": 1000
   }
  ],
  "meta": {
   "image": "barrel.png",
   "size": {
-   "w": 24,
+   "w": 48,
    "h": 30
   },
   "scale": "1",
@@ -22,7 +32,7 @@
    {
     "name": "barrel",
     "from": 0,
-    "to": 0,
+    "to": 1,
     "direction": "forward"
    }
   ]

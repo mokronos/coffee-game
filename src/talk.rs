@@ -1,4 +1,7 @@
+use std::collections::VecDeque;
+
 use bevy::prelude::*;
+use coffee_text::tr;
 use coffee_sim::recipes::Recipe;
 
 use crate::{
@@ -7,8 +10,12 @@ use crate::{
     paper::card,
     settings::{Settings, TEXT_SPEEDS},
     sound::Sounds,
-    ui::{INK, RUST, Ui},
+    ui::{INK, RUST, Ui, set_text},
 };
+
+const PANEL: f32 = 238.0;
+/// So many letters fit into the panel.
+const PAGE: usize = 165;
 
 pub enum Face {
     Person(usize),
@@ -27,6 +34,33 @@ pub struct Talk {
     /// A recipe page that is handed over, and how many pieces of it you have.
     pub page: Option<(&'static Recipe, u8)>,
     pub text: String,
+}
+
+/// What is still to be read after this page.
+#[derive(Component)]
+struct Rest(VecDeque<String>);
+#[derive(Component)]
+struct Further;
+
+/// Splits a text into pages, after a sentence wherever that is possible.
+fn pages(text: &str) -> VecDeque<String> {
+    let mut pages: VecDeque<String> = VecDeque::new();
+    let mut page = String::new();
+    for sentence in text.split_inclusive(['.', '!', '?']) {
+        if page.chars().count() + sentence.trim_end().chars().count() > PAGE && page.chars().any(char::is_alphanumeric) && sentence.starts_with(' ') {
+            pages.push_back(std::mem::take(&mut page));
+        }
+        for word in sentence.split_inclusive(' ') {
+            if page.chars().count() + word.trim_end().chars().count() > PAGE {
+                pages.push_back(std::mem::take(&mut page));
+            }
+            page += word;
+        }
+    }
+    pages.push_back(page);
+    let last = pages.len() - 1;
+    pages.iter_mut().enumerate().for_each(|(i, page)| *page = format!("{}{}", page.trim(), if i < last { " ..." } else { "" }));
+    pages
 }
 
 /// Text that appears letter by letter, with a little voice.
@@ -62,8 +96,8 @@ fn open(mut commands: Commands, ui: Ui, talk: Res<Talk>, mut sounds: Sounds) {
         bottom: px(30),
         left: px(260),
         width: px(920),
-        min_height: px(196),
-        padding: UiRect::axes(px(40), px(30)).with_bottom(px(42)),
+        height: px(PANEL),
+        padding: UiRect::axes(px(40), px(26)).with_bottom(px(50)),
         column_gap: px(28),
         align_items: AlignItems::Center,
         ..default()
@@ -92,20 +126,26 @@ fn open(mut commands: Commands, ui: Ui, talk: Res<Talk>, mut sounds: Sounds) {
                     title.spawn(ui.icon(if i < talk.hearts.unwrap_or(0) { "heart" } else { "heart_empty" }, 1.5));
                 }
             });
-            column.spawn((Typed::new(&talk.text, voice), ui.text("", 32.0, INK)));
+            let mut pages = pages(&talk.text);
+            let first = pages.pop_front().unwrap_or_default();
+            column.spawn((Typed::new(first, voice), Rest(pages), ui.text("", 32.0, INK)));
         });
-        panel.spawn((ui.text("E: continue", 22.0, RUST), Node { position_type: PositionType::Absolute, bottom: px(16), right: px(36), ..default() }));
+        panel.spawn((Further, ui.text("", 22.0, RUST), Node { position_type: PositionType::Absolute, bottom: px(16), right: px(36), ..default() }));
     });
 }
 
-fn go_on(controls: Res<Controls>, mouse: Res<ButtonInput<MouseButton>>, mut line: Single<&mut Typed>, mut next: ResMut<NextState<Mode>>) {
+fn go_on(controls: Res<Controls>, mouse: Res<ButtonInput<MouseButton>>, line: Single<(&mut Typed, &mut Rest)>, mut further: Single<&mut Text, With<Further>>, mut next: ResMut<NextState<Mode>>) {
+    let (mut line, mut rest) = line.into_inner();
+    set_text(&mut further, if rest.0.is_empty() { tr!("keys-close") } else { tr!("keys-read-on") });
     if !controls.any_just_pressed(YES) && !controls.just_pressed(Control::Back) && !mouse.just_pressed(MouseButton::Left) {
         return;
     }
-    if line.is_done() {
-        next.set(Mode::World);
-    } else {
+    if !line.is_done() {
         line.finish();
+    } else if let Some(page) = rest.0.pop_front() {
+        *line = Typed::new(page, line.voice);
+    } else {
+        next.set(Mode::World);
     }
 }
 

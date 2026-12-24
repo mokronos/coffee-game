@@ -25,7 +25,7 @@ Decisions made by the player whose game this is. Check new work against them.
 - Experience comes from living: work, new places, new drinks, found pages, wishes, sleep. Nothing is only a grind.
 - One great tree for everything, as branched as Path of Exile's but our own: an old coffee tree spread out like a star map, with a branch for each of the six stones. Buds turn into cherries, blossoms have names, lanterns change how things are done, often at a price.
 - Twelve small trees, one for each craft. They grow from doing that craft.
-- Looking is possible everywhere (K). Small trees grow everywhere, the great tree only at the six stones. There a crystal takes a point back.
+- All trees can be looked at and grown everywhere (K). A crystal takes a point back.
 - Upgrades make sense and are creative, never overpowered. Even with everything taken nothing is certain or free.
 - Pace, from a simulated sum over normal days: great tree level 3 on the first day, 10 after about five, 20 after two weeks, 40 after six weeks. A small tree is full after two weeks (brewing) to five (mining, washing).
 
@@ -61,6 +61,8 @@ Decisions made by the player whose game this is. Check new work against them.
 
 - The roaster's drum melts if it gets hotter than its metal can stand: zinc first, then copper, iron, star metal. This is a reason to forge a better one, never the end of anything. No explosions.
 - It rains on about one day in three. Rain waters the field, stops the drying, puts fires out and wets clothes and wood.
+- Every kind of weather comes within twelve days: clear, grey, rain, thunderstorm, wind, fog, heat, sun with rain, and dandelion seeds. Each has its own light, sound, movement and music, and each is good for something: wind and storms bring wood, fog brings glowcaps, heat dries beans and makes people want ice, lightning leaves charcoal behind, a rainbow has an end, and some falling stars come all the way down. The evening before gives a hint.
+- Nothing that looks like it could be opened is only decoration. Crates belong to everybody: take what is in them, leave something, and they are filled again sooner. The first time, something of Alma's lies at the bottom. Green beans get better in a barrel.
 - Bodies have a temperature. Cold makes slow and shivers, fire, sun, the hot spring and hot coffee warm. It shows on the body, never as a bar, and nobody is ever harmed.
 
 ## In the valley or close up
@@ -97,10 +99,16 @@ Decisions made by the player whose game this is. Check new work against them.
 ## Guidance
 - The arrow to the next step is off by default and stays an option.
 - Small hints belong in dialogue and first pickups, with the direction in words ("south-east of the cafe").
+- The first page of the notebook shows how much there is and how much of it has been found, as a share of the whole valley and chapter by chapter. Names stay secret until they are found, hints do not: each says where to look or what to try.
+- The map marks places by what is done there, brightly when something waits, and unknown areas with a question mark. In brackets stands how many things there have not been tried.
 
 ## Everything else
 - Every step can be automated, but slowly and progressively.
 - Upgrades are real, slightly fantastic contraptions, never generic cogwheels. Speed upgrades are still missing.
 - Nature sounds are recordings (`audio/CREDITS.md`) and stay well below the music. Synthesised ones hummed like bees.
+- The game keeps to itself. News is a small icon that pulses, never big words over the valley, and long texts come a few lines at a time.
+- The night is a pleasure and short: jump into the water bed, bounce, sleep, sunrise, a page with what the day brought, and out of bed again.
+- The player looks the way they want, from a few good choices. A magic mirror changes it later.
+- Everybody can play in their own language. Jokes are rewritten, not translated.
 - Walking is permissive: no invisible walls, no getting stuck between stones, no walking through walls.
 - The title "The Last Stop" is a suggestion, not decided.

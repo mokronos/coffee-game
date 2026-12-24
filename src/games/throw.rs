@@ -8,6 +8,7 @@ use bevy::{
     sprite::Anchor,
     window::PrimaryWindow,
 };
+use coffee_text::{self as text, tr};
 use coffee_sim::pottery::{Body, CLAY_PER_POT, Glaze, RINGS, Shape, Vessel, Wheel};
 
 use super::{
@@ -119,30 +120,30 @@ fn show(mut commands: Commands, ui: Ui, plan: Res<Plan>, play: Res<Play>, panel:
     let cup = plan.vessel(1.0);
     let have = |material| play.materials(material);
     let glaze = match cup.glaze.material() {
-        Some(material) => format!("1 {}, you have {}", material.name().to_lowercase(), have(material)),
-        None => "clear, costs nothing".into(),
+        Some(material) => tr!("wheel-glaze-cost", what = text::inside(material.name()), count = have(material)),
+        None => tr!("wheel-glaze-free").into(),
     };
-    let clay = format!("{CLAY_PER_POT} {}, you have {}", cup.body.material().name().to_lowercase(), have(cup.body.material()));
+    let clay = tr!("wheel-clay-cost", amount = CLAY_PER_POT, what = text::inside(cup.body.material().name()), count = have(cup.body.material()));
     let problem = match () {
-        _ if play.kiln.is_finished() => Some("The kiln is full of finished cups. Open it first."),
-        _ if play.kiln.is_burning() => Some("The kiln is burning. Come back when it has cooled down."),
-        _ if play.kiln.pots.len() >= play.kiln_room() => Some("The kiln is full. Light it first."),
-        _ if have(cup.body.material()) < CLAY_PER_POT => Some("Not enough clay. Dig some at the bank, it's just south-east of here."),
-        _ if !play.can_throw(cup.body, cup.glaze) => Some("Something for this glaze is missing."),
+        _ if play.kiln.is_finished() => Some(tr!("kiln-finished")),
+        _ if play.kiln.is_burning() => Some(tr!("kiln-burning")),
+        _ if play.kiln.pots.len() >= play.kiln_room() => Some(tr!("kiln-full")),
+        _ if have(cup.body.material()) < CLAY_PER_POT => Some(tr!("wheel-no-clay")),
+        _ if !play.can_throw(cup.body, cup.glaze) => Some(tr!("wheel-no-glaze")),
         _ => None,
     };
     commands.entity(panel.0).despawn_children().with_children(|panel| {
-        panel.spawn(ui.text("At the potter's wheel", 38.0, CREAM));
+        panel.spawn(ui.text(tr!("wheel"), 38.0, CREAM));
         panel.spawn(Node { column_gap: px(30), align_items: AlignItems::Center, margin: px(10).vertical(), ..default() }).with_children(|head| {
             head.spawn(ui.picture("wares", cup.frame(), 7.0));
             head.spawn(Node { flex_direction: FlexDirection::Column, row_gap: px(4), ..default() }).with_children(|column| {
-                column.spawn(ui.text(format!("A {}", cup.name()), 32.0, GOLD));
+                column.spawn(ui.text(text::capital(&cup.name()), 32.0, GOLD));
                 column.spawn(ui.text(cup.shape.about(), 25.0, SOFT));
-                column.spawn(ui.text(format!("Worth up to {} coins at the market.", cup.price()), 25.0, SOFT));
-                column.spawn(ui.text(format!("{} of {} waiting in the kiln", play.kiln.pots.len(), play.kiln_room()), 25.0, SOFT));
+                column.spawn(ui.text(tr!("wheel-worth", coins = cup.price()), 25.0, SOFT));
+                column.spawn(ui.text(tr!("wheel-waiting", count = play.kiln.pots.len(), goal = play.kiln_room()), 25.0, SOFT));
             });
         });
-        let rows = [("Shape", cup.shape.name().to_string(), cup.shape.about().to_string()), ("Clay", cup.body.name().into(), clay), ("Glaze", cup.glaze.name().into(), glaze)];
+        let rows = [(tr!("wheel-shape"), cup.shape.name().to_string(), cup.shape.about().to_string()), (tr!("wheel-clay"), cup.body.name().into(), clay), (tr!("wheel-glaze"), cup.glaze.name().into(), glaze)];
         for (i, (name, value, note)) in rows.into_iter().enumerate() {
             ui.row(panel, i).with_children(|row| {
                 row.spawn((Node { width: px(110), ..default() }, children![ui.text(name, 30.0, CREAM)]));
@@ -151,10 +152,10 @@ fn show(mut commands: Commands, ui: Ui, plan: Res<Plan>, play: Res<Play>, panel:
             });
         }
         ui.row(panel, 3).with_children(|row| {
-            row.spawn(ui.text(problem.unwrap_or("Sit down at the wheel"), 30.0, if problem.is_some() { SOFT } else { CREAM }));
+            row.spawn(ui.text(problem.unwrap_or(tr!("wheel-start")), 30.0, if problem.is_some() { SOFT } else { CREAM }));
         });
         panel.spawn(spacer());
-        panel.spawn(ui.text("W/S: choose    A/D: change    E: start    Esc: leave", 22.0, SOFT));
+        panel.spawn(ui.text(tr!("wheel-choice-keys"), 22.0, SOFT));
     });
 }
 
@@ -166,7 +167,7 @@ fn enter(mut commands: Commands, ui: Ui, plan: Res<Plan>, clay: Res<Clay>, camer
         scene.spawn((ui.sheets.still("wheel_scene", 0), Transform::from_xyz(0.0, 0.0, 0.5)));
         scene.spawn((Sprite::from_image(clay.0.clone()), Anchor::BOTTOM_CENTER, Transform::from_translation(WHEEL_TOP.extend(1.0))));
     });
-    stage(&mut commands, Mode::Throw).with_children(|stage| footer(stage, &ui, "Keep your hands on the dotted line    Mouse or A/D: in and out"));
+    stage(&mut commands, Mode::Throw).with_children(|stage| footer(stage, &ui, tr!("wheel-keys")));
 }
 
 fn shape(
@@ -210,13 +211,13 @@ fn shape(
     }
     let left = coffee_sim::pottery::PASSES - 1 - wheel.pass();
     let words = match off {
-        _ if wheel.wobble > 0.12 && wheel.wobble > 0.5 * off.abs() => "Slowly! Hasty hands make it wobble",
-        o if o > 0.09 => "Too wide, press in a little",
-        o if o < -0.09 => "Too narrow, let it open up",
+        _ if wheel.wobble > 0.12 && wheel.wobble > 0.5 * off.abs() => tr!("wheel-slowly"),
+        o if o > 0.09 => tr!("wheel-wide"),
+        o if o < -0.09 => tr!("wheel-narrow"),
         _ => match left {
-            0 => "Last pull. Steady...",
-            1 => "Lovely. One more pull after this",
-            _ => "Lovely, keep following the line",
+            0 => tr!("wheel-last"),
+            1 => tr!("wheel-one-more"),
+            _ => tr!("wheel-lovely"),
         },
     };
     if !game.wheel.is_done() {
@@ -229,12 +230,12 @@ fn shape(
     let eye = view.translation();
     fx.puff(Puff::Spark, Vec2::new(eye.x, -(eye.y + WHEEL_TOP.y)), 50.0, 24);
     let why = match () {
-        _ if game.wheel.wobble > 0.15 => "Quick movements made it wobble. ",
-        _ if game.wheel.likeness() < 0.75 => "The wall is a bit off the line. ",
+        _ if game.wheel.wobble > 0.15 => tr!("wheel-wobbled"),
+        _ if game.wheel.likeness() < 0.75 => tr!("wheel-off"),
         _ => "",
     };
-    let light = if play.kiln.pots.len() == 1 { "It waits in the kiln. Light it with 2 wood, it has room for more." } else { "It waits in the kiln with the others." };
-    outcome(&mut fx.commands, &ui, Mode::Throw, None, &format!("A {}", cup.name()), score, &format!("{} {why}{light}", quality_words(score)));
+    let light = if play.kiln.pots.len() == 1 { tr!("wheel-first-pot") } else { tr!("wheel-more-pots") };
+    outcome(&mut fx.commands, &ui, Mode::Throw, None, &text::capital(&cup.name()), score, &[quality_words(score), why, light].join(" "));
 }
 
 const EARTH: [[u8; 3]; 5] = [[0x6b, 0x3a, 0x2e], [0x96, 0x57, 0x3a], [0xb9, 0x76, 0x4b], [0xd2, 0x95, 0x64], [0xe8, 0xb5, 0x82]];

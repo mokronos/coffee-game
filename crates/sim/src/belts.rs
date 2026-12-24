@@ -1,5 +1,6 @@
 //! Belts between the machines. They run where the player walked while the belt was rolled out.
 
+use coffee_text::{self as text};
 use serde::{Deserialize, Serialize};
 
 use crate::beans::Beans;
@@ -20,20 +21,19 @@ impl Line {
     pub const ALL: [Self; 3] = [Self::FieldToMill, Self::MillToPatio, Self::PatioToRoaster];
 
     pub fn name(self) -> &'static str {
-        match self {
-            Self::FieldToMill => "Cherry belt",
-            Self::MillToPatio => "Washed bean belt",
-            Self::PatioToRoaster => "Green bean belt",
-        }
+        text::name("belt", self)
+    }
+
+
+    /// Under which name the first one is remembered.
+    pub fn memory(self) -> String {
+        format!("{self:?}")
     }
 
     pub fn towards(self) -> &'static str {
-        match self {
-            Self::FieldToMill => "the water mill",
-            Self::MillToPatio => "the drying beds",
-            Self::PatioToRoaster => "the roaster",
-        }
+        text::said("belt", self, "towards")
     }
+
 }
 
 /// A crate under way.

@@ -13,7 +13,9 @@ mod toss;
 pub use pour::{Autopilot, Hand as PouringHand};
 
 use bevy::{prelude::*, sprite::Anchor};
+use coffee_text::{self as text, tr};
 use coffee_sim::{
+    beans::Form,
     gear,
     beans::RoastLevel,
     brew::{Brewed, Charge, Cup, Extra, Extras, Filter, Lever, Milk, Pot, Pull},
@@ -31,6 +33,7 @@ use crate::{
     controls::Control,
     fx::{Fx, Puff},
     paper::card,
+    save::Opened,
     ui::{CREAM, INK, SOFT, Ui, set_text, variety_tag},
 };
 
@@ -112,6 +115,7 @@ fn jar_x(extra: Extra) -> f32 {
 
 pub fn plugin(app: &mut App) {
     app.init_resource::<Bench>()
+        .add_observer(|_: On<Opened>, mut bench: ResMut<Bench>| *bench = default())
         .add_plugins((grind::plugin, lever::plugin, sand::plugin, drip::plugin, steam::plugin, toss::plugin, pour::plugin))
         .add_systems(OnEnter(Mode::Bench), enter)
         .add_systems(Update, (choose, act).chain().run_if(in_state(Mode::Bench)).run_if(not(any_with_component::<super::Outcome>)))
@@ -162,7 +166,7 @@ fn enter(mut commands: Commands, ui: Ui, play: Res<Play>, camera: Single<Entity,
             });
         });
         stage.spawn((Pinned, node(0.0, 0.0, 480.0, 270.0)));
-        footer(stage, &ui, "A/D/W/S or mouse: look around    E or click: take, use, put in    Q: next page    Esc: leave");
+        footer(stage, &ui, tr!("bench-keys"));
     });
 }
 
@@ -242,14 +246,14 @@ fn act(
                 play.return_extra(old);
                 bench.held = Held::Nothing;
             } else if !matches!(held, Held::Nothing) {
-                return deny(&mut fx, "Your hands are full.");
+                return deny(&mut fx, tr!("bench-hands-full"));
             }
             if matches!(held, Held::Extra(old) if old == extra) {
                 fx.sounds.play("place");
                 return;
             }
             if !play.take_extra(extra) {
-                return deny(&mut fx, "The jar is empty.");
+                return deny(&mut fx, tr!("bench-jar-empty"));
             }
             bench.held = Held::Extra(extra);
             fx.sounds.play(sound_of(extra));
@@ -263,24 +267,24 @@ fn act(
             }
             next.set(Mode::Grind);
         }
-        (Tool::Machine, Held::Grounds(charge)) if charge.is_fruit() => deny(&mut fx, "Whole cherries in there? The machine would never forgive you."),
+        (Tool::Machine, Held::Grounds(charge)) if charge.is_fruit() => deny(&mut fx, tr!("bench-machine-fruit")),
         (Tool::Machine, Held::Grounds(charge)) => {
             if bench.lever.is_some() {
-                return deny(&mut fx, "There is already coffee in the basket.");
+                return deny(&mut fx, tr!("bench-basket-full"));
             }
             bench.lever = Some(Lever::new(charge, gear::steam(play.gear(gear::Part::Boiler)), &mut fx.dice.0));
             bench.held = Held::Nothing;
             next.set(Mode::Lever);
         }
         (Tool::Machine, Held::Nothing) if bench.lever.is_some() => next.set(Mode::Lever),
-        (Tool::Machine, Held::Nothing) => deny(&mut fx, "The basket is empty."),
+        (Tool::Machine, Held::Nothing) => deny(&mut fx, tr!("bench-basket-empty")),
         (Tool::Jug, held @ (Held::Nothing | Held::Milk(_))) => {
             if let Held::Milk(milk) = held {
                 bench.milk = Some(milk);
                 bench.held = Held::Nothing;
             } else if bench.milk.is_none() {
                 if !play.take_milk() {
-                    return deny(&mut fx, "No milk left. Basil has some.");
+                    return deny(&mut fx, tr!("bench-no-milk"));
                 }
                 bench.milk = Some(Milk::default());
             }
@@ -289,7 +293,7 @@ fn act(
         (Tool::Pot, Held::Nothing) => next.set(Mode::Sand),
         (Tool::Pot, Held::Grounds(charge)) => {
             if bench.pot.charge.is_some() {
-                return deny(&mut fx, "There is already something in the pot.");
+                return deny(&mut fx, tr!("bench-pot-full"));
             }
             bench.pot.charge = Some(charge);
             bench.held = Held::Nothing;
@@ -297,11 +301,11 @@ fn act(
             next.set(Mode::Sand);
         }
         (Tool::Filter, Held::Nothing) if bench.filter.is_some() => next.set(Mode::Drip),
-        (Tool::Filter, Held::Nothing) => deny(&mut fx, "The cloth is empty."),
-        (Tool::Filter, Held::Grounds(charge)) if charge.is_fruit() => deny(&mut fx, "The water would run right past them."),
+        (Tool::Filter, Held::Nothing) => deny(&mut fx, tr!("bench-cloth-empty")),
+        (Tool::Filter, Held::Grounds(charge)) if charge.is_fruit() => deny(&mut fx, tr!("bench-filter-fruit")),
         (Tool::Filter, Held::Grounds(charge)) => {
             if bench.filter.is_some() {
-                return deny(&mut fx, "The old coffee is still in the cloth.");
+                return deny(&mut fx, tr!("bench-cloth-full"));
             }
             bench.filter = Some(Filter::new(charge));
             bench.held = Held::Nothing;
@@ -309,11 +313,11 @@ fn act(
         }
         (tool @ (Tool::Pot | Tool::Cup), Held::Extra(extra)) => {
             if tool == Tool::Cup && !bench.cup.has_room(extra) {
-                return deny(&mut fx, "The cup would run over.");
+                return deny(&mut fx, tr!("bench-cup-full"));
             }
             let fits = if tool == Tool::Pot { bench.pot.add(extra) } else { bench.cup.add(extra) };
             if !fits {
-                return deny(&mut fx, "That's more than enough.");
+                return deny(&mut fx, tr!("bench-enough"));
             }
             fx.sounds.play(sound_of(extra));
             bench.held = Held::Nothing;
@@ -326,10 +330,10 @@ fn act(
             bench.pull = Some(Pull::new(bench.cup.froth, &mut fx.dice.0));
             next.set(Mode::Toss);
         }
-        (Tool::Tins, _) => deny(&mut fx, "There is no coffee in the cup to throw."),
+        (Tool::Tins, _) => deny(&mut fx, tr!("bench-nothing-to-throw")),
         (Tool::Cup, Held::Coffee(coffee)) => {
             if bench.cup.coffee.is_some() {
-                return deny(&mut fx, "There is already coffee in the cup.");
+                return deny(&mut fx, tr!("bench-cup-has-coffee"));
             }
             bench.cup.pour_in(coffee);
             bench.held = Held::Nothing;
@@ -337,27 +341,27 @@ fn act(
         }
         (Tool::Cup, Held::Milk(milk)) => {
             if bench.cup.coffee.is_none() {
-                return deny(&mut fx, "Milk alone? The cat would like that.");
+                return deny(&mut fx, tr!("bench-milk-alone"));
             }
             if bench.cup.milk > 0.0 {
-                return deny(&mut fx, "There is already milk in the cup.");
+                return deny(&mut fx, tr!("bench-cup-has-milk"));
             }
             bench.milk = Some(milk);
             next.set(Mode::Pour);
         }
         (Tool::Cup, Held::Nothing) => {
             let cup = bench.cup;
-            let Some((coffee, new)) = play.finish(cup) else { return deny(&mut fx, "There is no coffee in it yet.") };
+            let Some((coffee, new)) = play.finish(cup) else { return deny(&mut fx, tr!("bench-no-coffee")) };
             bench.cup = Cup::default();
             let notes = cup.taste(coffee.drink).join(" ");
-            let title = if new { format!("New: {}!", coffee.drink.name()) } else { coffee.name() };
+            let title = if new { tr!("bench-new", drink = coffee.drink.name()) } else { coffee.name() };
             fx.sounds.play(if new { "discover" } else { "cup_down" });
             if new {
                 (0..5).for_each(|i| fx.puff(Puff::Spark, hands.over(140.0 + 50.0 * i as f32, 90.0), 0.0, 14));
             }
             let more = match (new, coffee.drink) {
-                (true, _) => "Your guests will hear about it. ",
-                (_, Drink::House) => "Drink it, serve it, or remember what you did. ",
+                (true, _) => tr!("bench-news-spread"),
+                (_, Drink::House) => tr!("bench-nameless"),
                 _ => "",
             };
             outcome(&mut commands, &ui, Mode::Bench, Some(coffee.drink.icon()), &title, coffee.quality(), &format!("{notes}\n{more}"));
@@ -366,24 +370,24 @@ fn act(
             let gone = match held {
                 Held::Nothing if !bench.cup.is_empty() => {
                     bench.cup = Cup::default();
-                    "The cup is empty again."
+                    tr!("bench-cup-emptied")
                 }
                 Held::Nothing if !bench.pot.is_empty() => {
                     bench.pot = Pot::default();
-                    "The pot is empty again."
+                    tr!("bench-pot-emptied")
                 }
-                Held::Nothing => return deny(&mut fx, "Nothing to pour away."),
+                Held::Nothing => return deny(&mut fx, tr!("bench-nothing-to-pour")),
                 Held::Extra(extra) => {
                     play.return_extra(extra);
-                    "Back into its jar."
+                    tr!("bench-returned")
                 }
-                _ => "Gone. The herbs below the window will be awake tonight.",
+                _ => tr!("bench-gone"),
             };
             bench.held = Held::Nothing;
             fx.sounds.play("sink");
             remarks.say(gone);
         }
-        _ => deny(&mut fx, "That doesn't go in there."),
+        _ => deny(&mut fx, tr!("bench-misfit")),
     }
 }
 
@@ -401,16 +405,21 @@ fn sound_of(extra: Extra) -> &'static str {
 /// Words for what lies in a cup or pot.
 fn extras_words(extras: Extras) -> Vec<String> {
     let some = Extra::ALL.into_iter().filter(|&e| extras[e as usize] > 0);
-    some.map(|e| if extras[e as usize] > 1 { format!("{} x{}", e.name().to_lowercase(), extras[e as usize]) } else { e.name().to_lowercase() }).collect()
+    some.map(|e| if extras[e as usize] > 1 { format!("{} x{}", text::inside(e.name()), extras[e as usize]) } else { text::inside(e.name()) }).collect()
 }
 
 fn grounds_words(charge: &Charge) -> String {
     let variety = charge.variety.name();
     if charge.is_fruit() {
-        return format!("a handful of {} {variety} cherries", if charge.form == coffee_sim::beans::Form::Unripe { "green" } else { "red" });
+        return if charge.form == Form::Unripe { tr!("handful-green", variety = variety) } else { tr!("handful-red", variety = variety) };
     }
-    let size = ["dust of", "finely ground", "ground", "coarsely ground"][((charge.size * 4.0) as usize).min(3)];
-    format!("{size} {variety} {}", charge.roast().name())
+    let roast = charge.roast().name();
+    match charge.size {
+        s if s < 0.25 => tr!("grounds-dust", variety = variety, roast = roast),
+        s if s < 0.5 => tr!("grounds-fine", variety = variety, roast = roast),
+        s if s < 0.75 => tr!("grounds-medium", variety = variety, roast = roast),
+        _ => tr!("grounds-coarse", variety = variety, roast = roast),
+    }
 }
 
 fn contents(bench: &Bench, tool: Tool, play: &Play) -> String {
@@ -419,43 +428,43 @@ fn contents(bench: &Bench, tool: Tool, play: &Play) -> String {
         Tool::Grinder => parts.extend(bench.jar.map(|c| grounds_words(&c))),
         Tool::Machine => parts.extend(bench.lever.as_ref().map(|l| grounds_words(&l.charge))),
         Tool::Filter => parts.extend(bench.filter.as_ref().map(|f| grounds_words(&f.charge))),
-        Tool::Jug => parts.push(if bench.milk.is_some() { "with milk in it".into() } else { format!("{} portions of milk in the cold box", play.milk) }),
+        Tool::Jug => parts.push(if bench.milk.is_some() { tr!("jug-with-milk").into() } else { tr!("jug-portions", count = play.milk) }),
         Tool::Pot => {
             parts.extend(bench.pot.charge.map(|c| grounds_words(&c)));
             parts.extend(extras_words(bench.pot.extras));
             if bench.pot.water > 0.0 {
-                parts.push(if bench.pot.heat > 60.0 { "hot water" } else { "water" }.into());
+                parts.push(if bench.pot.heat > 60.0 { tr!("hot-water") } else { tr!("water") }.into());
             }
         }
         Tool::Cup => {
             parts.extend(extras_words(bench.cup.first));
-            parts.extend(bench.cup.coffee.map(|_| "coffee".into()));
+            parts.extend(bench.cup.coffee.map(|_| tr!("coffee").into()));
             if bench.cup.milk > 0.0 {
-                parts.push("milk".into());
+                parts.push(tr!("milk").into());
             }
             parts.extend(extras_words(bench.cup.extras));
             if bench.cup.froth > 0.3 {
-                parts.push("a head of froth".into());
+                parts.push(tr!("froth").into());
             }
         }
-        Tool::Board => return format!("{} pages so far", known(play).len()),
-        Tool::Jar(extra) if !play.has_extra(extra) => return "none left".into(),
+        Tool::Board => return tr!("board-pages", count = known(play).len()),
+        Tool::Jar(extra) if !play.has_extra(extra) => return tr!("none-left").into(),
         Tool::Tins | Tool::Sink | Tool::Jar(_) => return String::new(),
     }
-    if parts.is_empty() { "empty".into() } else { parts.join(", ") }
+    if parts.is_empty() { tr!("empty").into() } else { parts.join(", ") }
 }
 
 fn name(tool: Tool) -> &'static str {
     match tool {
-        Tool::Board => "Pinned pages",
-        Tool::Grinder => "Coffee mill",
-        Tool::Machine => "Lever machine",
-        Tool::Jug => "Milk jug",
-        Tool::Pot => "Copper pot",
-        Tool::Filter => "Cloth filter",
-        Tool::Tins => "Tin jugs",
-        Tool::Cup => "Cup",
-        Tool::Sink => "Washing-up bowl",
+        Tool::Board => tr!("tool-board"),
+        Tool::Grinder => tr!("tool-grinder"),
+        Tool::Machine => tr!("tool-machine"),
+        Tool::Jug => tr!("tool-jug"),
+        Tool::Pot => tr!("tool-pot"),
+        Tool::Filter => tr!("tool-filter"),
+        Tool::Tins => tr!("tool-tins"),
+        Tool::Cup => tr!("tool-cup"),
+        Tool::Sink => tr!("tool-sink"),
         Tool::Jar(extra) => extra.name(),
     }
 }
@@ -464,9 +473,9 @@ fn held_words(held: &Held) -> Option<String> {
     Some(match held {
         Held::Nothing => return None,
         Held::Grounds(charge) => grounds_words(charge),
-        Held::Extra(extra) => extra.name().to_lowercase(),
-        Held::Coffee(_) => "hot coffee".into(),
-        Held::Milk(_) => "warm milk".into(),
+        Held::Extra(extra) => text::inside(extra.name()),
+        Held::Coffee(_) => tr!("hot-coffee").into(),
+        Held::Milk(_) => tr!("warm-milk").into(),
     })
 }
 
@@ -504,7 +513,7 @@ fn show(
         Held::Extra(extra) => Some(("jars", extra.id().to_string())),
         Held::Coffee(_) => Some(("icons", "espresso".into())),
         Held::Milk(_) => Some(("icons", "do_milk".into())),
-        Held::Grounds(c) if c.is_fruit() => Some(("icons", format!("{}_{}", if c.form == coffee_sim::beans::Form::Unripe { "unripe" } else { "cherry" }, variety_tag(c.variety)))),
+        Held::Grounds(c) if c.is_fruit() => Some(("icons", format!("{}_{}", if c.form == Form::Unripe { "unripe" } else { "cherry" }, variety_tag(c.variety)))),
         Held::Grounds(c) => Some(("icons", ["do_grind_powder", "do_grind_fine", "do_grind_medium", "do_grind_coarse"][((c.size * 4.0) as usize).min(3)].into())),
     };
     carried.2.set_if_neq(if picture.is_some() { Visibility::Inherited } else { Visibility::Hidden });
@@ -515,7 +524,7 @@ fn show(
         carried.0.translation = carried.0.translation.lerp(goal, (time.delta_secs() * 14.0).min(1.0));
     }
     set_text(&mut label, match held_words(&bench.held) {
-        Some(words) => format!("{}    (in your hand: {words})", name(bench.on)),
+        Some(words) => tr!("in-your-hand", tool = name(bench.on), words = words),
         None => name(bench.on).into(),
     });
     set_text(&mut inside, contents(&bench, bench.on, &play));

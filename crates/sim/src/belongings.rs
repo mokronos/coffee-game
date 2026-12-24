@@ -106,6 +106,9 @@ impl Game {
     /// Takes something off the ground, for the pockets or the pack. Nothing if it is too hot.
     pub fn lift(&mut self, id: u32) -> Option<Material> {
         let i = self.loose.iter().position(|l| l.id == id && !l.is_hot())?;
+        if id == self.omens.star {
+            self.skills.first("caught a falling star", 30.0);
+        }
         Some(self.loose.remove(i).what)
     }
 
@@ -145,6 +148,13 @@ impl Game {
         let out: Vec<Material> = std::mem::take(&mut self.pack).into_iter().map(|p| p.what).chain(std::mem::take(&mut self.pockets)).collect();
         out.iter().for_each(|&m| self.add_materials(m, 1));
         out
+    }
+
+    /// Takes one of these out of the store at home.
+    pub fn fetch(&mut self, what: Material) -> bool {
+        let Some(stored) = self.materials.get_mut(&what).filter(|n| **n > 0) else { return false };
+        *stored -= 1;
+        true
     }
 
     pub fn is_laden(&self) -> bool {

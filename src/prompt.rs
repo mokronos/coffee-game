@@ -89,7 +89,7 @@ fn float(
         } else {
             prompt.action = offered;
             prompt.still = prompt.still.max(0.0);
-            prompt.fresh = play.is_new_to(&action.habit(&offer.label));
+            prompt.fresh = play.is_new_to(&action.habit());
             prompt.words = 0.0;
             if !slides {
                 prompt.at = to;

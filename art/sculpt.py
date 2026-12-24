@@ -21,6 +21,7 @@ FINE = 2  # texels for every pixel of the map
 OVER = 4  # rendered pixels for every texel
 COLOURS = 48
 TAU = 2 * np.pi
+ROOTS = 26  # how far the roots of a tree reach to either side
 
 # Width, height and how far the foot is above the lower edge, in pixels of the map. Then the tags: how many pictures, and how long each stays.
 SWAY = {"sway": (7, WIND)}
@@ -35,9 +36,9 @@ SHEETS = {
     "tuft": (18, 18, 2, {tag: (5, WIND) for tag in ("grass", "daisy", "poppy", "bell", "wheat")}),
     "coffee_plant": (44, 48, 3, {"grow": (5, 667), "sway": (7, WIND)}), "wild_coffee": (40, 40, 3, {"ripe": (8, 167), "picked": (1, 1000)}),
     "rock": (40, 28, 3, {"rocks": (3, 1000)}), "boulder": (64, 48, 3, {"stones": (3, 1000)}), "slab": (64, 44, 4, {"stones": (3, 1000)}), "copper_rock": (56, 40, 3, {"stones": (2, 1000)}),
-    "ore_rock": (64, 52, 4, {"ore": (4, 1000)}), "iron_rock": (64, 52, 4, {"ore": (4, 1000)}), "sky_rock": (64, 52, 4, {"ore": (4, 1000)}), "crystal": (44, 46, 3, {"glint": (8, 167)}),
+    "ore_rock": (64, 52, 4, {"ore": (4, 1000)}), "iron_rock": (64, 52, 4, {"ore": (4, 1000)}), "sky_rock": (64, 52, 4, {"ore": (4, 1000)}), "crystal": (44, 46, 3, {"ore": (4, 1000)}),
     "cairn": (36, 48, 3, {"stones": (2, 1000)}), "stump": (28, 24, 4, {"stump": (1, 1000)}), "log": (56, 26, 5, {"log": (1, 1000)}), "snag": (60, 80, 5, {"snag": (1, 1000)}),
-    "giant_log": (128, 52, 6, {"log": (1, 1000)}), "axe_stump": (36, 40, 4, {"axe": (1, 1000)}),
+    "giant_log": (128, 52, 6, {"log": (1, 1000)}), "axe_stump": (36, 40, 4, {"axe": (2, 1000)}),
 }
 
 
@@ -51,6 +52,19 @@ def read(path):
     solid = a[..., 3:]
     small = shrink(solid)
     return shrink(a[..., :3] * solid) / np.maximum(small, 1e-6), small[..., 0]
+
+
+def fell(tree, cut):
+    """The stump and the part that falls, sawn out of the very same picture of the tree."""
+    face = cut[1]
+    rows, columns = np.indices(face.shape)
+    across = face.any(0)
+    middle = round(rows[face].mean())
+    edge = np.where(across, face.shape[0] - 1 - face[::-1].argmax(0), middle)
+    near = np.abs(columns - columns[face].mean()) < ROOTS * FINE
+    below = near & (rows > edge)
+    stump = tuple(np.where(face if part.ndim == 2 else face[..., None], of_cut, part) for part, of_cut in zip(tree, cut))
+    return (stump[0], face | tree[1] & below, stump[2]), (tree[0], tree[1] & ~below, tree[2])
 
 
 def finish(name, folder):
@@ -68,6 +82,8 @@ def finish(name, folder):
         rim = solid & ~ndimage.binary_erosion(solid, border_value=1)
         colour[rim] *= (0.6, 0.54, 0.62)
         pictures.append((colour, solid, facing * 2 - 1))
+    if "timber" in tags:
+        pictures = [pictures[0], *fell(*pictures)]
     every = np.concatenate([c[s] for c, s, _ in pictures])
     sample = every[np.random.default_rng(0).choice(len(every), min(len(every), 40000), replace=False)]
     palette, _ = kmeans2(sample, COLOURS, minit="++", seed=1, iter=25)
@@ -87,7 +103,7 @@ def finish(name, folder):
     for tag, (count, stay) in tags.items():
         named.append({"name": tag, "from": len(millis), "to": len(millis) + count - 1, "direction": "forward"})
         millis += [stay] * count
-    assert len(millis) == len(frames), f"{name} has {len(frames)} pictures instead of {len(millis)}"
+    assert len(millis) == len(pictures), f"{name} has {len(pictures)} pictures instead of {len(millis)}"
     wide, high = w * FINE, h * FINE
     meta = {"frames": [{"filename": f"{name} {i}.aseprite", "frame": {"x": i * wide, "y": 0, "w": wide, "h": high}, "duration": stay} for i, stay in enumerate(millis)],
             "meta": {"image": f"{name}.png", "size": {"w": len(millis) * wide, "h": high}, "scale": str(FINE), "frameTags": named}}

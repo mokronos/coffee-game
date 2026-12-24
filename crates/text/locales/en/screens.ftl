@@ -1,0 +1,189 @@
+# What the marks on the map mean.
+map-key = White: you    (3): things to try there
+map-key-goal = White: you    Gold: { $goal }    (3): things to try there
+map-day = Day { $day }: { $weather }
+day-quiet = A quiet day. Those count too.
+day-some = A few cups, a few smiles.
+day-many = The terrace was full of voices.
+day-full = The whole valley smelled of coffee.
+day = Day { $day }
+day-cups = Cups served
+day-earned = Earned
+day-tips = Of that in tips
+day-purse = In your purse
+keys-get-up = E: get up
+key-walk = W A S D or arrows
+    .what = walk
+key-sprint = Shift
+    .what = sprint
+key-dash = Space
+    .what = dash
+key-use = E
+    .what = use, pick up, talk
+key-other = Q
+    .what = other seed, other furniture, next recipe page
+key-pack = I
+    .what = look into the backpack, the mouse moves things around
+key-throw = X
+    .what = throw something, put furniture or a belt away
+key-furnish = B
+    .what = furnish the cafe
+key-notebook = J
+    .what = Alma's notebook
+key-skills = K
+    .what = skill trees
+key-belt = R
+    .what = roll out a belt at a machine, start and stop it
+key-map = M
+    .what = map
+key-back = Esc
+    .what = back, menu
+key-work = Space, left mouse
+    .what = the one button of most jobs
+key-mouse = Mouse
+    .what = works in every menu
+key-remapped = Keys follow your system, so remapped keys work here too.
+setting-language = Language
+setting-on = on
+setting-off = off
+speed-slow = slow
+speed-normal = normal
+speed-fast = fast
+speed-at-once = at once
+continue = Continue
+new-game = New game
+remove-yes = Yes, take it off the list
+resume = Back to the valley
+to-title = Save and go to the title
+quit = Quit
+back = Back
+settings = Settings
+keys = Keys
+load-game = Load game
+remove-no = No, keep it
+setting-volume = Volume
+setting-music = Music
+setting-sounds = Sounds
+setting-nature = Nature
+setting-fullscreen = Fullscreen
+setting-text = Text
+setting-shake = Screen shake
+setting-arrow = Arrow to the next step
+ago-now = just now
+slot-empty = Empty
+slot-broken = This one cannot be read
+slot-coins = { $coins } coins
+level = Level { $level }
+subtitle = A coffee shop at the end of the line
+paused = Taking a break
+slots = Your valleys
+remove = Remove this game?
+remove-file = Its file stays in the save folder under another name.
+
+# Lines at the lower edge of a screen say what the keys do. The keys stay the same in every language.
+keys-settings = A/D: change    Esc: back
+keys-slots = E: play    X: remove    Esc: back
+saves-itself = Your game saves itself.
+ago-minutes = { $count ->
+        [one] 1 minute ago
+       *[other] { $count } minutes ago
+    }
+ago-hours = { $count ->
+        [one] 1 hour ago
+       *[other] { $count } hours ago
+    }
+ago-days = { $count ->
+        [one] 1 day ago
+       *[other] { $count } days ago
+    }
+have-of = { $have } of { $goal } { $what }
+keys-market = W/S: choose    E: buy or sell    Esc: leave
+basil-hello = Fresh seeds, cold milk, bad puns! What will it be?
+basil-poor = Not quite enough coins, friend. I'll keep it warm for you.
+basil-milk = Straight from the cow. Say thanks to the cow.
+basil-seed = Water it every day and it'll be ripe in four.
+basil-material = You know there's plenty of that lying around? Pleasure doing business.
+basil-upgrade = Ooh, the good stuff! It'll be there before you are.
+basil-page = No idea what it says, I sell carrots. It hangs at your bench now.
+basil-sell = Handmade! I know somebody who knows somebody who collects these.
+market = Basil's market stall
+ware-milk = Milk
+    .about = One cup's worth. You have { $count }.
+ware-seed = { $variety } seed
+ware-material = { $about } You have { $count }.
+ware-page = A recipe page
+    .about = Somebody's way of making coffee. { $origin }.
+ware-sell = Sell: { $cup }
+    .about = { $words } From your shelf.
+quality-best = A masterpiece.
+quality-good = Lovely work.
+quality-fair = A little wonky, with charm.
+quality-poor = It does hold liquid.
+board = Notice board
+board-full = Help out, and the next note finds its way here.
+board-news = Every morning a new note goes up.
+board-empty = No notes today. You have helped everybody.
+have-cup = A handmade cup, { $glaze } glaze, three stars or better
+hand-over = Hand over
+keys-board = W/S: choose    E: hand over    Esc: leave
+chest = The chest
+chest-empty = Empty, apart from a very old raisin.
+chest-full = Both chests share one bottom. Nobody asks how. Every workbench reaches in here by itself.
+with-you = { $count } with you
+keys-chest = W/S: choose    E: take one along    Esc: leave
+bud-cost = { $count ->
+        [one] 1 point
+       *[other] { $count } points along the lights
+    }
+points-left = { $count ->
+        [one] 1 point to spend
+       *[other] { $count } points to spend
+    }
+percent = { $share }%
+keys-skills = W A S D or mouse  choose      E  let it grow      X  give back      Q  zoom      R  next tree      C  all bonuses      Esc  back
+bud-holds = It has grown, and others hang on it.
+bud-stays = It has grown. A crystal can take it back.
+bud-give-back = X: give it back for 1 crystal (you have { $crystals })
+bud-take = E or click: let it grow (1 point)
+bud-poor = { $cost }. You have none left.
+bud-short = { $cost }. You have { $points }.
+bud-far = { $cost }. Start where they begin.
+bud-great = Bud on the branch of { $branch }
+bud = Bud
+blossom = Blossom
+lantern = Lantern: changes how you do things
+tree-whole = Everything here has grown.
+tree-next = { $done } of { $goal } to the next point
+learn-by = You get better by { $how }.
+learn-great = It grows from everything you live through.
+bonuses = What has grown so far, on all trees together
+bonuses-none = Nothing yet. Every job teaches you something.
+bonuses-lanterns = Lanterns: { $names }
+keys-bonuses = C: back to the tree
+keys-close = E: close
+keys-read-on = E: read on
+wish-count = Alma's list, { $count } of { $goal }
+wish-granted = { $words } Up in the forest, a stone begins to glow.
+keys-pack = { $full } of { $goal } pockets full    X: throw out what is on top    Mouse: move, pull out    Wheel: turn    I: close
+keys-story = E: go on    Esc: skip
+clock = Day { $day }   { $time }
+clock-open = Day { $day }   { $time }   Open
+goal-order = Someone is waiting at the counter. Take their order.
+goal-brew = Make the coffee on the ticket at your coffee bench.
+mirror-again = Somebody else today?
+mirror-first = Who gets off at the last stop?
+mirror-surprise = Surprise me
+mirror-done-first = That's me. Off we go!
+mirror-done = That's me
+mirror-secret = "{ $hair }" needs { $skill }, on the great tree.
+keys-mirror = W/S: choose    A/D: change
+sitting-here = Somebody is sitting here
+standing-here = Somebody is standing there.
+no-room = There is no room here.
+in-the-way = Nobody could get past it here.
+furnish = Furnish your cafe
+    .about = Point at something to pick it up, or take a piece from the store room.
+keys-holding = E: put down   C: colour   X: store   Q: other piece   Esc: never mind
+keys-furnish = E: pick up   C: colour   X: store   Q: from the store room   Esc: done
+seats = { $count } seats
+in-store = { $count } in store

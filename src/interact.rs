@@ -1,22 +1,23 @@
 //! What E does, depending on where you stand.
 
 use bevy::prelude::*;
+use coffee_text::{self as text, tr};
 use coffee_sim::{
     beans::{Form, Variety},
-    decor::GROUNDS,
     farm::Bed,
-    game::BEDTIME,
+    game::Upgrade,
     gear::Part,
     material::Material,
     pack::grasp,
-    pastimes::Thing,
+    pastimes::{Thing, Way},
     pottery::COALING,
     skills::Which,
 };
 
 use crate::{
+    decorate::is_at_home,
     Mode, Play,
-    bag::Backpack,
+    bedtime::jump_in,
     belts::Rolling,
     controls::{Control, Controls},
     fx::{Fx, Puff},
@@ -24,8 +25,9 @@ use crate::{
     guests::{Guest, Phase, Request},
     matter,
     player::{Facing, Player, Rest},
+    save::Opened,
     talk::{Face, Talk},
-    tools::Tools,
+    tools::{Tools, wanted},
     touch,
     sky::Critter,
     ui::{bean_icon, seed_icon},
@@ -33,6 +35,8 @@ use crate::{
 };
 
 const REACH: f32 = 21.0;
+/// Seconds until something that is only there for fun can be used again.
+const CALM: f32 = 0.7;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Action {
@@ -49,8 +53,10 @@ pub enum Action {
     Sign,
     Market,
     Sleep,
-    /// The bed is made, but it is far too early.
-    TooEarly,
+    /// On the bed, long before it is time to sleep.
+    Bounce,
+    /// Into the magic mirror.
+    Mirror,
     Pet,
     Gather(usize, Material),
     Search(usize),
@@ -86,7 +92,18 @@ pub enum Action {
     /// The cup in your own hands.
     Drink,
     /// Something in the valley, just for fun.
-    Touch(usize),
+    Touch(usize, Thing),
+    /// A crate or a sack with something in it.
+    Open(usize),
+    /// Something for the next one who opens it.
+    Leave(usize),
+    /// Beans into a barrel, and out of it again.
+    Cask(usize),
+    Uncask(usize),
+    /// The axe in a stump.
+    Pull(usize),
+    /// The chest at home.
+    Chest,
     /// A seat at the cafe.
     Chair(usize),
     Stroke(Entity),
@@ -96,16 +113,18 @@ pub enum Action {
 
 impl Action {
     /// What the player gets used to by doing this.
-    pub fn habit(self, label: &str) -> String {
-        match self {
-            Self::Touch(_) => label.into(),
-            _ => format!("{self:?}").split(|c: char| !c.is_alphanumeric()).next().unwrap_or_default().into(),
-        }
+    pub fn habit(self) -> String {
+        let what = match self {
+            Self::Touch(_, thing) if thing.way() == Way::Touch => format!("{thing:?}"),
+            Self::Touch(_, thing) => format!("{:?}", thing.way()),
+            _ => format!("{self:?}"),
+        };
+        what.split(|c: char| !c.is_alphanumeric()).next().unwrap_or_default().into()
     }
 
     /// Things on the ground.
     fn stoops(self) -> bool {
-        matches!(self, Self::Plant(..) | Self::Gather(..) | Self::Search(_) | Self::Stroke(_) | Self::Unload | Self::Feed(_) | Self::Tend(_))
+        matches!(self, Self::Plant(..) | Self::Gather(..) | Self::Search(_) | Self::Stroke(_) | Self::Unload | Self::Feed(_) | Self::Tend(_) | Self::Open(_) | Self::Leave(_))
     }
 
     /// Quick chores repeat while E is held.
@@ -118,10 +137,10 @@ impl Action {
         match self {
             Self::Plant(..) | Self::Water(_) | Self::Collect(_) | Self::Spread(_) => 0.34,
             Self::Rake(_) => 0.6,
-            Self::Gather(..) | Self::Search(_) | Self::Unload | Self::Stroke(_) => 0.44,
+            Self::Gather(..) | Self::Search(_) | Self::Unload | Self::Stroke(_) | Self::Open(_) | Self::Leave(_) | Self::Cask(_) | Self::Uncask(_) => 0.44,
             Self::Feed(_) | Self::Tend(_) => 0.4,
             Self::LightKiln | Self::OpenKiln | Self::MakeCharcoal | Self::Stamp(_) => 0.3,
-            Self::Mend => 0.6,
+            Self::Mend | Self::Pull(_) => 0.6,
             _ => 0.0,
         }
     }
@@ -151,6 +170,7 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<Offer>()
         .init_resource::<Swing>()
         .insert_resource(Seed(Variety::Valley))
+        .add_observer(|_: On<Opened>, mut seed: ResMut<Seed>, mut swing: ResMut<Swing>| (seed.0, swing.0) = (Variety::Valley, None))
         .add_systems(Update, (offer, begin, finish, explain, shortcuts).chain().run_if(in_state(Mode::World)));
 }
 
@@ -162,72 +182,77 @@ fn chore(play: &Play, seed: &mut Seed, spot: &Spot) -> Option<(Action, String)> 
         SpotKind::Plot => {
             let plot = play.plots.get(i)?;
             if plot.is_ripe() {
-                return say(Action::Pick(i), "Pick");
+                return say(Action::Pick(i), tr!("verb-pick"));
             }
             if plot.is_thirsty() {
-                return say(Action::Water(i), "Water");
+                return say(Action::Water(i), tr!("verb-water"));
             }
             if plot.bush.is_none() {
                 if play.seeds(seed.0) == 0 {
                     seed.0 = Variety::ALL.into_iter().find(|&v| play.seeds(v) > 0)?;
                 }
                 let others = Variety::ALL.iter().filter(|&&v| play.seeds(v) > 0).count() > 1;
-                let hint = if others { "  (Q: other)" } else { "" };
-                return Some((Action::Plant(i, seed.0), format!("Plant {}{hint}", seed.0.name())));
+                let label = if others { tr!("verb-plant-choice", variety = seed.0.name()) } else { tr!("verb-plant", variety = seed.0.name()) };
+                return Some((Action::Plant(i, seed.0), label));
             }
             let food = play.plant_food().filter(|_| plot.is_hungry())?;
-            Some((Action::Feed(i), format!("Give it {}", food.name().to_lowercase())))
+            Some((Action::Feed(i), tr!("verb-give", what = text::inside(food.name()))))
         }
-        SpotKind::Wild if play.wild[i] == 0 => say(Action::PickWild(i), "Pick"),
-        SpotKind::Wash if has(Form::Cherry) => say(Action::Wash, "Wash"),
+        SpotKind::Wild if play.wild[i] == 0 => say(Action::PickWild(i), tr!("verb-pick")),
+        SpotKind::Wash if has(Form::Cherry) => say(Action::Wash, tr!("verb-wash")),
         SpotKind::Bed => {
             let bed: &Bed = play.beds.get(i)?;
             match bed.beans {
-                None if has(Form::Washed) => say(Action::Spread(i), "Spread"),
-                Some(_) if bed.is_dry() => say(Action::Collect(i), "Collect"),
-                Some(_) if bed.wants_turning() => say(Action::Rake(i), "Turn"),
+                None if has(Form::Washed) => say(Action::Spread(i), tr!("verb-spread")),
+                Some(_) if bed.is_dry() => say(Action::Collect(i), tr!("verb-collect")),
+                Some(_) if bed.wants_turning() => say(Action::Rake(i), tr!("verb-turn")),
                 _ => None,
             }
         }
         SpotKind::Roast if play.leaky => match play.patch() {
-            Some(patch) => Some((Action::Mend, format!("Mend it with {}", patch.name().to_lowercase()))),
-            None => say(Action::Mend, "Needs a brick, clay or a stone"),
+            Some(patch) => Some((Action::Mend, tr!("verb-mend", what = text::inside(patch.name())))),
+            None => say(Action::Mend, tr!("verb-cannot-mend")),
         },
-        SpotKind::Roast if has(Form::Green) => say(Action::Roast, "Roast"),
-        SpotKind::Brew if play.cup.is_none() => say(Action::Brew, "Make coffee"),
-        SpotKind::Page if play.is_hidden(i) => say(Action::Search(i), "Reach in"),
-        SpotKind::Sign => say(Action::Sign, if play.open { "Close" } else { "Open" }),
-        SpotKind::Market => say(Action::Market, "Shop"),
-        SpotKind::Home if play.can_sleep() => say(Action::Sleep, "Sleep"),
-        SpotKind::Home => say(Action::TooEarly, "Sleep"),
+        SpotKind::Roast if has(Form::Green) => say(Action::Roast, tr!("verb-roast")),
+        SpotKind::Brew if play.cup.is_none() => say(Action::Brew, tr!("verb-brew")),
+        SpotKind::Page if play.is_hidden(i) => say(Action::Search(i), tr!("verb-search")),
+        SpotKind::Sign => say(Action::Sign, if play.open { tr!("verb-close") } else { tr!("verb-open") }),
+        SpotKind::Market => say(Action::Market, tr!("verb-shop")),
+        SpotKind::WaterBed if play.can_sleep() => say(Action::Sleep, tr!("verb-sleep")),
+        SpotKind::WaterBed => say(Action::Bounce, tr!("verb-bounce")),
+        SpotKind::Mirror if play.has(Upgrade::Mirror) => say(Action::Mirror, tr!("verb-mirror")),
         SpotKind::Forage => {
             let item = spot.item.filter(|&item| play.is_lying_there(i, item))?;
-            say(Action::Gather(i, item), if matches!(item, Material::Clay | Material::Kaolin) { "Dig" } else { "Pick up" })
+            say(Action::Gather(i, item), if matches!(item, Material::Clay | Material::Kaolin) { tr!("verb-dig") } else { tr!("verb-pick-up") })
         }
-        SpotKind::Wheel => say(Action::Throw, "Make a cup"),
-        SpotKind::Kiln if play.kiln.is_finished() => say(Action::OpenKiln, "Open"),
-        SpotKind::Kiln if !play.kiln.pots.is_empty() && play.kiln.hours_left.is_none() => say(Action::LightKiln, "Light, for 2 wood"),
-        SpotKind::Kiln if play.can_make_charcoal() => Some((Action::MakeCharcoal, format!("Make charcoal, for {COALING} wood"))),
-        SpotKind::Workbench => say(Action::Build, "Build"),
-        SpotKind::Board => say(Action::Board, "Read"),
-        SpotKind::Bench => say(Action::Rest, "Rest"),
-        SpotKind::Stones if play.can_light_lanterns() && play.hour >= 18.0 => say(Action::Lanterns, "Call the lanterns"),
-        SpotKind::Stones => say(Action::Learn, "Listen"),
-        SpotKind::Tree if play.cup.is_none() && play.can_fell(i) => say(Action::Fell(i), "Chop"),
-        SpotKind::Rock if play.cup.is_none() && play.can_open(i) => say(Action::OpenRock(i), "Mine"),
-        SpotKind::Spring => say(Action::Bathe, "Bathe"),
-        SpotKind::Forge => say(Action::Forge, "Forge"),
-        SpotKind::Store if play.is_laden() => say(Action::Unload, "Unload"),
-        SpotKind::Cat => say(Action::Pet, "Pet"),
+        SpotKind::Wheel => say(Action::Throw, tr!("verb-throw")),
+        SpotKind::Kiln if play.kiln.is_finished() => say(Action::OpenKiln, tr!("verb-open")),
+        SpotKind::Kiln if !play.kiln.pots.is_empty() && play.kiln.hours_left.is_none() => say(Action::LightKiln, tr!("verb-kiln")),
+        SpotKind::Kiln if play.can_make_charcoal() => Some((Action::MakeCharcoal, tr!("verb-charcoal", wood = COALING))),
+        SpotKind::Workbench => say(Action::Build, tr!("verb-build")),
+        SpotKind::Board => say(Action::Board, tr!("verb-read")),
+        SpotKind::Bench => say(Action::Rest, tr!("verb-rest")),
+        SpotKind::Stones if play.can_light_lanterns() && play.hour >= 18.0 => say(Action::Lanterns, tr!("verb-lanterns")),
+        SpotKind::Stones => say(Action::Learn, tr!("verb-learn")),
+        SpotKind::Tree if play.cup.is_none() && play.can_fell(i) => Some((Action::Fell(i), wanted(play, spot.item?, Part::Axe).unwrap_or(tr!("verb-chop").into()))),
+        SpotKind::Rock if play.cup.is_none() && play.can_open(i) => Some((Action::OpenRock(i), wanted(play, spot.item?, Part::Pick).unwrap_or(tr!("verb-mine").into()))),
+        SpotKind::Spring => say(Action::Bathe, tr!("verb-bathe")),
+        SpotKind::Forge => say(Action::Forge, tr!("verb-forge")),
+        SpotKind::Store if play.is_laden() => say(Action::Unload, tr!("verb-unload")),
+        SpotKind::Store => say(Action::Chest, tr!("verb-chest")),
+        SpotKind::Cat => say(Action::Pet, tr!("verb-pet")),
         _ => None,
     }
 }
 
 /// What a new thing needs to be explained with.
-fn hint(action: Action) -> Option<&'static str> {
+fn hint(play: &Play, spot: &Spot, action: Action) -> Option<&'static str> {
+    let too_hard = |tool| spot.item.is_some_and(|item| wanted(play, item, tool).is_some());
     match action {
-        Action::Fell(_) | Action::OpenRock(_) => Some("Hold, and let go on the glint"),
-        Action::Rest => Some("Rest, and let time pass"),
+        Action::Fell(_) if too_hard(Part::Axe) => None,
+        Action::OpenRock(_) if too_hard(Part::Pick) => None,
+        Action::Fell(_) | Action::OpenRock(_) => Some(tr!("hint-swing")),
+        Action::Rest => Some(tr!("hint-rest")),
         _ => None,
     }
 }
@@ -256,7 +281,6 @@ fn offer(
     guests: Query<(Entity, &Guest)>,
     critters: Query<(Entity, &Critter)>,
     rolling: Res<Rolling>,
-    pack: Res<Backpack>,
     mut seed: ResMut<Seed>,
     mut offer: ResMut<Offer>,
 ) {
@@ -273,28 +297,28 @@ fn offer(
         return;
     }
     if player.rest.is_some() {
-        *offer = Offer { action: Some(Action::Rise), label: "Get up".into(), at: player.at, height: 44.0 + player.rest.map_or(0.0, |rest| rest.height), quiet: !play.is_new_to("Rise"), ..default() };
+        *offer = Offer { action: Some(Action::Rise), label: tr!("verb-rise").into(), at: player.at, height: 44.0 + player.rest.map_or(0.0, |rest| rest.height), quiet: !play.is_new_to("Rise"), ..default() };
         return;
     }
-    let pick_up = |all: bool| {
+    let pick_up = || {
         let (reach, _) = grasp(play.gear(Part::Frame));
-        let loose = play.nearest(player.at.into(), reach, |l| !l.is_hot() && (all || pack.takes(&play, l.what)))?;
-        Some(Offer { action: Some(Action::PickUp(loose.id)), label: "Pick up".into(), at: Vec2::new(loose.x, loose.y), height: 26.0, ..default() })
+        let loose = play.nearest(player.at.into(), reach, |l| !l.is_hot())?;
+        Some(Offer { action: Some(Action::PickUp(loose.id)), label: tr!("verb-pick-up").into(), at: Vec2::new(loose.x, loose.y), height: 26.0, ..default() })
     };
     if player.swimming {
         if player.under <= 0.0 && !player.hidden {
-            *offer = pick_up(true).or_else(|| touch::offer(&map, &player, ahead, &guests, &critters)).unwrap_or_default();
+            *offer = pick_up().or_else(|| touch::offer(&map, &play, &player, ahead, &guests, &critters)).unwrap_or_default();
         }
         return;
     }
     if let Some(fire) = play.nearest(player.at.into(), REACH, |l| l.burning) {
-        *offer = Offer { action: Some(Action::Stamp(fire.id)), label: "Stamp it out".into(), at: Vec2::new(fire.x, fire.y), height: 30.0, ..default() };
+        *offer = Offer { action: Some(Action::Stamp(fire.id)), label: tr!("verb-stamp").into(), at: Vec2::new(fire.x, fire.y), height: 30.0, ..default() };
         return;
     }
     for spot in &map.spots {
         let distance = match spot.kind {
-            SpotKind::Tree => 1.4 * around(spot, 11.0, player.at),
-            SpotKind::Rock => 1.4 * around(spot, 22.0, player.at),
+            SpotKind::Tree => 1.3 * around(spot, 11.0, player.at),
+            SpotKind::Rock => 1.3 * around(spot, 22.0, player.at),
             _ => ahead.distance(spot.stand()).min(player.at.distance(spot.stand())),
         };
         if distance < best
@@ -302,12 +326,12 @@ fn offer(
         {
             best = distance;
             let (at, height) = float(spot);
-            *offer = Offer { action: Some(action), label, hint: hint(action), at, height, quiet: matches!(action, Action::TooEarly) };
+            *offer = Offer { action: Some(action), hint: hint(&play, spot, action), label, at, height, quiet: matches!(action, Action::Bounce | Action::Chest) };
         }
     }
     // Whatever lies at the feet of a tree goes first.
     if matches!(offer.action, Some(Action::Fell(_) | Action::OpenRock(_)))
-        && let Some(loose) = pick_up(false)
+        && let Some(loose) = pick_up()
     {
         *offer = loose;
     }
@@ -323,7 +347,7 @@ fn offer(
         }
     }
     if offer.action.is_none()
-        && let Some(loose) = pick_up(true)
+        && let Some(loose) = pick_up()
     {
         *offer = loose;
     }
@@ -336,20 +360,27 @@ fn offer(
     }
     // Nobody drinks what a guest is waiting for.
     if offer.action.is_none() && play.cup.is_some() && !guests.iter().any(|(_, g)| g.has_ordered()) {
-        *offer = Offer { action: Some(Action::Drink), label: "Drink it yourself".into(), at: player.at, height: 44.0, quiet: true, hint: None };
+        *offer = Offer { action: Some(Action::Drink), label: tr!("verb-drink").into(), at: player.at, height: 44.0, quiet: true, hint: None };
     }
     if offer.action.is_none()
-        && let Some(quiet) = touch::offer(&map, &player, ahead, &guests, &critters)
+        && let Some(quiet) = touch::offer(&map, &play, &player, ahead, &guests, &critters)
     {
         *offer = quiet;
     }
 }
 
-fn begin(controls: Res<Controls>, offer: Res<Offer>, mut play: ResMut<Play>, mut swing: ResMut<Swing>, mut player: Single<&mut Player>) {
+fn begin(time: Res<Time>, mut calm: Local<f32>, controls: Res<Controls>, offer: Res<Offer>, mut play: ResMut<Play>, mut swing: ResMut<Swing>, mut player: Single<&mut Player>) {
+    *calm -= time.delta_secs();
     // Axe and pickaxe follow the button, see tools.rs, and so does the pack, see bag.rs.
     let Some(action) = offer.action.filter(|a| swing.0.is_none() && !matches!(a, Action::Fell(_) | Action::OpenRock(_) | Action::PickUp(_))) else { return };
     if !(controls.just_pressed(Control::Use) || (controls.pressed(Control::Use) && action.repeats())) {
         return;
+    }
+    if offer.quiet {
+        if *calm > 0.0 {
+            return;
+        }
+        *calm = CALM;
     }
     if action.effort() > 0.0 {
         player.busy = action.effort();
@@ -359,7 +390,7 @@ fn begin(controls: Res<Controls>, offer: Res<Offer>, mut play: ResMut<Play>, mut
             player.facing = Facing::towards(towards);
         }
     }
-    play.get_used_to(&action.habit(&offer.label));
+    play.get_used_to(&action.habit());
     swing.0 = Some((action, offer.at, action.effort() * 0.55));
 }
 
@@ -426,14 +457,14 @@ fn finish(
                 fx.puff(Puff::Bean, at + Vec2::X * dx, 18.0, 7);
             }
             bounce(&mut fx, Shows::Bed(i));
-            fx.text(at, "Turned!", gold);
+            fx.text(at, tr!("turned"), gold);
         }
         Action::Collect(i) => {
             if let Some(beans) = play.collect(i) {
                 fx.sounds.play("pickup");
                 fx.puff(Puff::Bean, at, 18.0, 16);
                 bounce(&mut fx, Shows::Bed(i));
-                fx.text(at, format!("+{} {}", beans.amount, beans.name()), gold);
+                fx.gain(at, &bean_icon(&beans), beans.amount);
             }
         }
         Action::Sign => {
@@ -441,7 +472,7 @@ fn finish(
             fx.sounds.play("sign_flip");
             bounce(&mut fx, Shows::Sign);
             fx.puff(Puff::Spark, at, 20.0, if play.open { 18 } else { 4 });
-            fx.text(at, if play.open { "Open!" } else { "Closed" }, gold);
+            fx.text(at, if play.open { tr!("sign-opened") } else { tr!("sign-closed") }, gold);
             if play.open {
                 player.cheer = 0.9;
             }
@@ -451,7 +482,7 @@ fn finish(
             for _ in 0..3 {
                 fx.icon(at, "heart");
             }
-            let purr = ["Prrrr.", "Mrrp?", "The cat allows it.", "Prrrrrrr."][fx.dice.0.index(4)];
+            let purr = fx.dice.0.choose(&tr!("purrs").lines().collect::<Vec<_>>());
             fx.text(at, purr, gold);
         }
         Action::Wash => next.set(Mode::Wash),
@@ -459,18 +490,8 @@ fn finish(
         Action::Brew => next.set(Mode::Bench),
         Action::Market => next.set(Mode::Market),
         Action::Sleep => next.set(Mode::Night),
-        Action::TooEarly => {
-            fx.sounds.play("ui_no");
-            fx.commands.insert_resource(Talk {
-                face: Face::Thing("moon".into()),
-                name: "Not tired yet".into(),
-                role: String::new(),
-                hearts: None,
-                page: None,
-                text: format!("You can go to bed from {} o'clock. If you would like time to pass, sit down on a bench.", BEDTIME as u32),
-            });
-            next.set(Mode::Talk);
-        }
+        Action::Bounce => jump_in(&mut fx.commands, &map, &mut player),
+        Action::Mirror => next.set(Mode::Mirror),
         Action::Gather(i, item) => {
             let amount = play.gather(i, item);
             let (sound, puff) = match item {
@@ -480,21 +501,21 @@ fn finish(
             };
             fx.sounds.play(sound);
             fx.puff(puff, at, 4.0, 12);
-            fx.text(at, format!("+{amount} {}", item.name().to_lowercase()), gold);
+            fx.gain(at, item.id(), amount);
             play.find(item, amount, at.into());
         }
         Action::Search(i) => {
             let Some(recipe) = play.search(i) else { return };
             let pieces = play.pieces(recipe.drink);
             let text = match recipe.pieces() {
-                1 => "Somebody hid it here a long time ago. It hangs at your coffee bench now, and there is a copy in the notebook.".into(),
-                whole if pieces < whole => format!("Half a page, or less. The rest has to be somewhere. Piece {pieces} of {whole}."),
-                _ => "That was the last piece. Now it makes sense. More or less.".to_string(),
+                1 => tr!("found-page-whole").into(),
+                whole if pieces < whole => tr!("found-page-part", pieces = pieces, whole = whole),
+                _ => tr!("found-page-last").to_string(),
             };
             fx.sounds.play("paper_found");
             fx.puff(Puff::Leaf, at, 10.0, 16);
             fx.puff(Puff::Spark, at, 16.0, 12);
-            fx.commands.insert_resource(Talk { face: Face::Thing("letter".into()), name: "A page from a recipe book".into(), role: "found in a bush".into(), hearts: None, page: Some((recipe, pieces)), text });
+            fx.commands.insert_resource(Talk { face: Face::Thing("letter".into()), name: tr!("found-page").into(), role: tr!("found-page.role").into(), hearts: None, page: Some((recipe, pieces)), text });
             next.set(Mode::Talk);
         }
         Action::Throw => next.set(Mode::Potter),
@@ -503,10 +524,10 @@ fn finish(
                 fx.sounds.play("kiln_light");
                 fx.puff(Puff::Ember, at, 14.0, 26);
                 fx.puff(Puff::Smoke, at, 70.0, 6);
-                fx.text(at, "Ready in 4 hours", gold);
+                fx.text(at, tr!("ready-soon"), gold);
             } else {
                 fx.sounds.play("ui_no");
-                fx.text(at, "Needs 2 wood", gold);
+                fx.text(at, tr!("needs-wood"), gold);
             }
         }
         Action::OpenKiln => {
@@ -519,11 +540,10 @@ fn finish(
             }
             for (n, (material, amount)) in left.into_iter().filter(|l| l.1 > 0).enumerate() {
                 let at = at + Vec2::new(n as f32 * 34.0 - 16.0, 26.0);
-                fx.icon(at, material.id());
-                fx.text(at + Vec2::Y * 26.0, format!("+{amount}"), gold);
+                fx.gain(at, material.id(), amount);
             }
             if !cups.is_empty() {
-                fx.text(at, "On your cafe's shelf!", gold);
+                fx.text(at, tr!("on-the-shelf"), gold);
             }
         }
         Action::Build => next.set(Mode::Carpenter),
@@ -533,8 +553,18 @@ fn finish(
             player.settle(at + Vec2::Y, Rest { pose: "sit", height: 5.0, flies: true });
         }
         Action::Rise => player.stand_up(),
-        Action::Touch(i) if map.things[i].thing == Thing::Lantern => fx.commands.run_system_cached_with(touch::light, (i, at)),
-        Action::Touch(i) => touch::touch(&mut fx, &mut play, &map, &mut player, i, at),
+        Action::Touch(i, Thing::Lantern) => fx.commands.run_system_cached_with(touch::light, (i, at)),
+        Action::Touch(i, _) => touch::touch(&mut fx, &mut play, &map, &mut player, i, at),
+        Action::Open(i) => {
+            if let Some(talk) = touch::open(&mut fx, &mut play, &map, i) {
+                fx.commands.insert_resource(talk);
+                next.set(Mode::Talk);
+            }
+        }
+        Action::Leave(i) => touch::leave(&mut fx, &mut play, &map.things[i]),
+        Action::Cask(i) | Action::Uncask(i) => touch::cask(&mut fx, &mut play, &map.things[i]),
+        Action::Pull(i) => touch::pull(&mut fx, &mut play, &map.things[i]),
+        Action::Chest => next.set(Mode::Chest),
         Action::Chair(i) => {
             fx.sounds.play("sit");
             if let Some(seat) = map.seats.get(i) {
@@ -552,9 +582,9 @@ fn finish(
         Action::Tend(i) => {
             if !matter::tend(&mut fx, &mut play, i, at) {
                 let line = match (play.fires[i].lit, fx.dice.0.index(2)) {
-                    (true, 0) => "Your hands get warm.",
-                    (true, _) => "It crackles. That is all it has to say.",
-                    _ => "Cold ash. A piece of wood would help.",
+                    (true, 0) => tr!("hands-warm"),
+                    (true, _) => tr!("fire-crackles"),
+                    _ => tr!("fire-cold"),
                 };
                 fx.say(at - Vec2::Y * 4.0, line);
             }
@@ -571,18 +601,18 @@ fn finish(
             if play.make_charcoal() {
                 fx.sounds.play("kiln_light");
                 fx.puff(Puff::Smoke, at, 70.0, 12);
-                fx.text(at, "Ready in 4 hours", gold);
+                fx.text(at, tr!("ready-soon"), gold);
             }
         }
         Action::Mend => match play.mend_drum() {
             Some(patch) => {
                 fx.sounds.play("place");
                 fx.puff(Puff::Dust, at, 16.0, 14);
-                fx.text(at, format!("{} in the hole. It holds!", patch.name()), gold);
+                fx.text(at, tr!("drum-holds", what = patch.name()), gold);
             }
             None => {
                 fx.sounds.play("ui_no");
-                fx.text(at, "The drum has a hole", gold);
+                fx.text(at, tr!("drum-leaks"), gold);
             }
         },
         Action::Drink => touch::drink(&mut fx, &mut play, &mut player),
@@ -592,9 +622,7 @@ fn finish(
         Action::Fell(_) | Action::OpenRock(_) => {}
         Action::Bathe => {
             if play.bathe() {
-                fx.text(at, "Warm to the bones: 25% more experience until tonight", gold);
-            } else {
-                fx.text(at, "Still warm. And still nice.", gold);
+                touch::remember(&mut fx, &mut play, "spring", "drop", tr!("bathed"));
             }
             fx.sounds.play("splash");
             fx.puff(Puff::Steam, at, 10.0, 16);
@@ -609,8 +637,7 @@ fn finish(
             fx.puff(Puff::Dust, at, 8.0, 10);
             for (n, material) in Material::ALL.into_iter().filter(|m| out.contains(m)).enumerate() {
                 let at = at + Vec2::new(n as f32 % 4.0 * 30.0 - 45.0, (n / 4) as f32 * 36.0);
-                fx.icon(at, material.id());
-                fx.text(at + Vec2::Y * 26.0, format!("+{}", out.iter().filter(|m| **m == material).count()), gold);
+                fx.gain(at, material.id(), out.iter().filter(|m| **m == material).count());
             }
         }
         Action::Guest(entity, request) => _ = requests.write(Asked(entity, request)),
@@ -627,28 +654,25 @@ fn explain(mut commands: Commands, mut play: ResMut<Play>, map: Res<Map>, swing:
         return;
     }
     let cafe = map.spot(SpotKind::Brew, 0).at();
-    let way = |kind| Map::bearing(cafe, map.spot(kind, 0).at());
+    let way = |kind| text::said("way", Map::bearing(cafe, map.spot(kind, 0).at()), "of");
     let beans = play.pantry.iter().map(|b| {
         let (id, name, text) = match b.form {
-            Form::Cherry => ("cherry", "Coffee cherries", format!("Inside every cherry sit two coffee beans. The water mill washes them out. It turns in the river, {} of your cafe. The whole way from cherry to cup is in Alma's notebook (J).", way(SpotKind::Wash))),
-            Form::Unripe => ("unripe", "Green cherries", "Picked too early. No good for the mill, and the birds don't want them either. Still, Alma's shopping list says \"green ones\", underlined twice.".to_string()),
-            Form::Washed => ("washed", "Washed beans", format!("They are wet and a bit slippery. They want to lie in the sun, on the beds at the patio {} of your cafe, and be turned now and then.", way(SpotKind::Bed))),
-            Form::Green => ("green", "Green coffee", format!("Dry, hard and grassy. Nobody wants to drink that yet. They need fire. The roaster stands in the brick yard, {} of your cafe.", way(SpotKind::Roast))),
-            Form::Roasted(_) => ("roasted", "Roasted beans", "Ready for a cup! The coffee bench is inside your cafe. Two of Alma's pages still hang there. When you turn the sign on the terrace, guests will come.".to_string()),
+            Form::Cherry => ("cherry", tr!("new-cherry"), tr!("new-cherry.about", way = way(SpotKind::Wash))),
+            Form::Unripe => ("unripe", tr!("new-unripe"), tr!("new-unripe.about").to_string()),
+            Form::Washed => ("washed", tr!("new-washed"), tr!("new-washed.about", way = way(SpotKind::Bed))),
+            Form::Green => ("green", tr!("new-green"), tr!("new-green.about", way = way(SpotKind::Roast))),
+            Form::Roasted(_) => ("roasted", tr!("new-roasted"), tr!("new-roasted.about").to_string()),
         };
         (id, bean_icon(b), name, text)
     });
-    let heavy = play.loose.first().map(|_| ("pack", "pack".to_string(), "Too big for a pocket", format!("Flowers, berries and crystals fit into your pockets. Logs, stones and clay go into the backpack. Hold E and walk along, and everything around you tumbles in. X throws something out again, wherever you look. I shows what is in there. The chest at your cafe takes everything, and so does the one near the forge, {} of the cafe. You can use what is in the chests at every workbench.", way(SpotKind::Forge))));
-    let finds = Material::ALL.into_iter().filter(|&m| play.materials(m) > 0).map(|m| (m.id(), m.id().to_string(), m.name(), match m {
-        Material::Copper => format!("{} Stand at the mill or at the patio and press R to roll one out. It lies where you walk.", m.about()),
-        _ => m.about().to_string(),
-    }));
-    let cup = play.cupboard.first().map(|_| ("cup", "vase".to_string(), "Handmade cups", "They wait on the wall of your cafe. Guests get the one that suits their drink best, enjoy it more and pay more. You can also sell cups at the market.".to_string()));
-    let stored = play.storage.first().map(|_| ("furniture", "hammer".to_string(), "A piece of furniture", "It is in your store room. Stand at your cafe and press B to put it up, move things around or change their colour.".to_string()));
-    let seed = play.seeds.iter().find(|(id, n)| **id > 0 && **n > 0).map(|(id, _)| ("seed", seed_icon(Variety::ALL[*id as usize]), "A new kind of seed", "Plant it on a free plot in the field and water it every day. Q switches between your seeds.".to_string()));
-    let grown = Which::all().any(|w| play.skills.points(w) > 0).then(|| ("points", "wish".to_string(), "Something has grown", format!("Everything you do teaches you something. Press K to look at your trees and let a bud grow. There is a small tree for every craft, and a great one for everything together. The great one only listens at the six stones, {} of your cafe.", way(SpotKind::Stones))));
-    let Some((id, icon, name, text)) = beans.chain(heavy).chain(finds).chain(cup).chain(stored).chain(seed).chain(grown).find(|(id, ..)| !play.knows(id)) else { return };
-    commands.insert_resource(Talk { face: Face::Thing(icon), name: name.into(), role: "something new".into(), hearts: None, page: None, text });
+    let heavy = play.loose.first().map(|_| ("pack", "pack".to_string(), tr!("new-pack"), tr!("new-pack.about", way = way(SpotKind::Forge))));
+    let copper = (play.materials(Material::Copper) > 0).then(|| ("copper", "copper".to_string(), tr!("new-copper"), tr!("new-copper.about", about = Material::Copper.about())));
+    let cup = play.cupboard.first().map(|_| ("cup", "vase".to_string(), tr!("new-cup"), tr!("new-cup.about").to_string()));
+    let stored = play.storage.first().map(|_| ("furniture", "hammer".to_string(), tr!("new-furniture"), tr!("new-furniture.about").to_string()));
+    let seed = play.seeds.iter().find(|(id, n)| **id > 0 && **n > 0).map(|(id, _)| ("seed", seed_icon(Variety::ALL[*id as usize]), tr!("new-seed"), tr!("new-seed.about").to_string()));
+    let grown = Which::all().any(|w| play.skills.points(w) > 0).then(|| ("points", "wish".to_string(), tr!("new-points"), tr!("new-points.about").to_string()));
+    let Some((id, icon, name, text)) = beans.chain(heavy).chain(copper).chain(cup).chain(stored).chain(seed).chain(grown).find(|(id, ..)| !play.knows(id)) else { return };
+    commands.insert_resource(Talk { face: Face::Thing(icon), name: name.into(), role: tr!("new-thing").into(), hearts: None, page: None, text });
     play.learn(id);
     next.set(Mode::Talk);
 }
@@ -668,12 +692,11 @@ pub fn shortcuts(controls: Res<Controls>, player: Single<&Player>, swing: Res<Sw
     } else if controls.just_pressed(Control::Skills) {
         next.set(Mode::Skills);
     } else if controls.just_pressed(Control::Build) {
-        let (x0, y0, x1, y1) = GROUNDS;
-        if Rect::new(x0 as f32, y0 as f32, x1 as f32, y1 as f32).inflate(30.0).contains(player.at) {
+        if is_at_home(player.at) {
             next.set(Mode::Decorate);
         } else {
             fx.sounds.play("ui_no");
-            fx.text(player.at, "Only at your cafe", Color::srgb_u8(0xff, 0xe5, 0x8a));
+            fx.text(player.at, tr!("only-at-cafe"), Color::srgb_u8(0xff, 0xe5, 0x8a));
         }
     }
 }

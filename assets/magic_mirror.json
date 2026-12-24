@@ -1,0 +1,140 @@
+{
+ "frames": [
+  {
+   "filename": "magic_mirror 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 40,
+    "h": 62
+   },
+   "duration": 143
+  },
+  {
+   "filename": "magic_mirror 1.aseprite",
+   "frame": {
+    "x": 40,
+    "y": 0,
+    "w": 40,
+    "h": 62
+   },
+   "duration": 143
+  },
+  {
+   "filename": "magic_mirror 2.aseprite",
+   "frame": {
+    "x": 80,
+    "y": 0,
+    "w": 40,
+    "h": 62
+   },
+   "duration": 143
+  },
+  {
+   "filename": "magic_mirror 3.aseprite",
+   "frame": {
+    "x": 120,
+    "y": 0,
+    "w": 40,
+    "h": 62
+   },
+   "duration": 143
+  },
+  {
+   "filename": "magic_mirror 4.aseprite",
+   "frame": {
+    "x": 160,
+    "y": 0,
+    "w": 40,
+    "h": 62
+   },
+   "duration": 143
+  },
+  {
+   "filename": "magic_mirror 5.aseprite",
+   "frame": {
+    "x": 200,
+    "y": 0,
+    "w": 40,
+    "h": 62
+   },
+   "duration": 143
+  },
+  {
+   "filename": "magic_mirror 6.aseprite",
+   "frame": {
+    "x": 240,
+    "y": 0,
+    "w": 40,
+    "h": 62
+   },
+   "duration": 143
+  },
+  {
+   "filename": "magic_mirror 7.aseprite",
+   "frame": {
+    "x": 280,
+    "y": 0,
+    "w": 40,
+    "h": 62
+   },
+   "duration": 143
+  },
+  {
+   "filename": "magic_mirror 8.aseprite",
+   "frame": {
+    "x": 320,
+    "y": 0,
+    "w": 40,
+    "h": 62
+   },
+   "duration": 143
+  },
+  {
+   "filename": "magic_mirror 9.aseprite",
+   "frame": {
+    "x": 360,
+    "y": 0,
+    "w": 40,
+    "h": 62
+   },
+   "duration": 143
+  },
+  {
+   "filename": "magic_mirror 10.aseprite",
+   "frame": {
+    "x": 400,
+    "y": 0,
+    "w": 40,
+    "h": 62
+   },
+   "duration": 143
+  },
+  {
+   "filename": "magic_mirror 11.aseprite",
+   "frame": {
+    "x": 440,
+    "y": 0,
+    "w": 40,
+    "h": 62
+   },
+   "duration": 143
+  }
+ ],
+ "meta": {
+  "image": "magic_mirror.png",
+  "size": {
+   "w": 480,
+   "h": 62
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "gleam",
+    "from": 0,
+    "to": 11,
+    "direction": "forward"
+   }
+  ]
+ }
+}

@@ -1,0 +1,30 @@
+{
+ "frames": [
+  {
+   "filename": "mirror_frame 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 150,
+    "h": 190
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "mirror_frame.png",
+  "size": {
+   "w": 150,
+   "h": 190
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "frame",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   }
+  ]
+ }
+}

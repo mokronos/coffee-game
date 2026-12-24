@@ -1,25 +1,29 @@
 mod anim;
 mod bag;
+mod bedtime;
 mod belts;
 mod chart;
 mod controls;
 mod decorate;
 #[cfg(feature = "dev")]
 mod demo;
+mod discoveries;
 mod fx;
 mod games;
 mod guests;
+mod home;
 mod hud;
 mod interact;
 mod light;
 mod list;
 mod matter;
 mod menu;
+mod mirror;
 mod notebook;
 mod paper;
 mod player;
 mod prompt;
-mod rain;
+mod quiet;
 mod save;
 mod settings;
 mod skills;
@@ -32,6 +36,8 @@ mod title;
 mod tools;
 mod touch;
 mod ui;
+mod wardrobe;
+mod weather;
 mod world;
 
 use bevy::{
@@ -43,6 +49,7 @@ use bevy::{
     },
     window::WindowResolution,
 };
+use coffee_text::tr;
 use coffee_sim::{game::Game, skills::Stat, story::Wish};
 
 use talk::{Face, Talk};
@@ -65,6 +72,9 @@ pub enum Mode {
     Chart,
     Market,
     Board,
+    /// What is in the chests.
+    Chest,
+    /// Asleep, and the morning after.
     Night,
     Decorate,
     Pick,
@@ -90,13 +100,15 @@ pub enum Mode {
     Forge,
     /// The great tree and the small ones.
     Skills,
+    /// Choosing what the player looks like.
+    Mirror,
 }
 
 impl Mode {
     /// Whether nothing of the valley can be seen behind it.
     pub fn hides_valley(self) -> bool {
         use Mode::*;
-        matches!(self, Pick | Wash | Roast | Bench | Grind | Lever | Sand | Drip | Steam | Toss | Pour | Throw | Hammer | Forge | Skills)
+        matches!(self, Pick | Wash | Roast | Bench | Grind | Lever | Sand | Drip | Steam | Toss | Pour | Throw | Hammer | Forge | Skills | Mirror)
     }
 }
 
@@ -121,7 +133,6 @@ fn main() {
         }),
     )
     .insert_resource(ClearColor(Color::srgb_u8(0x1d, 0x3b, 0x34)))
-    .insert_resource(Play(save::load()))
     .init_state::<Mode>()
     .add_systems(PreStartup, setup)
     .add_systems(PostStartup, |mut next: ResMut<NextState<Mode>>| next.set(Mode::Title))
@@ -131,7 +142,7 @@ fn main() {
     .add_plugins((anim::plugin, ui::plugin, fx::plugin, world::plugin, player::plugin, interact::plugin, guests::plugin))
     .add_plugins((hud::plugin, menu::plugin, talk::plugin, sky::plugin, light::plugin, games::plugin, save::plugin))
     .add_plugins((controls::plugin, list::plugin, settings::plugin, sound::plugin, title::plugin, story::plugin, notebook::plugin, chart::plugin, decorate::plugin, skills::plugin, belts::plugin, tools::plugin, touch::plugin, prompt::plugin))
-    .add_plugins((matter::plugin, bag::plugin, stream::plugin, rain::plugin))
+    .add_plugins((matter::plugin, bag::plugin, stream::plugin, weather::plugin, discoveries::plugin, quiet::plugin, home::plugin, bedtime::plugin, wardrobe::plugin, mirror::plugin))
     .add_systems(Update, fulfil.run_if(in_state(Mode::World)));
     #[cfg(feature = "dev")]
     app.add_plugins(demo::plugin);
@@ -184,10 +195,10 @@ fn fulfil(mut commands: Commands, mut play: ResMut<Play>, mut next: ResMut<NextS
     commands.insert_resource(Talk {
         face: Face::Thing("wish".into()),
         name: wish.name().into(),
-        role: format!("Alma's list, {count} of {}", Wish::ALL.len()),
+        role: tr!("wish-count", count = count, goal = Wish::ALL.len()),
         hearts: None,
         page: None,
-        text: format!("{} Up in the forest, a stone begins to glow.", wish.granted()),
+        text: tr!("wish-granted", words = wish.granted()),
     });
     next.set(Mode::Talk);
 }

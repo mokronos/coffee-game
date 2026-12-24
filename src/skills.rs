@@ -1,13 +1,14 @@
-//! The great tree and the twelve small ones, and how you notice that something has grown.
+//! The great tree and the twelve small ones.
 
 use std::collections::BTreeSet;
 
 use bevy::{input::mouse::AccumulatedMouseScroll, prelude::*, sprite::Anchor, ui::UiGlobalTransform};
+use coffee_text::{self as text, tr};
 use coffee_sim::{
     arbor,
     material::Material,
     rng::Rng,
-    skills::{BRANCHES, Size, Skill, Which},
+    skills::{BRANCHES, Size, Which},
 };
 
 use crate::{
@@ -20,9 +21,7 @@ use crate::{
         scene::{Hands, at, stage},
     },
     list::is_under,
-    player::Player,
     ui::{CREAM, GOLD, INK, PICKED, PixelFont, RUST, SOFT, Ui},
-    world::{Map, SpotKind},
 };
 
 /// Picture pixels for each step on the tree, from close to all of it.
@@ -31,7 +30,6 @@ const SAPLING: f32 = 0.9;
 const SAPLING_MIDDLE: Vec2 = Vec2::new(0.0, -60.0);
 /// Buds are pictures of their own from here on, and painted dots below.
 const CLOSE_ENOUGH: f32 = 0.8;
-const NEAR_STONES: f32 = 110.0;
 const SPROUT_SECONDS: f32 = 0.42;
 const LEAVES: usize = 10;
 const SKY: (usize, usize) = (640, 400);
@@ -51,14 +49,12 @@ pub struct Eye {
     totals: bool,
     /// A light on its way along a twig to what was just taken.
     sprout: Option<(Vec<Vec2>, f32)>,
-    /// At the six stones.
-    near: bool,
     stale: bool,
 }
 
 impl Default for Eye {
     fn default() -> Self {
-        Self { which: Which::Great, zoom: 0, at: Vec2::ZERO, pick: 0, stretch: 1.0, follows: true, grab: None, totals: false, sprout: None, near: false, stale: true }
+        Self { which: Which::Great, zoom: 0, at: Vec2::ZERO, pick: 0, stretch: 1.0, follows: true, grab: None, totals: false, sprout: None, stale: true }
     }
 }
 
@@ -88,11 +84,6 @@ impl Eye {
 
     fn on_tree(&self, screen: Vec2) -> Vec2 {
         self.at + (screen - self.middle()) / (self.scale() * self.stretch)
-    }
-
-    /// The great tree only grows at the stones.
-    fn may_grow(&self) -> bool {
-        self.near || self.which != Which::Great
     }
 
     fn look_at(&mut self, which: Which, play: &Play) {
@@ -145,8 +136,7 @@ struct Night(Handle<Image>);
 pub fn plugin(app: &mut App) {
     app.init_resource::<Eye>()
         .add_systems(OnEnter(Mode::Skills), open)
-        .add_systems(Update, (steer, sprout, redraw, trail, frame, write, float).chain().run_if(in_state(Mode::Skills)))
-        .add_systems(Update, notice.run_if(in_state(Mode::World)));
+        .add_systems(Update, (steer, sprout, redraw, trail, frame, write, float).chain().run_if(in_state(Mode::Skills)));
 }
 
 pub fn image(width: usize, height: usize, pixels: Vec<u8>) -> Image {
@@ -162,8 +152,6 @@ fn open(
     mut commands: Commands,
     ui: Ui,
     play: Res<Play>,
-    map: Res<Map>,
-    player: Single<&Player>,
     camera: Single<Entity, With<crate::Eye>>,
     night: Option<Res<Night>>,
     mut images: ResMut<Assets<Image>>,
@@ -171,9 +159,8 @@ fn open(
     mut fx: Fx,
 ) {
     fx.sounds.play("page");
-    eye.near = player.at.distance(map.spot(SpotKind::Stones, 0).at()) < NEAR_STONES;
     eye.totals = false;
-    let which = if eye.near { Which::Great } else { eye.which };
+    let which = eye.which;
     eye.look_at(which, &play);
     let sky = night.map_or_else(
         || {
@@ -193,10 +180,7 @@ fn open(
             scene.spawn((Glowfly(home, phase), ui.sheets.looping_from("firefly", "glow", phase), Transform::from_xyz(0.0, 0.0, 9.0)));
         }
     });
-    let mut keys = "W A S D or mouse  choose      E  let it grow      Q  zoom      R  next tree      C  all bonuses      Esc  back".to_string();
-    if eye.near {
-        keys = keys.replace("      Q", "      X  give back      Q");
-    }
+    let keys = tr!("keys-skills");
     stage(&mut commands, Mode::Skills).with_children(|stage| {
         let corner = Node { position_type: PositionType::Absolute, top: px(12), left: px(12), width: px(388), padding: UiRect::axes(px(26), px(18)), flex_direction: FlexDirection::Column, row_gap: px(5), ..default() };
         stage.spawn((Header, ui.frame(false), corner));
@@ -209,7 +193,7 @@ fn open(
             ui.frame(true),
             Visibility::Hidden,
             GlobalZIndex(3),
-            Node { position_type: PositionType::Absolute, left: px(150), top: px(24), width: px(1140), padding: UiRect::axes(px(46), px(30)), flex_direction: FlexDirection::Column, row_gap: px(10), ..default() },
+            Node { position_type: PositionType::Absolute, left: px(34), top: px(24), width: px(1372), padding: UiRect::axes(px(46), px(30)), flex_direction: FlexDirection::Column, row_gap: px(10), ..default() },
         ));
     });
 }
@@ -338,13 +322,13 @@ fn steer(
     let (which, i) = (eye.which, eye.pick);
     if wants && eye.sprout.is_none() {
         let way = which.tree().way(i, play.skills.taken(which));
-        if eye.may_grow() && play.skills.take(which, i) {
+        if play.skills.take(which, i) {
             eye.sprout = Some((course(which, &way), 0.0));
             fx.sounds.play("plant");
         } else {
             fx.sounds.play("ui_no");
         }
-    } else if keys.just_pressed(Remove) && eye.near {
+    } else if keys.just_pressed(Remove) {
         if play.unlearn(which, i) {
             let spot = eye.on_screen(eye.spot(i));
             fx.sounds.play("lift");
@@ -439,7 +423,7 @@ fn redraw(
         crown.spawn((Aim, sheets.looping("aim", "pulse"), Transform::default()));
         crown.spawn((Runner, sheets.tagged("halo", "blossom"), Transform::default(), Visibility::Hidden));
         if which == Which::Great {
-            for (b, name) in BRANCHES.into_iter().enumerate() {
+            for (b, name) in BRANCHES.into_iter().map(|key| text::name("node", key)).enumerate() {
                 let way = Vec2::from_angle(std::f32::consts::TAU * (b as f32 / 6.0 - 0.25));
                 let grown = tree.nodes.iter().any(|n| n.branch == b && taken.contains(&n.id));
                 let mut stone = sheets.tagged("rune", if grown { "lit" } else { "dark" });
@@ -457,7 +441,7 @@ fn redraw(
         if scale < CLOSE_ENOUGH {
             return;
         }
-        let ripe = eye.may_grow() && play.skills.points(which) > 0;
+        let ripe = play.skills.points(which) > 0;
         for (i, node) in tree.nodes.iter().enumerate() {
             let size = match node.size {
                 Size::Bud => ["bud_shut", "bud_open", "bud_full"],
@@ -498,7 +482,7 @@ fn trail(
         }
         let way = tree.way(eye.pick, taken);
         let steps = way.iter().filter(|&&i| !taken.contains(&tree.nodes[i].id)).count();
-        let color = if eye.may_grow() && play.skills.points(eye.which) as usize >= steps { GOLD } else { Color::srgb_u8(0xa9, 0xd2, 0xf0) };
+        let color = if play.skills.points(eye.which) as usize >= steps { GOLD } else { Color::srgb_u8(0xa9, 0xd2, 0xf0) };
         let every = (0.5 / eye.scale()).ceil() as usize;
         let scale = eye.scale();
         commands.entity(*crown).with_children(|crown| {
@@ -551,21 +535,19 @@ fn verdict(eye: &Eye, play: &Play, taken: &BTreeSet<u16>) -> (String, bool) {
     if taken.contains(&node.id) {
         let crystals = play.materials(Material::Crystal);
         return match () {
-            _ if !eye.near => ("It has grown. Only at the six stones it can be given back.".into(), false),
-            _ if !tree.can_give_back(eye.pick, taken) => ("It has grown, and others hang on it.".into(), false),
-            _ if crystals == 0 => ("It has grown. The stones want a crystal to take it back.".into(), false),
-            _ => (format!("X: give it back for 1 crystal (you have {crystals})"), true),
+            _ if !tree.can_give_back(eye.pick, taken) => (tr!("bud-holds").into(), false),
+            _ if crystals == 0 => (tr!("bud-stays").into(), false),
+            _ => (tr!("bud-give-back", crystals = crystals), true),
         };
     }
     let steps = tree.way(eye.pick, taken).iter().filter(|&&i| !taken.contains(&tree.nodes[i].id)).count();
     let points = play.skills.points(eye.which) as usize;
-    let cost = if steps == 1 { "1 point".to_string() } else { format!("{steps} points along the lights") };
+    let cost = tr!("bud-cost", count = steps);
     match () {
-        _ if !eye.may_grow() => ("Not from here. Walk to the six stones and press E there.".into(), false),
-        _ if steps == 1 && points > 0 => ("E or click: let it grow (1 point)".into(), true),
-        _ if points == 0 => (format!("{cost}. You have none left."), false),
-        _ if points < steps => (format!("{cost}. You have {points}."), false),
-        _ => (format!("{cost}. Start where they begin."), false),
+        _ if steps == 1 && points > 0 => (tr!("bud-take").into(), true),
+        _ if points == 0 => (tr!("bud-poor", cost = cost), false),
+        _ if points < steps => (tr!("bud-short", cost = cost, points = points), false),
+        _ => (tr!("bud-far", cost = cost), false),
     }
 }
 
@@ -575,8 +557,6 @@ fn write(
     mut commands: Commands,
     ui: Ui,
     play: Res<Play>,
-    map: Res<Map>,
-    player: Single<&Player>,
     eye: Res<Eye>,
     header: Single<Entity, With<Header>>,
     tabs: Single<(Entity, Option<&Children>), With<Tabs>>,
@@ -614,12 +594,12 @@ fn write(
     *last = now;
 
     commands.entity(card).despawn_children().with_children(|card| {
-        card.spawn(ui.text(node.name, 36.0, INK));
+        card.spawn(ui.text(node.name(), 36.0, INK));
         let kind = match (node.size, which) {
-            (Size::Bud, Which::Great) => format!("Bud on the branch of {}", BRANCHES[node.branch]),
-            (Size::Bud, _) => "Bud".into(),
-            (Size::Blossom, _) => "Blossom".into(),
-            (Size::Lantern, _) => "Lantern: changes how you do things".into(),
+            (Size::Bud, Which::Great) => tr!("bud-great", branch = text::name("node", BRANCHES[node.branch])),
+            (Size::Bud, _) => tr!("bud").into(),
+            (Size::Blossom, _) => tr!("blossom").into(),
+            (Size::Lantern, _) => tr!("lantern").into(),
         };
         card.spawn(ui.text(kind, 22.0, RUST));
         for line in node.lines() {
@@ -638,7 +618,7 @@ fn write(
                 Which::Of(skill) => ui.icon(skill.icon(), 2.0),
             });
             row.spawn(ui.text(which.name(), 34.0, CREAM));
-            row.spawn(ui.text(format!("Level {}", level.level), 26.0, SOFT));
+            row.spawn(ui.text(tr!("level", level = level.level), 26.0, SOFT));
         });
         header.spawn(Node { column_gap: px(1), ..default() }).with_children(|row| {
             let grown = (level.done as usize * LEAVES).div_ceil(level.step as usize);
@@ -646,20 +626,14 @@ fn write(
         });
         let full = taken.len() == which.tree().nodes.len();
         let left = match points {
-            _ if full => "Everything here has grown.".into(),
-            0 => format!("{} of {} to the next point", level.done, level.step),
-            _ if !eye.may_grow() => format!("{points} to spend at the six stones"),
-            1 => "1 point to spend".into(),
-            n => format!("{n} points to spend"),
+            _ if full => tr!("tree-whole").into(),
+            0 => tr!("tree-next", done = level.done, goal = level.step),
+                            n => tr!("points-left", count = n),
         };
         header.spawn(ui.text(left, 26.0, GOLD));
         let how = match which {
-            Which::Of(skill) => format!("You get better by {}.", skill.grows_by()),
-            Which::Great if eye.near => "It grows from everything you live through. The stones are listening.".into(),
-            Which::Great => {
-                let way = Map::bearing(player.at, map.spot(SpotKind::Stones, 0).at());
-                format!("You can only spend its points at the six stones, {way} of here. The small trees below grow anywhere.")
-            }
+            Which::Of(skill) => tr!("learn-by", how = skill.grows_by()),
+            Which::Great => tr!("learn-great").into(),
         };
         header.spawn(ui.text(how, 22.0, SOFT));
     });
@@ -687,59 +661,23 @@ fn write(
     if eye.totals {
         let (stats, perks) = play.skills.sum();
         commands.entity(totals).despawn_children().with_children(|page| {
-            page.spawn(ui.text("What has grown so far, on all trees together", 36.0, INK));
+            page.spawn(ui.text(tr!("bonuses"), 36.0, INK));
             if stats.is_empty() && perks.is_empty() {
-                page.spawn(ui.text("Nothing yet. Every job teaches you something.", 26.0, RUST));
+                page.spawn(ui.text(tr!("bonuses-none"), 26.0, RUST));
             }
             page.spawn(Node { flex_wrap: FlexWrap::Wrap, row_gap: px(1), column_gap: px(20), ..default() }).with_children(|list| {
                 for (stat, by) in stats {
-                    list.spawn(Node { width: px(510), column_gap: px(12), ..default() }).with_children(|line| {
-                        line.spawn((ui.text(format!("{:.0}%", by * 100.0), 23.0, RUST), Node { width: px(52), flex_shrink: 0.0, ..default() }));
+                    list.spawn(Node { width: px(630), column_gap: px(12), ..default() }).with_children(|line| {
+                        line.spawn((ui.text(tr!("percent", share = (by * 100.0).round()), 23.0, RUST), Node { width: px(52), flex_shrink: 0.0, ..default() }));
                         line.spawn((ui.text(stat.about(), 23.0, INK), Node { flex_basis: px(0), flex_grow: 1.0, ..default() }));
                     });
                 }
             });
             if !perks.is_empty() {
                 let names: Vec<&str> = perks.iter().map(|p| p.name()).collect();
-                page.spawn(ui.text(format!("Lanterns: {}", names.join(", ")), 23.0, INK));
+                page.spawn(ui.text(tr!("bonuses-lanterns", names = names.join(", ")), 23.0, INK));
             }
-            page.spawn(ui.text("C: back to the tree", 22.0, RUST));
+            page.spawn(ui.text(tr!("keys-bonuses"), 22.0, RUST));
         });
     }
-}
-
-/// Says that a skill has reached another level, one after the other.
-fn notice(time: Res<Time>, play: Res<Play>, player: Single<&Player>, mut fx: Fx, mut known: Local<Vec<u32>>, mut waiting: Local<Vec<(Which, u32)>>, mut rest: Local<f32>) {
-    let levels: Vec<u32> = Which::all().map(|w| play.skills.level(w).level).collect();
-    // Another save, or the first frame.
-    if known.len() != levels.len() || known.iter().zip(&levels).any(|(old, new)| old > new) {
-        *known = levels;
-        waiting.clear();
-        return;
-    }
-    for ((which, old), &new) in Which::all().zip(known.iter_mut()).zip(&levels) {
-        if new > *old {
-            *old = new;
-            if waiting.is_empty() {
-                // What was done has its own words over the player first.
-                *rest = rest.max(0.9);
-            }
-            waiting.retain(|(w, _)| *w != which);
-            waiting.push((which, new));
-        }
-    }
-    *rest -= time.delta_secs();
-    if *rest > 0.0 || waiting.is_empty() {
-        return;
-    }
-    *rest = 1.1;
-    let (which, level) = waiting.remove(0);
-    let sprite = match which {
-        Which::Great => fx.sheets.tagged("emblem", "tree"),
-        Which::Of(skill) => fx.sheets.tagged("icons", Skill::icon(skill)),
-    };
-    fx.lift(player.at, sprite);
-    fx.text(player.at - Vec2::Y * 2.0, format!("{} {level}", which.name()), GOLD);
-    fx.puff(Puff::Leaf, player.at, 20.0, 5);
-    fx.sounds.play("star4");
 }

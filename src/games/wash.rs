@@ -1,6 +1,7 @@
 //! The river mill from close up. Water moves everything: raise the gate for more speed, lower the tail board to skim off the skins.
 
 use bevy::{prelude::*, sprite::Anchor};
+use coffee_text::tr;
 use coffee_sim::{
     beans::{Form, Variety},
     skills::Perk,
@@ -72,7 +73,7 @@ fn open(mut commands: Commands, ui: Ui, stream: Res<Stream>, camera: Single<Enti
         scene.spawn((Part::Belt, ui.sheets.still("wash_belt", 0), Anchor::TOP_LEFT, at(WHEEL[0] - 16.0, WHEEL[1] - 18.0, 4.0)));
     });
     stage(&mut commands, Mode::Wash)
-        .with_children(|stage| footer(stage, &ui, "W/S or mouse up and down: sluice gate    Hold Space or left mouse: lower the tail board    Esc: back"));
+        .with_children(|stage| footer(stage, &ui, tr!("wash-keys")));
 }
 
 fn wash(
@@ -93,7 +94,7 @@ fn wash(
             next.set(Mode::World);
             return;
         }
-        remarks.say("The cherries are already falling. Finish the batch first.");
+        remarks.say(tr!("wash-unfinished"));
     }
     game.gate = (game.gate - hands.arrows().y * 0.8 * dt).clamp(0.0, 1.0);
     if hands.moved() && let Some(pointer) = hands.pointer() {
@@ -117,49 +118,49 @@ fn wash(
             News::Pulped => fx.sounds.play("wash_bean"),
             News::Stuck => {
                 fx.sounds.play("pick_bad");
-                advice = Some("Too slow, cherries slip through whole. More water!");
+                advice = Some(tr!("wash-too-slow"));
             }
             News::Broken => {
                 fx.sounds.play("crack");
                 fx.puff(Puff::Bean, mouth, 0.0, 3);
                 fx.shake.0 = fx.shake.0.max(0.25);
-                advice = Some("Too fast, beans are breaking. Less water!");
+                advice = Some(tr!("wash-too-fast"));
             }
             News::BeanLost => {
                 fx.sounds.play("sink");
-                advice = Some("Beans are going over the board!");
+                advice = Some(tr!("wash-overboard"));
             }
             News::SkinGone => {}
             News::Surge => {
                 fx.sounds.play("splash");
-                remarks.say("The river swells!");
+                remarks.say(tr!("wash-swells"));
                 game.quiet = 2.0;
             }
             News::Leaves => {
                 fx.sounds.play("rustle");
-                remarks.say("Leaves clog the gate. Pull it wide open for a moment!");
+                remarks.say(tr!("wash-leaves"));
                 game.quiet = 3.0;
             }
             News::LeavesGone => {
                 fx.sounds.play("splash");
-                remarks.say("The leaves are through. Careful now!");
+                remarks.say(tr!("wash-leaves-gone"));
                 game.quiet = 2.0;
             }
             News::Clump => {
                 fx.sounds.play("dull");
-                remarks.say("A clump of cherries jams the drum. It needs a push.");
+                remarks.say(tr!("wash-jam"));
                 game.quiet = 3.0;
             }
             News::ClumpGone => fx.sounds.play("pop"),
             News::HopperEmpty => {
-                remarks.say("The hopper is empty. Skim off the last skins!");
+                remarks.say(tr!("wash-last-skins"));
                 game.quiet = 3.0;
             }
         }
     }
     game.quiet -= dt;
     if advice.is_none() && mill.count(Kind::Skin) > 12 {
-        advice = Some("Skins are piling up. Lower the board for a moment.");
+        advice = Some(tr!("wash-skins-pile"));
     }
     if let Some(advice) = advice.filter(|_| game.quiet < 0.0) {
         remarks.say(advice);
@@ -180,18 +181,18 @@ fn wash(
         fx.puff(Puff::Spark, hands.over(380.0, 210.0), 10.0, 24);
         let [stuck, broken, away, skins] = mill.losses().map(|share| (share * 100.0).round() as u32);
         let lost: Vec<String> = [
-            (stuck, "never left their fruit, the wheel was too slow"),
-            (broken, "broke, the wheel was too fast"),
-            (away, "went over the tail board"),
-            (skins, "of the skins stayed among the beans"),
+            (stuck, tr!("wash-stuck", share = stuck)),
+            (broken, tr!("wash-broken", share = broken)),
+            (away, tr!("wash-away", share = away)),
+            (skins, tr!("wash-skins", share = skins)),
         ]
         .into_iter()
         .filter(|(share, _)| *share > 1)
-        .map(|(share, how)| format!("{share}% {how}."))
+        .map(|(_, how)| how)
         .collect();
-        let lost = if lost.is_empty() { "Not a bean lost.".to_string() } else { lost.join(" ") };
-        let title = if care > 0.9 { "Clean beans" } else if care > 0.5 { "Mostly clean beans" } else { "Well, they are wet" };
-        outcome(&mut fx.commands, &ui, Mode::Wash, None, title, care, &format!("{lost} Now spread them on a drying bed at the sun patio."));
+        let lost = if lost.is_empty() { tr!("wash-nothing-lost").to_string() } else { lost.join(" ") };
+        let title = if care > 0.9 { tr!("wash-clean") } else if care > 0.5 { tr!("wash-mostly-clean") } else { tr!("wash-wet") };
+        outcome(&mut fx.commands, &ui, Mode::Wash, None, title, care, &tr!("wash-done", lost = lost));
     }
 }
 

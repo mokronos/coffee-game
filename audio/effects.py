@@ -571,6 +571,30 @@ def bounce(r):
     return sequence(0.8, (0, knock(r, 300, 0.02, 0.8), 0.7), (0, steel, 0.5), (0.05, modes(r, 0.4, [2110, 2900], [1, 0.5], [0.08, 0.05]), 0.18))
 
 
+def boing(r):
+    """Somebody lands on a mattress full of water."""
+    seconds = 0.7
+    t = clock(seconds)
+    pitch = glide([(0, 92), (0.05, 74), (0.16, 128), (0.3, 104), (0.46, 122), (seconds, 112)], seconds)
+    skin = tone(pitch) * env(len(t), 0.006, 0.17) + 0.3 * tone(2 * pitch) * env(len(t), 0.006, 0.09)
+    slosh = noise(r, seconds, 220, 900) * bump(len(t), 0.35, 1.4)
+    return sequence(0.9, (0, skin), (0, thud(r, 66, 0.05, 0.3), 0.6), (0.05, slosh, 0.1), (0.1, bubbles(r, 0.6, 16, 260, 620), 0.35))
+
+
+def yawn(r):
+    peaks = [(620, 260, 1), (1150, 300, 0.45), (2600, 500, 0.05), (300, 180, 0.4)]
+    pitch = glide([(0, 250), (0.25, 330), (0.6, 345), (1.2, 235), (1.5, 205)], 1.5)
+    loud = glide([(0, 0), (0.12, 0.35), (0.45, 1), (0.9, 0.75), (1.5, 0)], 1.5)
+    return room(r, voice(r, pitch, peaks, 0.05) * loud, 0.3, 0.12, tail=0.1)
+
+
+def door(r):
+    """The latch, and a door that is heavier than it looks."""
+    latch = modes(r, 0.12, [1450, 2300, 980], [0.6, 0.3, 0.5], [0.018, 0.01, 0.025])
+    wood = noise(r, 0.32, 160, 700) * bump(samples(0.32), 0.4, 1.2)
+    return sequence(0.75, (0, latch, 0.45), (0.05, wood, 0.22), (0.3, knock(r, 120, 0.05, 1.1), 0.7), (0.34, latch, 0.2))
+
+
 def anvil(r):
     ring = modes(r, 0.8, [940, 1720, 2650, 3480], [1, 0.55, 0.3, 0.12], [0.16, 0.11, 0.06, 0.03])
     return sequence(0.9, (0, thud(r, 105, 0.04), 1.0), (0, ring, 0.32), (0, knock(r, 190, 0.03, 0.8), 0.6), (0.11, modes(r, 0.4, [960, 1750], [1, 0.4], [0.08, 0.05]), 0.07))
@@ -587,12 +611,25 @@ def quench(r):
     return sequence(1.8, (0, thud(r, 130, 0.05), 0.7), (0.03, hiss, 0.8), (0.05, boiling, 0.35))
 
 
+def thunder(name, start, seconds, bright):
+    return lambda r: faded(clip(name, start, seconds, 28, bright, 2).mean(axis=0), 0.01, 3.0)
+
+
+def waterfall(r):
+    """Two takes of the stream over each other, and the pool that takes the blow."""
+    seconds = 9
+    water = sum(ring(sparser(recorded("stream", start, 11, 300, 3200), 6), seconds) for start in (12, 70))
+    pool = noise(r, seconds, 90, 420) * drift(r, seconds, 3, 0.85, 1)
+    return water / np.std(water) + 0.55 * pool / np.std(pool)
+
+
 EFFECTS = {f.__name__: f for f in (
     step_grass, step_stone, step_wood, step_dirt, dash, water_pour, plant, dig, pickup, pop, pick_bad, wash_bean, crack, tamp,
     rake, spread, success, dull, coin, doorbell, sip, purr, chicken, bird_flap, ui_move, ui_yes, ui_no, page, kiln_light,
-    kiln_open, saw, hammer_good, hammer_bad, place, lift, sign_flip, sleep, wake, quest, wish, sit, splash, machine,
+    kiln_open, boing, yawn, door, saw, hammer_good, hammer_bad, place, lift, sign_flip, sleep, wake, quest, wish, sit, splash, machine,
     drip, foam_rise, boil_over, lever, ice, sugar, spice, squirt, dial, cup_down, pour_out, sink, rustle, paper_found, discover,
     axe_hit, pick_hit, glint, tree_creak, tree_fall, rock_break, bounce, anvil, anvil_cold, quench)}
 EFFECTS |= {f"star{i + 1}": star(midi, 3 if i == 4 else 0) for i, midi in enumerate((74, 76, 78, 81, 86))}
 EFFECTS |= {"talk_low": talk(155, 0.9), "talk_mid": talk(235, 1.05), "talk_high": talk(345, 1.2)}
-LOOPS = {f.__name__: f for f in (grind, brew, milk, roast_fire, mill_wheel, wheel_spin, kettle_pour, pull_pour, boil, steam_wand)}
+EFFECTS |= {"thunder_near": thunder("thunder_near", 2.7, 10.5, 3200), "thunder_crack": thunder("thunder_crack", 0.7, 10.5, 3600), "thunder_far": thunder("thunder_far", 2.0, 11.0, 700)}
+LOOPS = {f.__name__: f for f in (grind, brew, milk, roast_fire, mill_wheel, wheel_spin, kettle_pour, pull_pour, boil, steam_wand, waterfall)}

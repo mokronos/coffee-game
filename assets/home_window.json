@@ -1,0 +1,78 @@
+{
+ "frames": [
+  {
+   "filename": "home_window 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 50,
+    "h": 40
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "home_window 1.aseprite",
+   "frame": {
+    "x": 50,
+    "y": 0,
+    "w": 50,
+    "h": 40
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "home_window 2.aseprite",
+   "frame": {
+    "x": 100,
+    "y": 0,
+    "w": 50,
+    "h": 40
+   },
+   "duration": 1000
+  },
+  {
+   "filename": "home_window 3.aseprite",
+   "frame": {
+    "x": 150,
+    "y": 0,
+    "w": 50,
+    "h": 40
+   },
+   "duration": 1000
+  }
+ ],
+ "meta": {
+  "image": "home_window.png",
+  "size": {
+   "w": 200,
+   "h": 40
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "night",
+    "from": 0,
+    "to": 0,
+    "direction": "forward"
+   },
+   {
+    "name": "dawn",
+    "from": 1,
+    "to": 1,
+    "direction": "forward"
+   },
+   {
+    "name": "day",
+    "from": 2,
+    "to": 2,
+    "direction": "forward"
+   },
+   {
+    "name": "dusk",
+    "from": 3,
+    "to": 3,
+    "direction": "forward"
+   }
+  ]
+ }
+}

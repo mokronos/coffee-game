@@ -8,19 +8,24 @@ use coffee_sim::{
     material::Material,
     pastimes::Thing,
     river::River,
+    stash::Barrel,
+    weather::Sky,
 };
 use serde::Deserialize;
 
 use crate::{
     Mode, Play,
     anim::{Animation, Sheets, picture},
+    bedtime::{Bed, Cover},
     fx::{Fx, Puff},
     games::Smithing,
+    home,
     player::Player,
     light::Lamp,
     sound::{Loops, Mood},
     tools::Tools,
     touch::Placed,
+    weather::Air,
 };
 
 #[derive(Deserialize)]
@@ -40,14 +45,18 @@ struct WorldFile<'a> {
     #[serde(borrow)]
     areas: Vec<Area<'a>>,
     river: Course,
+    fall: [f32; 4],
     /// The inside of the cafe.
     roof: [f32; 4],
+    /// The floor of the cottage.
+    home: [f32; 4],
 }
 
 #[derive(Deserialize)]
 struct Course {
     points: Vec<(f32, f32)>,
     half: f32,
+    fall: (f32, f32),
 }
 
 #[derive(Deserialize)]
@@ -116,6 +125,11 @@ pub enum SpotKind {
     Forge,
     /// A chest that takes whatever is in the pack.
     Store,
+    WaterBed,
+    /// The magic mirror.
+    Mirror,
+    /// Out of the cottage.
+    Way,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -148,6 +162,7 @@ pub struct Map {
     pub grid: Grid,
     pub river: River,
     roof: Rect,
+    home: Rect,
     pub spots: Vec<Spot>,
     pub areas: Vec<Area<'static>>,
     pub critters: Vec<(&'static str, f32, f32)>,
@@ -156,6 +171,8 @@ pub struct Map {
     /// Seats at the tables that stand in the cafe right now.
     pub seats: Vec<Vec2>,
     rows: Vec<&'static str>,
+    /// The upper left and the lower right corner of the waterfall.
+    pub fall: [Vec2; 2],
     /// What stands in the way once it has been bought.
     bought: Vec<(Shows, coffee_sim::map::Rect)>,
 }
@@ -204,7 +221,22 @@ impl Map {
 
     /// Where no rain falls.
     pub fn is_dry(&self, at: Vec2) -> bool {
-        self.roof.contains(at)
+        self.roof.contains(at) || self.is_inside(at)
+    }
+
+    /// In the cottage.
+    pub fn is_inside(&self, at: Vec2) -> bool {
+        self.home.inflate(ROOM).contains(at)
+    }
+
+    /// Where somebody is on the picture of the valley.
+    pub fn outside(&self, at: Vec2) -> Vec2 {
+        if self.is_inside(at) { self.spot(SpotKind::Home, 0).stand() } else { at }
+    }
+
+    /// Where the camera looks while it follows somebody, and how much it shows.
+    pub fn view(&self, player: &Player) -> (Vec2, f32) {
+        if self.is_inside(player.at) { (self.home.center() - Vec2::Y * WALLPAPER / 2.0, ROOM_ZOOM) } else { (player.at + player.velocity * 0.22 - Vec2::Y * 14.0, 1.0) }
     }
 
     /// The sound of a step here.
@@ -252,6 +284,10 @@ pub enum Shows {
     Ore(usize),
     /// Rays of the sun between the trees.
     Sunbeam,
+    /// A crate, and the picture of what is in it.
+    Crate(IVec2, usize),
+    Barrel(IVec2),
+    AxeStump(IVec2),
 }
 
 impl Shows {
@@ -284,8 +320,12 @@ struct Canopy {
 pub const GLOW_LAYER: f32 = 600.0;
 pub const BUBBLE_LAYER: f32 = 400.0;
 pub const FLOOR: f32 = 0.5;
-/// Pixels per second in the middle of the river. A quick swimmer still gets upstream.
+/// Pixels per second in the middle of the river. A quick swimmer still gets upstream, but not away from the waterfall.
 const CURRENT: f32 = 40.0;
+/// Around the floor of the cottage, how high its back wall is, and how close the camera is.
+const ROOM: f32 = 60.0;
+const WALLPAPER: f32 = 52.0;
+const ROOM_ZOOM: f32 = 0.75;
 const COLOR_TAGS: [&str; decor::COLORS] = ["red", "teal", "blue", "gold"];
 
 /// Stands something on the map; what is further south is drawn in front.
@@ -351,9 +391,17 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) 
             "roaster" => _ = entity.insert(Station::Roaster),
             "grinder" => _ = entity.insert(Station::Grinder),
             "espresso_machine" => _ = entity.insert(Station::Espresso),
-            "ore_rock" | "iron_rock" | "sky_rock" => _ = entity.insert(Shows::Ore(next(6))),
+            "ore_rock" | "iron_rock" | "sky_rock" | "crystal" => _ = entity.insert(Shows::Ore(next(6))),
             "timber" | "ironbark" | "moonwood" => _ = entity.insert((Shows::Timber(next(7)), Canopy { at, size: sheets.size(prop.sheet) })),
+            "cottage_door" => _ = entity.insert(home::Door::default()),
+            "home_window" => _ = entity.insert(home::Window),
+            "water_bed" => _ = entity.insert(Bed),
+            "bed_cover" => _ = entity.insert((Cover, Visibility::Hidden)),
+            "magic_mirror" => _ = entity.insert(Shows::Owned(Upgrade::Mirror)),
             "light_shaft" => _ = entity.insert(Shows::Sunbeam),
+            "crate" => _ = entity.insert(Shows::Crate(at.as_ivec2(), prop.frame.unwrap_or(1))),
+            "axe_stump" => _ = entity.insert(Shows::AxeStump(at.as_ivec2())),
+            "barrel" => _ = entity.insert(Shows::Barrel(at.as_ivec2())),
             "oak" | "birch" | "birch_tree" | "maple" | "blossom" | "pine" | "cedar" | "willow" | "moor_pine" | "poplar" | "cypress" | "fruit_tree" | "hollow_oak" | "arch" | "swing" | "crane" => {
                 entity.insert(Canopy { at, size: sheets.size(prop.sheet) });
             }
@@ -379,13 +427,15 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) 
     commands.insert_resource(Map {
         size: Vec2::new(world.width, world.height),
         grid: Grid::new(&world.walls, world.cell),
-        river: River::new(&world.river.points, world.river.half, CURRENT),
+        river: River::new(&world.river.points, world.river.half, CURRENT, Some(world.river.fall)),
         roof: Rect::new(world.roof[0], world.roof[1], world.roof[2], world.roof[3]),
+        home: Rect::new(world.home[0], world.home[1], world.home[2], world.home[3]),
         spots: world.spots,
         areas: world.areas,
         critters: world.critters,
         things,
         seats: Vec::new(),
+        fall: [Vec2::new(world.fall[0], world.fall[1]), Vec2::new(world.fall[2], world.fall[3])],
         rows: world.walls,
         bought,
     });
@@ -455,6 +505,7 @@ pub fn block(map: &mut Map, play: &Play) {
 
 fn show_state(
     play: Res<Play>,
+    air: Res<Air>,
     tools: Res<Tools>,
     mode: Res<State<Mode>>,
     time: Res<Time>,
@@ -495,7 +546,10 @@ fn show_state(
             Shows::Page(i) => visible = play.is_hidden(i),
             Shows::Timber(i) => frame = Some(!play.can_fell(i) as usize),
             Shows::Ore(i) => frame = Some(if play.can_open(i) { tools.cracks(i) } else { 1 }),
-            Shows::Sunbeam => visible = (8.0..17.0).contains(&play.hour),
+            Shows::Sunbeam => visible = (8.0..17.0).contains(&play.hour) && air.sky.cloud.max(air.sky.fog) < 0.4,
+            Shows::Crate(at, full) => frame = Some(if play.is_full(at.as_vec2().into()) { full } else { 0 }),
+            Shows::AxeStump(at) => frame = Some(!play.has_axe(at.as_vec2().into()) as usize),
+            Shows::Barrel(at) => frame = Some((play.barrel(at.as_vec2().into()) != Barrel::Empty) as usize),
             Shows::Find(i, item) => visible = play.is_lying_there(i, item),
             Shows::Kiln => {
                 if let Some(mut animation) = animation {
@@ -566,35 +620,63 @@ pub fn nearness(at: Vec2, ear: Vec2, reach: f32) -> f32 {
     (1.0 - at.distance(ear) / reach).max(0.0).powi(2)
 }
 
-/// Sounds of the place, the music of the hour, and machines close by.
-fn hum(mode: Res<State<Mode>>, play: Res<Play>, map: Res<Map>, player: Single<&Player>, story: Option<Res<crate::story::Tale>>, mut mood: ResMut<Mood>, mut loops: ResMut<Loops>) {
-    mood.music = match (**mode, play.hour) {
-        (Mode::Loading, _) => None,
-        (Mode::Title, _) => Some("music_title"),
-        (Mode::Story, _) => Some(if story.is_some_and(|s| s.festival) { "music_festival" } else { "music_title" }),
-        (_, h) if h < 10.0 => Some("music_morning"),
-        (_, h) if h < 17.0 => Some("music_day"),
-        (_, h) if h < 20.5 => Some("music_evening"),
-        _ => Some("music_night"),
+/// What fits to the hour, the weather and the place.
+fn pieces(hour: f32, sky: &Sky, place: &str) -> Vec<&'static str> {
+    if sky.thunder > 0.3 {
+        return vec!["music_storm"];
+    }
+    let mut pieces = match hour {
+        h if h < 10.0 => vec!["music_morning", "music_dew"],
+        h if h < 17.0 => vec!["music_day", "music_errand"],
+        h if h < 20.5 => vec!["music_evening", "music_porch"],
+        _ => vec!["music_night", "music_stars"],
     };
-    let dark = ((play.hour - 18.6) / 1.4).clamp(0.0, 1.0);
-    let place = match map.area(player.at).map_or("meadow", |area| area.ambience) {
+    if sky.rain > 0.2 {
+        pieces = vec!["music_rain", pieces[1]];
+    } else if sky.wind > 0.6 {
+        pieces = vec!["music_wind", pieces[1]];
+    }
+    if place == "amb_forest" || sky.fog > 0.4 {
+        pieces.push("music_forest");
+    }
+    pieces
+}
+
+/// Sounds of the place and the weather, the music, and machines close by.
+fn hum(mode: Res<State<Mode>>, play: Res<Play>, map: Res<Map>, air: Res<Air>, player: Single<&Player>, story: Option<Res<crate::story::Tale>>, mut mood: ResMut<Mood>, mut loops: ResMut<Loops>) {
+    let sky = &air.outside;
+    let inside = map.is_inside(player.at);
+    let place = match map.area(map.outside(player.at)).map_or("meadow", |area| area.ambience) {
         "forest" => "amb_forest",
         "river" => "amb_river",
         "village" => "amb_village",
         "cafe" => "amb_cafe",
         _ => "amb_meadow",
     };
-    mood.ambience.clear();
+    mood.music = match **mode {
+        Mode::Loading | Mode::Night => vec![],
+        Mode::Story if story.is_some_and(|s| s.festival) => vec!["music_festival"],
+        Mode::Title | Mode::Story => vec!["music_title"],
+        _ => pieces(play.hour, sky, place),
+    };
+    mood.sudden = matches!(**mode, Mode::Loading | Mode::Night | Mode::Title | Mode::Story) || sky.thunder > 0.3;
+    let dark = ((play.hour - 18.6) / 1.4).clamp(0.0, 1.0);
     let day = if place == "amb_river" { 1.0 } else { 1.0 - 0.8 * dark };
-    let rain = if matches!(**mode, Mode::Title | Mode::Story) { 0.0 } else { play.rain() };
-    mood.ambience.push((place, day * (1.0 - 0.6 * rain)));
-    if rain > 0.0 {
-        mood.ambience.push(("amb_rain", rain * if map.is_dry(player.at) { 0.6 } else { 1.0 }));
-    }
-    if dark > 0.0 {
-        mood.ambience.push(("amb_night", dark));
-    }
+    let roof = if inside { 0.45 } else if map.is_dry(player.at) { 0.6 } else { 1.0 };
+    let walls = if inside { 0.3 } else { 1.0 };
+    let pours = ((sky.rain - 0.65) / 0.25).clamp(0.0, 1.0);
+    let blows = ((sky.wind - 0.3) / 0.5).clamp(0.0, 1.0);
+    let still = (1.0 - 0.6 * sky.rain) * (1.0 - 0.5 * blows) * (1.0 - 0.4 * sky.fog);
+    mood.ambience.clear();
+    mood.ambience.extend([
+        (place, day * still * walls),
+        ("amb_rain", sky.rain * (1.0 - pours) * roof),
+        ("amb_downpour", pours * roof),
+        ("amb_wind", blows * roof),
+        ("amb_heat", sky.heat * (1.0 - dark) * walls),
+        ("amb_night", dark * still * walls),
+    ]);
+    mood.ambience.retain(|(_, volume)| *volume > 0.0);
     if **mode != Mode::World {
         return;
     }
@@ -609,6 +691,14 @@ fn hum(mode: Res<State<Mode>>, play: Res<Play>, map: Res<Map>, player: Single<&P
         near("roast_fire", SpotKind::Kiln, 0.7);
     }
     near("roast_fire", SpotKind::Roast, 0.35);
+    if inside {
+        loops.want("roast_fire", 0.12);
+    }
+    let [top, foot] = map.fall;
+    let volume = nearness(player.at.clamp(top, foot), player.at, 330.0);
+    if volume > 0.01 {
+        loops.want("waterfall", volume);
+    }
 }
 
 fn rustle(player: Single<&Player>, mut shrubs: Query<(Entity, &mut Shrub)>, mut fx: Fx) {

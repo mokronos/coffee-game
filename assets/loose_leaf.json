@@ -1,0 +1,152 @@
+{
+ "frames": [
+  {
+   "filename": "loose_leaf 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 6,
+    "h": 6
+   },
+   "duration": 111
+  },
+  {
+   "filename": "loose_leaf 1.aseprite",
+   "frame": {
+    "x": 6,
+    "y": 0,
+    "w": 6,
+    "h": 6
+   },
+   "duration": 111
+  },
+  {
+   "filename": "loose_leaf 2.aseprite",
+   "frame": {
+    "x": 12,
+    "y": 0,
+    "w": 6,
+    "h": 6
+   },
+   "duration": 111
+  },
+  {
+   "filename": "loose_leaf 3.aseprite",
+   "frame": {
+    "x": 18,
+    "y": 0,
+    "w": 6,
+    "h": 6
+   },
+   "duration": 111
+  },
+  {
+   "filename": "loose_leaf 4.aseprite",
+   "frame": {
+    "x": 24,
+    "y": 0,
+    "w": 6,
+    "h": 6
+   },
+   "duration": 111
+  },
+  {
+   "filename": "loose_leaf 5.aseprite",
+   "frame": {
+    "x": 30,
+    "y": 0,
+    "w": 6,
+    "h": 6
+   },
+   "duration": 111
+  },
+  {
+   "filename": "loose_leaf 6.aseprite",
+   "frame": {
+    "x": 36,
+    "y": 0,
+    "w": 6,
+    "h": 6
+   },
+   "duration": 111
+  },
+  {
+   "filename": "loose_leaf 7.aseprite",
+   "frame": {
+    "x": 42,
+    "y": 0,
+    "w": 6,
+    "h": 6
+   },
+   "duration": 111
+  },
+  {
+   "filename": "loose_leaf 8.aseprite",
+   "frame": {
+    "x": 48,
+    "y": 0,
+    "w": 6,
+    "h": 6
+   },
+   "duration": 111
+  },
+  {
+   "filename": "loose_leaf 9.aseprite",
+   "frame": {
+    "x": 54,
+    "y": 0,
+    "w": 6,
+    "h": 6
+   },
+   "duration": 111
+  },
+  {
+   "filename": "loose_leaf 10.aseprite",
+   "frame": {
+    "x": 60,
+    "y": 0,
+    "w": 6,
+    "h": 6
+   },
+   "duration": 111
+  },
+  {
+   "filename": "loose_leaf 11.aseprite",
+   "frame": {
+    "x": 66,
+    "y": 0,
+    "w": 6,
+    "h": 6
+   },
+   "duration": 111
+  }
+ ],
+ "meta": {
+  "image": "loose_leaf.png",
+  "size": {
+   "w": 72,
+   "h": 6
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "green",
+    "from": 0,
+    "to": 3,
+    "direction": "forward"
+   },
+   {
+    "name": "gold",
+    "from": 4,
+    "to": 7,
+    "direction": "forward"
+   },
+   {
+    "name": "red",
+    "from": 8,
+    "to": 11,
+    "direction": "forward"
+   }
+  ]
+ }
+}

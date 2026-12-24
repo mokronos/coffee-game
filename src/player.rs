@@ -1,4 +1,5 @@
 use bevy::{prelude::*, sprite::Anchor};
+use coffee_text::tr;
 use coffee_sim::{
     pastimes::Feeling,
     skills::{Perk, Stat},
@@ -9,6 +10,7 @@ use crate::{
     anim::{Animation, Sheets},
     controls::{Control, Controls},
     fx::{Fading, Fx, Puff, Shake},
+    save::Opened,
     settings::Settings,
     ui::GOLD,
     world::{FLOOR, Map, SpotKind, place},
@@ -41,6 +43,9 @@ const STEPS: usize = 12;
 const STANDING: f32 = 12.0;
 const RUNNING: f32 = 105.0;
 const HOP_SECONDS: f32 = 0.2;
+/// Down the waterfall, and until the pool lets somebody go.
+const FALL_SECONDS: f32 = 0.62;
+const TUMBLE: f32 = 0.8;
 /// How fast time flies on a bench.
 const REST: f32 = 4.5;
 /// Half the width and the depth of the feet.
@@ -84,6 +89,16 @@ pub struct Rest {
     pub flies: bool,
 }
 
+/// One picture of somebody with a tool, from the sheets of art/labour.py.
+#[derive(Clone, Copy)]
+pub struct Labour {
+    pub sheet: &'static str,
+    pub tag: &'static str,
+    pub frame: usize,
+    /// Nobody walks in the middle of a swing.
+    pub binds: bool,
+}
+
 #[derive(Component)]
 pub struct Player {
     pub at: Vec2,
@@ -100,8 +115,8 @@ pub struct Player {
     /// The work is down on the ground.
     pub stoops: bool,
     pub cheer: f32,
-    /// A frame of the work animation, for swings that follow the button.
-    pub pose: Option<usize>,
+    /// Axe or pickaxe in both hands, see tools.rs.
+    pub labour: Option<Labour>,
     pub rest: Option<Rest>,
     /// Where to stand after getting up.
     pub back: Vec2,
@@ -118,13 +133,47 @@ pub struct Player {
     refusal: f32,
     /// Seconds left under water.
     pub under: f32,
+    /// Walks this way by itself, through doors.
+    pub led: Option<Vec2>,
     /// Moves the picture, with y pointing up.
     pub offset: Vec2,
+    /// On the way down the waterfall.
+    pub falls: bool,
     /// Where a hop started, how high it goes and how much of it is left.
     hop: (Vec2, f32, f32),
 }
 
 impl Player {
+    fn new(at: Vec2) -> Self {
+        Self {
+            at,
+            velocity: Vec2::ZERO,
+            facing: Facing::Down,
+            dash: Vec2::ZERO,
+            dash_left: 0.0,
+            dash_rest: 0.0,
+            ghost: 0.0,
+            stride: 0.0,
+            busy: 0.0,
+            stoops: false,
+            cheer: 0.0,
+            labour: None,
+            rest: None,
+            back: at,
+            in_water: false,
+            swimming: false,
+            hidden: false,
+            sunk: 0.0,
+            waves: 0.0,
+            refusal: 0.0,
+            under: 0.0,
+            falls: false,
+            led: None,
+            offset: Vec2::ZERO,
+            hop: (at, 0.0, 0.0),
+        }
+    }
+
     pub fn settle(&mut self, at: Vec2, rest: Rest) {
         self.back = self.at;
         self.hop(at, 5.0);
@@ -134,8 +183,21 @@ impl Player {
     }
 
     pub fn stand_up(&mut self) {
-        if self.rest.take().is_some() {
+        if let Some(rest) = self.rest.take() {
             self.hop(self.back, 5.0);
+            self.hop.0.y -= rest.height;
+            self.offset = Vec2::ZERO;
+        }
+    }
+
+    /// Shuffles over to a better place to work from, as far as there is room.
+    pub fn shuffle(&mut self, map: &Map, to: Vec2, far: f32) {
+        let step = (to - self.at).clamp_length_max(far);
+        for axis in [Vec2::X, Vec2::Y] {
+            let to = self.at + step * axis;
+            if !map.grid.blocks(to.into(), BODY.0, BODY.1) {
+                self.at = to;
+            }
         }
     }
 
@@ -182,54 +244,38 @@ impl Focus {
         *self = Self { on: Some((at, zoom)), zoom, at };
     }
 
+    /// Goes on from another view at once.
+    pub fn cut(&mut self, (at, zoom): (Vec2, f32)) {
+        *self = Self { on: None, zoom, at };
+    }
+
     /// Skips the zoom, for scenes that cover the whole screen.
     pub fn reset_zoom(&mut self) {
         self.zoom = 1.0;
     }
 }
 
+/// How fast somebody walks through a door.
+pub const STEP_IN: f32 = 46.0;
 const CLOSEUP_ZOOM: f32 = 0.42;
 
 pub fn plugin(app: &mut App) {
     app.init_resource::<Focus>()
         .add_systems(PostStartup, spawn)
+        .add_observer(|_: On<Opened>, map: Res<Map>, mut player: Single<&mut Player>| **player = Player::new(doorstep(&map)))
         .add_systems(Update, (walk.run_if(in_state(Mode::World)), look, follow).chain())
         .add_systems(Update, rest)
         .add_systems(OnExit(Mode::World), |mut player: Single<&mut Player>| player.velocity = Vec2::ZERO);
 }
 
 fn spawn(mut commands: Commands, sheets: Res<Sheets>, map: Res<Map>, mut focus: ResMut<Focus>) {
-    let at = map.spot(SpotKind::Home, 0).stand() + Vec2::Y * 10.0;
+    let at = doorstep(&map);
     *focus = Focus { on: None, zoom: 1.0, at };
-    commands.spawn((
-        Player {
-            at,
-            velocity: Vec2::ZERO,
-            facing: Facing::Down,
-            dash: Vec2::ZERO,
-            dash_left: 0.0,
-            dash_rest: 0.0,
-            ghost: 0.0,
-            stride: 0.0,
-            busy: 0.0,
-            stoops: false,
-            cheer: 0.0,
-            pose: None,
-            rest: None,
-            back: at,
-            in_water: false,
-            swimming: false,
-            hidden: false,
-            sunk: 0.0,
-            waves: 0.0,
-            refusal: 0.0,
-            under: 0.0,
-            offset: Vec2::ZERO,
-            hop: (at, 0.0, 0.0),
-        },
-        sheets.looping("player", "idle"),
-        Transform::from_translation(place(at)),
-    ));
+    commands.spawn((Player::new(at), sheets.looping("player", "idle"), Transform::from_translation(place(at))));
+}
+
+fn doorstep(map: &Map) -> Vec2 {
+    map.spot(SpotKind::Home, 0).stand() + Vec2::Y * 10.0
 }
 
 fn walk(
@@ -246,7 +292,21 @@ fn walk(
     player.cheer -= dt;
     player.dash_rest -= dt;
     player.under -= dt;
-    player.hop.2 -= dt / HOP_SECONDS;
+    player.hop.2 -= dt / if player.falls { FALL_SECONDS } else { HOP_SECONDS };
+    if player.falls {
+        if player.hop.2 <= 0.0 {
+            plunge(&mut player, &mut play, &mut fx);
+        } else {
+            fx.puff(Puff::Water, player.at.lerp(player.hop.0, player.hop.2.powi(2)), 0.0, 1);
+        }
+        return;
+    }
+    if let Some(led) = player.led {
+        player.velocity = led;
+        player.at += led * dt;
+        player.stride = (player.stride + led.length() * dt / WALK_CYCLE) % 1.0;
+        return;
+    }
     let axis = |neg, pos| controls.pressed(pos) as i8 as f32 - controls.pressed(neg) as i8 as f32;
     let input = Vec2::new(axis(Control::Left, Control::Right), axis(Control::Up, Control::Down)).normalize_or_zero();
     let sprinting = controls.pressed(Control::Sprint);
@@ -258,7 +318,7 @@ fn walk(
         }
         return;
     }
-    let working = player.busy > 0.0 || player.pose.is_some() || player.under > 0.0;
+    let working = player.busy > 0.0 || player.labour.is_some_and(|l| l.binds) || player.under > 0.0;
 
     if input != Vec2::ZERO && !working {
         player.cheer = 0.0;
@@ -328,6 +388,14 @@ fn walk(
     for _ in 0..parts as usize {
         for axis in [Vec2::X, Vec2::Y] {
             let to = player.at + step * axis / parts;
+            if let Some(foot) = map.grid.below_fall(to.into()).filter(|_| player.in_water && step.y > 0.0) {
+                player.hop(Vec2::from(foot) + Vec2::Y * 16.0, 9.0);
+                player.falls = true;
+                player.velocity = Vec2::ZERO;
+                player.facing = Facing::Down;
+                fx.sounds.play_at("dash", 0.8, 0.7);
+                return;
+            }
             if !player.is_stopped(&map, to, careful) {
                 player.at = to;
                 // Whoever wades steps onto a bridge, whoever swims passes below it.
@@ -340,7 +408,7 @@ fn walk(
             }
             if careful && player.refusal <= 0.0 && input.dot(axis) != 0.0 && !map.grid.blocks_swimmer(to.into(), BODY.0, BODY.1) {
                 player.refusal = 4.0;
-                fx.text(player.at, "Not with the coffee!", GOLD);
+                fx.text(player.at, tr!("not-with-coffee"), GOLD);
             }
             slide_around_corner(&map, &mut player, input, axis, dt);
         }
@@ -375,6 +443,21 @@ fn walk(
     }
 }
 
+/// Arrives in the pool below the waterfall, head first.
+fn plunge(player: &mut Player, play: &mut Play, fx: &mut Fx) {
+    player.falls = false;
+    player.under = TUMBLE;
+    fx.shake.0 = fx.shake.0.max(0.5);
+    fx.sounds.play("splash");
+    fx.sounds.play_at("splash", 0.9, 0.6);
+    fx.puff(Puff::Water, player.at, 4.0, 46);
+    fx.puff(Puff::Steam, player.at, 2.0, 14);
+    for ring in [Vec2::ZERO, Vec2::new(-7.0, 3.0), Vec2::new(7.0, 3.0)] {
+        fx.ring(player.at + ring, "ring");
+    }
+    play.go_over_the_falls();
+}
+
 /// In the water, and not on a bridge over it.
 fn is_wet(map: &Map, at: Vec2) -> bool {
     map.grid.depth(at.into()) > 0.0 && !map.grid.is_below_bridge(at.into())
@@ -390,7 +473,7 @@ fn get_wet(map: &Map, player: &mut Player, play: &mut Play, fx: &mut Fx, dt: f32
         fx.sounds.play_at("splash", if swims { 0.6 } else { 0.35 }, 1.2);
         fx.puff(Puff::Water, player.at, 4.0, if swims { 18 } else { 8 });
         if swims && play.is_new_to("Swim") {
-            fx.text(player.at, "Brrr!", GOLD);
+            fx.text(player.at, tr!("cold-water"), GOLD);
         }
         if swims {
             play.get_used_to("Swim");
@@ -445,13 +528,16 @@ fn look(time: Res<Time>, sheets: Res<Sheets>, play: Res<Play>, mode: Res<State<M
     let speed = player.velocity.length();
     let facing = player.facing;
     let moves = speed > STANDING && *mode == Mode::World;
+    let labour = player.labour.filter(|l| l.binds || !moves && player.busy <= 0.0 && player.cheer <= 0.0 && player.rest.is_none());
+    let sheet = labour.map_or("player", |l| l.sheet);
+    animation.change(&sheets, sheet, &mut sprite);
     let steps = |animation: &mut Animation, tags| animation.hold(facing.of(tags), (player.stride.fract() * STEPS as f32) as usize);
     match () {
         _ if player.swimming && moves => animation.play(facing.of(["swim_down", "swim_up", "swim_left", "swim_right"])),
         _ if player.swimming => animation.play("float"),
         _ if player.rest.is_some() => animation.play(player.rest.map_or("sit", |rest| rest.pose)),
         _ if player.cheer > 0.0 => animation.play("cheer"),
-        _ if player.pose.is_some() => animation.hold(facing.of(["work_down", "work_up", "work_left", "work_right"]), player.pose.unwrap_or(0)),
+        _ if labour.is_some() => labour.into_iter().for_each(|l| animation.hold(l.tag, l.frame)),
         _ if player.busy > 0.0 && player.stoops => animation.play(facing.of(["crouch_down", "crouch_up", "crouch_left", "crouch_right"])),
         _ if player.busy > 0.0 => animation.play(facing.of(["work_down", "work_up", "work_left", "work_right"])),
         _ if player.dash_left > 0.0 => animation.play(facing.of(["dash_down", "dash_up", "dash_left", "dash_right"])),
@@ -468,12 +554,13 @@ fn look(time: Res<Time>, sheets: Res<Sheets>, play: Res<Play>, mode: Res<State<M
     sprite.color = Color::srgba(1.0 - blue, 1.0 - 0.4 * blue, 1.0, seen as u8 as f32);
     // What is under water cannot be seen. Whoever swims has a picture for that.
     let sunk = if player.swimming || player.rest.is_some() { 0.0 } else { player.sunk.round() };
-    let whole = sheets.size("player");
+    let whole = sheets.size(sheet);
     let rect = (sunk > 0.0).then(|| Rect::new(0.0, 0.0, whole.x, whole.y - sunk));
     if sprite.rect != rect {
         sprite.rect = rect;
     }
     let left = player.hop.2.clamp(0.0, 1.0);
+    let left = if player.falls { 1.0 - (1.0 - left).powi(2) } else { left };
     let (from, height, _) = player.hop;
     let arc = height * 4.0 * left * (1.0 - left);
     let at = player.at.lerp(from, left);
@@ -502,7 +589,7 @@ fn follow(
     let dt = time.delta_secs();
     let (mut transform, mut projection) = camera.into_inner();
     let Projection::Orthographic(projection) = &mut *projection else { return };
-    let zoom = focus.on.map_or(1.0, |(_, zoom)| zoom);
+    let (target, zoom) = focus.on.unwrap_or_else(|| map.view(&player));
     let old = focus.zoom;
     focus.zoom += (zoom - old) * (1.0 - (-7.0 * dt).exp());
     if (focus.zoom - zoom).abs() < 0.002 {
@@ -510,13 +597,12 @@ fn follow(
     }
     projection.scale = focus.zoom;
 
-    let target = focus.on.map(|(at, _)| at).unwrap_or(player.at + player.velocity * 0.22 - Vec2::Y * 14.0);
     let at = focus.at;
     focus.at += (target - at) * (1.0 - (-6.0 * dt).exp());
     let aspect = window.width() / window.height();
     let half = Vec2::new(VIEW.x.max(VIEW.y * aspect), VIEW.y.max(VIEW.x / aspect)) * focus.zoom / 2.0;
     let edge = half.min(map.size / 2.0);
-    let at = focus.at.clamp(edge, map.size - edge);
+    let at = if map.is_inside(focus.at) { focus.at } else { focus.at.clamp(edge, map.size - edge) };
 
     shake.0 = (shake.0 - dt * 2.5).max(0.0);
     let t = time.elapsed_secs() * 60.0;

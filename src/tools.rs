@@ -1,8 +1,9 @@
 //! Axe and pickaxe in the valley: hold to swing back, let go on the glint, walk to the soft spot.
 
 use bevy::{platform::collections::HashMap, prelude::*, sprite::Anchor};
+use coffee_text::{self as text, tr};
 use coffee_sim::{
-    gear::{Part, edge},
+    gear::{Part, edge, needed},
     material::Material,
     skills::{Perk, Stat},
     swing::{Arm, Block, Blow, Grain, Hit, Side, has_crystal},
@@ -15,19 +16,29 @@ use crate::{
     controls::{Control, Controls},
     fx::{Fading, Fx, Puff},
     interact::{Action, Offer},
-    player::{Facing, Player},
+    player::{Facing, Labour, Player},
+    save::Opened,
     world::{BUBBLE_LAYER, Map, Shows, Spot, SpotKind, place},
 };
 
 const GOLD: Color = Color::srgb(1.0, 0.9, 0.54);
-/// Seconds from the shoulder into the wood, and back out of it.
-const DOWN: f32 = 0.08;
-const REBOUND: f32 = 0.09;
-const RECOVER: f32 = 0.13;
-/// Where the tool rests, how far back it goes and how far it comes down, in degrees.
-const SHOULDER: f32 = 35.0;
-const BACK: f32 = 135.0;
-const LANDED: f32 = -80.0;
+/// Seconds from the shoulder into the wood, how long the blade stays there, and the way back.
+const DOWN: f32 = 0.09;
+const STAY: f32 = 0.08;
+const REBOUND: f32 = 0.1;
+const RECOVER: f32 = 0.2;
+const RECOIL: f32 = 0.36;
+/// Frames of the tags in art/labour.py.
+const RAISE: f32 = 7.0;
+const STRIKE: f32 = 3.0;
+const BACK: f32 = 4.0;
+const WIPE: f32 = 12.0;
+/// How much warmer every blow makes, how fast that passes, and from when on it shows.
+const TOIL: f32 = 0.11;
+const COOL: f32 = 0.05;
+const SWEATY: f32 = 0.3;
+/// Pixels per second on the way to a good stance.
+const SHUFFLE: f32 = 55.0;
 /// How high above the ground a trunk is cut.
 const CUT: f32 = 23.0;
 
@@ -77,9 +88,10 @@ impl Job {
     }
 
     /// Where a blow from this side lands, seen from the foot, with up being up.
-    fn point(self, side: Side) -> Vec2 {
+    fn point(self, map: &Map, side: Side) -> Vec2 {
         let (half, height) = match self {
             Self::Tree(_) => (8.0, CUT),
+            Self::Rock(i) if map.spot(SpotKind::Rock, i).item == Some(Material::Crystal) => (12.0, 18.0),
             Self::Rock(_) => (19.0, 20.0),
         };
         match side {
@@ -88,6 +100,43 @@ impl Job {
             Side::Front | Side::Behind => Vec2::new(-1.0, height),
         }
     }
+
+    /// Where to stand so that the blade ends where the blow lands.
+    fn stance(self, map: &Map, side: Side, now: Vec2) -> Vec2 {
+        let (reach, across) = match self {
+            Self::Tree(_) => (18.0, 3.0),
+            Self::Rock(_) => (17.0, 0.0),
+        };
+        let foot = self.at(map);
+        let edge = self.point(map, Side::Right).x + 1.0;
+        match side {
+            Side::Left => foot + Vec2::new(-edge - reach, 2.0),
+            Side::Right => foot + Vec2::new(edge + reach, 2.0),
+            Side::Front => foot + Vec2::new(across, 9.0),
+            Side::Behind => now.with_x(foot.x),
+        }
+    }
+
+    fn grain(self, map: &Map) -> Grain {
+        Grain::of(self.material(map))
+    }
+
+    fn sheet(self, play: &Play) -> &'static str {
+        let tier = play.gear(self.tool()).map_or(0, |g| g.metal as usize + 1);
+        match self {
+            Self::Tree(_) => ["axe_old_work", "axe_copper_work", "axe_iron_work", "axe_star_work"][tier],
+            Self::Rock(_) => ["pick_old_work", "pick_copper_work", "pick_iron_work", "pick_star_work"][tier],
+        }
+    }
+}
+
+/// The tool it takes for something that only laughs at the one at hand.
+pub fn wanted(play: &Play, what: Material, tool: Part) -> Option<String> {
+    let grain = Grain::of(what);
+    if grain.yields_to(edge(play.gear(tool)) * (1.0 + play.stat(Stat::Strength))) {
+        return None;
+    }
+    needed(grain).map(|metal| tr!("too-hard", tool = text::inside(&tr!("forged", metal = metal.name(), part = text::inside(tool.name())))))
 }
 
 #[derive(Default)]
@@ -108,9 +157,13 @@ pub struct Tools {
     fresh: bool,
     /// Seconds until the dust has settled.
     settling: f32,
-    angle: f32,
-    /// Where the blade is, seen from the player's feet, with up being up.
-    blade: Vec2,
+    /// How warm the work has made somebody, from 0 to 1.
+    warm: f32,
+    /// Seconds since the last tree or rock gave in, until the forehead is dry again.
+    wiping: Option<f32>,
+    sweat: f32,
+    /// The pictures of the tool that was used last.
+    last: Option<&'static str>,
 }
 
 impl Tools {
@@ -142,10 +195,6 @@ impl Tools {
     }
 }
 
-/// Axe or pickaxe in the player's hands.
-#[derive(Component)]
-struct InHand;
-
 #[derive(Component)]
 struct SoftSpot;
 
@@ -171,18 +220,48 @@ struct Falling {
 
 pub fn plugin(app: &mut App) {
     app.init_resource::<Tools>()
+        .add_observer(|_: On<Opened>, mut commands: Commands, mut tools: ResMut<Tools>, traces: Query<Entity, Or<(With<Notch>, With<Falling>)>>| {
+            *tools = default();
+            traces.iter().for_each(|entity| commands.entity(entity).despawn());
+        })
         .add_systems(PostStartup, |mut commands: Commands, sheets: Res<Sheets>| {
-            let grip = Anchor(Vec2::new(-0.02, 0.5 - 23.0 / 26.0));
-            commands.spawn((InHand, sheets.still("hand_tools", 0), grip, Transform::default(), Visibility::Hidden));
             commands.spawn((SoftSpot, sheets.looping("soft_spot", "pulse"), Transform::default(), Visibility::Hidden)).insert(Anchor::CENTER);
         })
         .add_systems(Update, work.run_if(in_state(Mode::World)))
         .add_systems(Update, (wobble, fall, sparkle, mark))
-        .add_systems(PostUpdate, hold.before(TransformSystems::Propagate))
         .add_systems(OnExit(Mode::World), |mut tools: ResMut<Tools>, mut player: Single<&mut Player>| {
             tools.phase = Phase::Rest;
-            player.pose = None;
+            tools.wiping = None;
+            player.labour = None;
         });
+}
+
+/// The tag of a step for whichever way somebody faces.
+fn tag(step: &str, facing: Facing) -> &'static str {
+    let tags = match step {
+        "raise" => ["raise_down", "raise_up", "raise_left", "raise_right"],
+        "glint" => ["glint_down", "glint_up", "glint_left", "glint_right"],
+        "strain" => ["strain_down", "strain_up", "strain_left", "strain_right"],
+        "strike" => ["strike_down", "strike_up", "strike_left", "strike_right"],
+        "hit" => ["hit_down", "hit_up", "hit_left", "hit_right"],
+        "back" => ["back_down", "back_up", "back_left", "back_right"],
+        "bounce" => ["bounce_down", "bounce_up", "bounce_left", "bounce_right"],
+        _ => ["ready_down", "ready_up", "ready_left", "ready_right"],
+    };
+    facing.of(tags)
+}
+
+/// Where the blade is while the tool is all the way back, and how high.
+fn gleam(job: Job, facing: Facing) -> (Vec2, f32) {
+    let (x, height) = match (job, facing) {
+        (Job::Tree(_), Facing::Up) => (20.0, 6.0),
+        (Job::Tree(_), Facing::Down) => (-24.0, 15.0),
+        (Job::Tree(_), _) => (-19.0, 6.0),
+        (Job::Rock(_), Facing::Up) => (0.0, 17.0),
+        (Job::Rock(_), Facing::Down) => (0.0, 45.0),
+        (Job::Rock(_), _) => (-24.0, 25.0),
+    };
+    (Vec2::X * if facing == Facing::Left { -x } else { x }, height)
 }
 
 fn side(facing: Facing) -> Side {
@@ -219,7 +298,7 @@ fn work(
     let near = offer.action.and_then(Job::of);
     if let Some(job) = near {
         let day = tools.day;
-        tools.blocks.entry(job).or_insert_with(|| Block::new((fx.dice.0.unit() * 1e6) as u64, Grain::of(job.material(&map)), matches!(job, Job::Rock(i) if has_crystal(i, day))));
+        tools.blocks.entry(job).or_insert_with(|| Block::new((fx.dice.0.unit() * 1e6) as u64, job.grain(&map), matches!(job, Job::Rock(i) if has_crystal(i, day))));
     }
     tools.blocks.values_mut().for_each(|block| block.rest(dt));
     let healed = |n: &Notch| tools.blocks.get(&Job::Tree(n.0)).is_some_and(|block| block.damage() == 0.0);
@@ -227,13 +306,20 @@ fn work(
     let held = controls.pressed(Control::Use) || mouse.pressed(MouseButton::Left) && !pack.under_mouse;
     // Somebody who still holds the button from picking things up does not start to chop.
     tools.fresh = !held || tools.fresh && near.is_some();
-    player.pose = None;
+    tools.warm = (tools.warm - COOL * dt).max(0.0);
+    let seconds = time.elapsed_secs();
+    let beat = |fps: f32, frames: usize| (seconds * fps) as usize % frames;
+    let sheet = |job: Job, play: &Play| job.sheet(play);
+    player.labour = None;
     match &mut tools.phase {
         Phase::Rest => {
-            tools.angle = SHOULDER;
+            if let Some(job) = near {
+                player.labour = Some(Labour { sheet: sheet(job, &play), tag: tag("ready", player.facing), frame: beat(4.0, 4), binds: false });
+            }
             if let Some(job) = near.filter(|_| held && tools.fresh) {
                 let streak = tools.blocks[&job].streak;
                 tools.fresh = false;
+                tools.wiping = None;
                 player.facing = Facing::towards(job.at(&map) - Vec2::Y * 4.0 - player.at);
                 tools.phase = Phase::Raise(job, Arm::new(streak, play.knows_how(Perk::CleanAxe)));
             }
@@ -241,13 +327,24 @@ fn work(
         Phase::Raise(job, arm) => {
             let before = arm.glints();
             arm.raise(dt);
+            let to = job.stance(&map, side(player.facing), player.at);
+            player.shuffle(&map, to, SHUFFLE * dt);
             if arm.glints() && !before {
+                let (at, height) = gleam(*job, player.facing);
                 fx.sounds.play("glint");
-                fx.puff(Puff::Spark, player.at + Vec2::X * tools.blade.x, tools.blade.y, 7);
+                fx.puff(Puff::Spark, player.at + at, height, 7);
             }
-            let shiver = (time.elapsed_secs() * 50.0).sin() * 3.0 * arm.tired();
-            tools.angle = SHOULDER + (BACK - SHOULDER) * (1.0 - (1.0 - arm.drawn()).powi(2)) - 45.0 * arm.tired() + shiver;
-            player.pose = Some(0);
+            let (step, frame) = match () {
+                _ if arm.glints() => ("glint", beat(20.0, 3)),
+                _ if arm.drawn() >= 1.0 => ("strain", beat(14.0, 4) + if arm.tired() > 0.5 { 4 } else { 0 }),
+                _ => ("raise", ((1.0 - (1.0 - arm.drawn()).powf(1.6)) * RAISE) as usize),
+            };
+            player.labour = Some(Labour { sheet: sheet(*job, &play), tag: tag(step, player.facing), frame, binds: true });
+            tools.sweat -= dt * if arm.tired() > 0.0 { 2.0 } else { 1.0 };
+            if tools.warm + arm.tired() > SWEATY && tools.sweat < 0.0 {
+                tools.sweat = 0.42 - 0.24 * tools.warm;
+                fx.puff(Puff::Sweat, player.at, 24.0, 1);
+            }
             if !held {
                 tools.phase = Phase::Strike { job: *job, arm: *arm, time: 0.0, blows: if arm.blow() == Blow::Double { 2 } else { 1 }, landed: false, bounced: false };
             }
@@ -255,14 +352,17 @@ fn work(
         Phase::Strike { job, arm, time, blows, landed, bounced } => {
             *time += dt;
             let job = *job;
-            player.pose = Some(if *landed { 2 } else { 1 });
+            let mut show = |step, share: f32, frames: f32| {
+                player.labour = Some(Labour { sheet: sheet(job, &play), tag: tag(step, player.facing), frame: (share.clamp(0.0, 0.99) * frames) as usize, binds: true });
+            };
             if !*landed {
-                tools.angle += (LANDED - tools.angle) * (dt / (DOWN - *time + dt).max(dt)).min(1.0);
+                show("strike", *time / DOWN, STRIKE);
                 if *time >= DOWN {
                     *landed = true;
                     *time = 0.0;
                     *blows -= 1;
-                    tools.angle = LANDED;
+                    show("hit", 0.0, 4.0);
+                    tools.warm = (tools.warm + TOIL).min(1.0);
                     let from = side(player.facing);
                     let Some(block) = tools.blocks.get_mut(&job) else {
                         tools.phase = Phase::Rest;
@@ -277,7 +377,14 @@ fn work(
                     }
                     let last = *blows == 0;
                     let (streak, done) = (block.streak, block.is_done());
-                    land(&mut fx, job, job.at(&map), from, double, Hit { soft, bounced: *bounced });
+                    land(&mut fx, &map, job, from, double, Hit { soft, bounced: *bounced });
+                    if tools.warm > SWEATY {
+                        fx.puff(Puff::Sweat, player.at, 24.0, 3);
+                    }
+                    if *bounced {
+                        let words = wanted(&play, job.material(&map), job.tool()).unwrap_or_else(|| tr!("clean-blow").into());
+                        fx.text(player.at, words, GOLD);
+                    }
                     let entity = things.iter().find(|(_, s)| **s == job.shows()).map(|(entity, _)| entity);
                     if let Some(entity) = entity {
                         let lean = match from { Side::Left => -1.0, Side::Right => 1.0, _ => 0.5 };
@@ -288,30 +395,54 @@ fn work(
                         }
                     }
                     if double && last && !done && !*bounced {
-                        fx.text(player.at, if streak > 1 { format!("x{streak}") } else { "Double!".into() }, GOLD);
+                        fx.text(player.at, if streak > 1 { format!("x{streak}") } else { tr!("double").into() }, GOLD);
                     }
                     if done && last {
                         finish(&mut fx, &mut play, tools, &map, job, from, &notches);
                     }
                 }
+            } else if *bounced {
+                show("bounce", *time / RECOIL, 4.0);
+                if *time > RECOIL {
+                    tools.phase = Phase::Rest;
+                }
             } else if *blows > 0 {
-                tools.angle = LANDED + (60.0 - LANDED) * (*time / REBOUND).min(1.0);
-                if *time > REBOUND {
+                let up = (*time - 0.5 * STAY) / REBOUND;
+                if up < 0.0 { show("hit", *time / STAY, 4.0) } else { show("strike", 1.0 - up, STRIKE) }
+                if up > 1.0 {
                     (*time, *landed) = (0.0, false);
                 }
+            } else if *time < STAY {
+                show("hit", *time / STAY, 4.0);
             } else {
-                let (up, seconds) = if *bounced { (BACK, 2.6 * RECOVER) } else { (SHOULDER, RECOVER) };
-                tools.angle = LANDED + (up - LANDED) * (1.0 - (1.0 - (*time / seconds).min(1.0)).powi(2));
-                if *time > seconds {
+                show("back", (*time - STAY) / RECOVER, BACK);
+                if *time > STAY + RECOVER || held && tools.fresh {
                     tools.phase = Phase::Rest;
                 }
             }
         }
     }
+    if let Some(wiped) = &mut tools.wiping {
+        *wiped += dt;
+        let frame = (*wiped - 0.5) * 6.0;
+        if player.velocity.length() > 12.0 || frame > WIPE {
+            tools.wiping = None;
+        } else if frame >= 0.0
+            && let Some(sheet) = tools.last
+        {
+            player.facing = Facing::Down;
+            player.labour = Some(Labour { sheet, tag: "wipe", frame: frame as usize, binds: false });
+        }
+    }
 }
 
-fn land(fx: &mut Fx, job: Job, at: Vec2, from: Side, double: bool, hit: Hit) {
-    let point = job.point(from);
+fn land(fx: &mut Fx, map: &Map, job: Job, from: Side, double: bool, hit: Hit) {
+    let at = job.at(map);
+    let sings = job.material(map) == Material::Crystal;
+    if sings {
+        fx.sounds.play_at("star1", 0.7, if hit.bounced { 1.6 } else { 1.2 });
+    }
+    let point = job.point(map, from);
     let chips = at + Vec2::X * point.x + Vec2::Y;
     if hit.bounced {
         fx.sounds.play("bounce");
@@ -321,7 +452,7 @@ fn land(fx: &mut Fx, job: Job, at: Vec2, from: Side, double: bool, hit: Hit) {
     }
     let (sound, puff) = match job {
         Job::Tree(_) => ("axe_hit", Puff::Chip),
-        Job::Rock(_) => ("pick_hit", Puff::Shard),
+        Job::Rock(_) => ("pick_hit", if sings { Puff::Gem } else { Puff::Shard }),
     };
     fx.sounds.play(sound);
     fx.puff(puff, chips, point.y, if double { 11 } else { 6 });
@@ -352,6 +483,7 @@ fn finish(fx: &mut Fx, play: &mut Play, tools: &mut Tools, map: &Map, job: Job, 
         Job::Rock(_) => "OpenRock",
     });
     let at = job.at(map);
+    (tools.wiping, tools.last) = (Some(0.0), Some(job.sheet(play)));
     match job {
         Job::Tree(i) => {
             let material = job.material(map);
@@ -378,7 +510,7 @@ fn finish(fx: &mut Fx, play: &mut Play, tools: &mut Tools, map: &Map, job: Job, 
             fx.puff(Puff::Dust, at, 6.0, 16);
             fx.shake.0 = 0.55;
             if block.crystal && haul.iter().all(|h| h.0 != Material::Crystal) {
-                fx.text(at - Vec2::Y * 14.0, "The crystal broke", Color::srgb_u8(0xd9, 0xc8, 0xff));
+                fx.text(at - Vec2::Y * 14.0, tr!("crystal-broke"), Color::srgb_u8(0xd9, 0xc8, 0xff));
             }
             give(fx, play, at, &haul, |n| n as f32 * 44.0 - 22.0);
             tools.settling = 1.1;
@@ -391,7 +523,7 @@ fn give(fx: &mut Fx, play: &mut Play, at: Vec2, haul: &[(Material, u32)], x: imp
     for (n, (material, amount)) in haul.iter().enumerate() {
         let at = at + Vec2::new(x(n), 0.0);
         play.find(*material, *amount, at.into());
-        fx.text(at + Vec2::Y * 12.0, format!("+{amount} {}", material.name().to_lowercase()), GOLD);
+        fx.gain(at + Vec2::Y * 12.0, material.id(), amount);
     }
 }
 
@@ -445,7 +577,7 @@ fn sparkle(time: Res<Time>, play: Res<Play>, tools: Res<Tools>, map: Res<Map>, p
     let keen = play.knows_how(Perk::TrueEar);
     for spot in map.spots.iter().filter(|s| s.kind == SpotKind::Rock && s.at().distance(player.at) < 300.0) {
         let cracked = tools.block(Job::Rock(spot.index)).is_some_and(|b| b.damage() > 0.4);
-        if play.can_open(spot.index) && has_crystal(spot.index, play.day) && (keen || cracked) {
+        if play.can_open(spot.index) && (spot.item == Some(Material::Crystal) || has_crystal(spot.index, play.day) && (keen || cracked)) {
             let at = spot.at() + Vec2::new(fx.dice.0.range(-14.0, 14.0), 1.0);
             let height = fx.dice.0.range(10.0, 32.0);
             fx.puff(Puff::Gem, at, height, 2);
@@ -462,53 +594,6 @@ fn mark(mode: Res<State<Mode>>, offer: Res<Offer>, tools: Res<Tools>, map: Res<M
     let block = job.and_then(|job| Some((job, tools.block(job)?))).filter(|_| *mode == Mode::World);
     visibility.set_if_neq(if block.is_some() { Visibility::Inherited } else { Visibility::Hidden });
     if let Some((job, block)) = block {
-        transform.translation = place(job.at(&map)) + job.point(block.soft).extend(BUBBLE_LAYER);
+        transform.translation = place(job.at(&map)) + job.point(&map, block.soft).extend(BUBBLE_LAYER);
     }
-}
-
-fn hold(
-    time: Res<Time>,
-    mode: Res<State<Mode>>,
-    play: Res<Play>,
-    offer: Res<Offer>,
-    mut tools: ResMut<Tools>,
-    sheets: Res<Sheets>,
-    player: Single<(&Player, &Transform), Without<InHand>>,
-    tool: Single<(&mut Sprite, &mut Transform, &mut Visibility), With<InHand>>,
-    mut shown: Local<f32>,
-) {
-    let (player, stands) = player.into_inner();
-    let (mut sprite, mut transform, mut visibility) = tool.into_inner();
-    let job = match &tools.phase {
-        Phase::Rest => offer.action.and_then(Job::of),
-        Phase::Raise(job, _) | Phase::Strike { job, .. } => Some(*job),
-    };
-    let Some(job) = job.filter(|_| *mode == Mode::World) else {
-        visibility.set_if_neq(Visibility::Hidden);
-        return;
-    };
-    visibility.set_if_neq(Visibility::Inherited);
-    let left = player.facing == Facing::Left;
-    let glints = matches!(&tools.phase, Phase::Raise(_, arm) if arm.glints());
-    let tier = play.gear(job.tool()).map_or(0, |g| g.metal as usize + 1);
-    *sprite = sheets.still("hand_tools", 2 * tier + matches!(job, Job::Rock(_)) as usize);
-    sprite.flip_x = left;
-    sprite.color = if glints { Color::srgb(2.6, 2.4, 1.8) } else { Color::WHITE };
-    let way = if left { -1.0 } else { 1.0 };
-    let resting = matches!(tools.phase, Phase::Rest);
-    let back = ((tools.angle - LANDED) / (BACK - LANDED)).clamp(0.0, 1.0);
-    let between = |landed: (f32, Vec2), raised: (f32, Vec2)| (landed.0 + (raised.0 - landed.0) * back, landed.1.lerp(raised.1, back));
-    let (angle, hand) = match player.facing {
-        Facing::Left | Facing::Right => between((LANDED, Vec2::new(6.0, 9.0)), (BACK, Vec2::new(-1.0, 14.0))),
-        Facing::Up | Facing::Down if resting => (-28.0, Vec2::new(8.0, 9.0)),
-        Facing::Up => between((-8.0, Vec2::new(3.0, 17.0)), (-150.0, Vec2::new(9.0, 16.0))),
-        Facing::Down => between((-165.0, Vec2::new(5.0, 9.0)), (15.0, Vec2::new(7.0, 18.0))),
-    };
-    *shown += (angle - *shown) * (1.0 - (-45.0 * time.delta_secs()).exp());
-    let turn = Rot2::degrees(*shown * way);
-    let hand = Vec2::new(hand.x * way, hand.y);
-    let depth = if resting { -0.02 } else { 0.02 };
-    transform.translation = stands.translation + hand.extend(depth);
-    transform.rotation = Quat::from_rotation_z(turn.as_radians());
-    tools.blade = hand + turn * Vec2::Y * 17.0;
 }

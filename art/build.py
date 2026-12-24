@@ -15,10 +15,13 @@ from bench import BENCH
 from furniture import FURNITURE
 from gadgets import GADGETS
 from growth import GROWTH
+from home import HOME
+from joins import JOINS
 from mills import MILLS
 from nature import NATURE
 from outdoors import OUTDOORS
 from px import WIND
+import wardrobe
 from people import PEOPLE
 from props import PROPS
 from smithy import SMITHY
@@ -31,7 +34,7 @@ from wild import WILD
 
 ROOT = Path(__file__).resolve().parent.parent
 BG = (112, 128, 104)
-ALL = HEROES | PROPS | NATURE | TOWN | PEOPLE | UI | VALLEY | FURNITURE | GADGETS | BENCH | WILD | OUTDOORS | GROWTH | MILLS | SMITHY
+ALL = HEROES | PROPS | NATURE | TOWN | PEOPLE | UI | VALLEY | FURNITURE | GADGETS | BENCH | WILD | OUTDOORS | GROWTH | MILLS | SMITHY | JOINS | HOME
 
 
 def build(name):
@@ -61,6 +64,7 @@ def merge():
         tags = {t["name"]: [t["from"], t["to"], sheet["frames"][t["from"]]["duration"]] for t in sheet["meta"]["frameTags"]}
         density = int(sheet["meta"]["scale"])
         merged[name] = {"width": first["w"] // density, "height": first["h"] // density, "density": density, "frames": len(sheet["frames"]), "tags": tags}
+    merged |= wardrobe.sheets()
     (ROOT / "assets" / "sheets.json").write_text(json.dumps(merged, separators=(",", ":")))
 
 

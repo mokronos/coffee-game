@@ -9,6 +9,7 @@ pub struct Grid {
     ground: Vec<bool>,
     walls: Vec<bool>,
     water: Vec<bool>,
+    falls: Vec<bool>,
     /// How many cells it is from water to the closest bank.
     depth: Vec<u8>,
 }
@@ -18,12 +19,12 @@ type Point = (f32, f32);
 pub type Rect = (i32, i32, i32, i32);
 
 impl Grid {
-    /// Rows of `#` for walls, `~` for water, `-` for a bridge over water and anything else for ground.
+    /// Rows of `#` for walls, `v` for falling water, `~` for water, `-` for a bridge over water and anything else for ground.
     pub fn new(rows: &[impl AsRef<str>], cell: f32) -> Self {
         let cells = |kinds: &[u8]| -> Vec<bool> { rows.iter().flat_map(|row| row.as_ref().bytes().map(|b| kinds.contains(&b))).collect() };
-        let ground = cells(b"#~");
-        let (width, water) = (rows[0].as_ref().len(), cells(b"~-"));
-        let mut depth: Vec<u8> = water.iter().map(|&w| if w { u8::MAX } else { 0 }).collect();
+        let ground = cells(b"#~v");
+        let (width, water, falls) = (rows[0].as_ref().len(), cells(b"~-"), cells(b"v"));
+        let mut depth: Vec<u8> = cells(b"~-v").iter().map(|&w| if w { u8::MAX } else { 0 }).collect();
         // Once down the map and once up again finds the closest bank of every cell.
         for down in [true, false] {
             for k in 0..depth.len() {
@@ -34,7 +35,7 @@ impl Grid {
                 depth[i] = depth[i].min(near.saturating_add(1));
             }
         }
-        Self { cell, width, walls: ground.clone(), ground, water, depth }
+        Self { cell, width, walls: ground.clone(), ground, water, falls, depth }
     }
 
     fn cells(&self, (x0, y0, x1, y1): Rect) -> impl Iterator<Item = usize> + use<> {
@@ -113,6 +114,15 @@ impl Grid {
     /// Whether there is nothing but water around the point.
     pub fn is_water(&self, (x, y): Point, half: f32) -> bool {
         [(x - half, y), (x + half, y), (x, y - half), (x, y + half)].into_iter().all(|p| !self.is_outside(p) && self.water[self.index(p)])
+    }
+
+    /// Where falling water lands that goes over the edge at this place.
+    pub fn below_fall(&self, (x, y): Point) -> Option<Point> {
+        let first = self.index((x, y));
+        self.falls[first].then(|| {
+            let cells = (first..self.falls.len()).step_by(self.width).take_while(|&i| self.falls[i]).count();
+            (x, ((y / self.cell).floor() + cells as f32) * self.cell)
+        })
     }
 
     fn is_outside(&self, (x, y): Point) -> bool {
@@ -243,8 +253,11 @@ mod tests {
         }
         decor::furnish(&mut grid, &pieces);
         let reach = grid.reach(stands[world.spots.iter().position(|s| s.kind == "Entrance").unwrap()]);
+        let door = stands[world.spots.iter().position(|s| s.kind == "Way").unwrap()];
+        let inside = grid.reach(door);
         for (spot, stand) in world.spots.iter().zip(&stands) {
-            assert!(grid.is_reached(&reach, *stand), "{} {} at {stand:?} is cut off", spot.kind, spot.index);
+            let reach = if ["Way", "WaterBed", "Mirror"].contains(&spot.kind.as_str()) { &inside } else { &reach };
+            assert!(grid.is_reached(reach, *stand), "{} {} at {stand:?} is cut off", spot.kind, spot.index);
         }
         for seat in decor::seats(&pieces) {
             assert!(grid.is_reached(&reach, (seat.0 as f32, seat.1 as f32)), "seat {seat:?}");
@@ -258,6 +271,16 @@ mod tests {
         assert_eq!([2.0, 6.0, 14.0].map(|x| grid.depth((x, 2.0))), [0.0, 4.0, 12.0]);
         assert!(!grid.blocks((14.0, 10.0), 1.0, 1.0) && grid.blocks((14.0, 2.0), 1.0, 1.0) && !grid.blocks_swimmer((14.0, 2.0), 1.0, 1.0));
         assert!(grid.is_below_bridge((14.0, 10.0)) && !grid.is_below_bridge((14.0, 2.0)) && !grid.is_below_bridge((2.0, 10.0)));
+    }
+
+    #[test]
+    fn a_waterfall_only_goes_down() {
+        let rows = ["#~~~~~#", "#vvvvv#", "#vvvvv#", "#~~~~~#", "#~~~~~#"];
+        let grid = Grid::new(&rows, 4.0);
+        assert_eq!(grid.below_fall((14.0, 5.0)), Some((14.0, 12.0)));
+        assert_eq!(grid.below_fall((14.0, 2.0)), None);
+        assert!(grid.blocks_swimmer((14.0, 11.0), 1.0, 1.0) && !grid.blocks_swimmer((14.0, 15.0), 1.0, 1.0));
+        assert!(grid.depth((14.0, 13.0)) > 4.0);
     }
 
     #[test]

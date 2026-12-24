@@ -1,6 +1,7 @@
 //! The lever machine: press the coffee flat, then keep the pressure with your arm.
 
 use bevy::{prelude::*, sprite::Anchor};
+use coffee_text::tr;
 use coffee_sim::brew::{GLASS, MOST_BAR};
 
 use super::{Bench, Held, color, ground_color};
@@ -61,7 +62,7 @@ fn enter(mut commands: Commands, ui: Ui, bench: Res<Bench>, camera: Single<Entit
             scene.spawn((Loose, Tamper, ui.sheets.still("tamper", 0), Anchor(Vec2::new(0.0, -0.45)), at(POT_X, 206.0, 3.0).with_scale(Vec3::splat(2.0))));
         }
     });
-    stage(&mut commands, Mode::Lever).with_children(|stage| footer(stage, &ui, "Space or mouse: press the coffee flat, then hold to pull the lever    E: take the glass    Esc: back"));
+    stage(&mut commands, Mode::Lever).with_children(|stage| footer(stage, &ui, tr!("lever-keys")));
 }
 
 fn work(
@@ -98,7 +99,7 @@ fn work(
         fx.shake.0 = 0.4;
         fx.puff(Puff::Bean, hands.over(POT_X, COUNTER - 28.0), 0.0, 8);
         if lever.tilt.abs() > 0.5 {
-            remarks.say("That went in crooked.");
+            remarks.say(tr!("lever-crooked"));
         }
         return;
     }
@@ -106,7 +107,7 @@ fn work(
         return;
     }
     if lever.ml >= GLASS && was.1 < GLASS {
-        remarks.say("The glass is full to the brim.");
+        remarks.say(tr!("lever-full"));
     }
     if lever.ml > was.1 {
         loops.want("brew", (lever.bar / 9.0).clamp(0.15, 0.9));
@@ -115,7 +116,7 @@ fn work(
         }
     }
     if hands.pressed() && lever.is_choked() {
-        remarks.say("Hardly anything comes through.");
+        remarks.say(tr!("lever-choked"));
     }
 }
 

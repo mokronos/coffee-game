@@ -1,5 +1,6 @@
 //! Furniture: what it costs, where it fits, where guests can sit, and how lovely it makes the cafe.
 
+use coffee_text::{self as text};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -56,36 +57,14 @@ impl Kind {
     }
 
     pub fn name(self) -> &'static str {
-        match self {
-            Self::Chair => "Chair",
-            Self::Stool => "Stool",
-            Self::Bench => "Bench",
-            Self::RoundTable => "Round table",
-            Self::SquareTable => "Table with cloth",
-            Self::BarrelTable => "Barrel table",
-            Self::Parasol => "Parasol",
-            Self::Rug => "Woven rug",
-            Self::Planter => "Flower box",
-            Self::PottedPlant => "Potted plant",
-            Self::Hedge => "Hedge",
-            Self::Lamp => "Lantern post",
-            Self::Bookshelf => "Bookshelf",
-            Self::BirdBath => "Bird bath",
-            Self::Phonograph => "Phonograph",
-        }
+        text::name("decor", self)
     }
 
+
     pub fn about(self) -> &'static str {
-        match self {
-            Self::Chair | Self::Stool => "One seat. Needs a table within reach.",
-            Self::Bench => "Two seats. Needs a table within reach.",
-            Self::RoundTable | Self::SquareTable | Self::BarrelTable => "Makes the chairs around it usable.",
-            Self::Parasol => "Goes over a table.",
-            Self::Rug => "Lies flat. Everything fits on top.",
-            Self::Lamp => "Shines at night.",
-            _ => "Makes people want to stay.",
-        }
+        text::said("decor", self, "about")
     }
+
 
     pub fn cost(self) -> &'static [(Material, u32)] {
         match self {

@@ -6,7 +6,7 @@ from bench import STEEL, Scene
 from gadgets import COPPER, IRON, TAU, TIMBER, _bricks, _pick, _poly, _timber, _tube
 from nature import _shadow
 from px import Canvas, ramp
-from wild import hand_tools
+from wild import TOOLS, hand_tool
 
 LEATHER = ("3f2229", "5e2f2a", "7d4430", "9c5c38", "bd7b47", "dba063")
 METALS = {"copper": ("amber1", "amber2", "amber3", "amber5"), "iron": ("metal1", "metal2", "metal3", "metal5"), "star": ("sky1", "sky2", "sky3", "sky5")}
@@ -148,11 +148,10 @@ def forge_hammer():
 
 def gear_icons():
     out = {}
-    tools = hand_tools()["tools"][1]
-    for t, (metal, (dark, side, face, edge)) in enumerate(METALS.items()):
+    for metal, (dark, side, face, edge) in METALS.items():
         lit = lambda nx, ny: edge if nx + ny < -.9 else face if nx + ny < .1 else side if nx + ny < .8 else dark
-        for k, name in enumerate(("axe", "pick")):
-            out[f"{name}_{metal}"] = Canvas(32, 32).blit(tools[2 * (t + 1) + k], 4, 3)
+        for kind in ("axe", "pick"):
+            out[f"{kind}_{metal}"] = Canvas(32, 32).blit(hand_tool(kind, *TOOLS[metal]), 4, 3)
         c = Canvas(32, 32)
         for x, y, r in ((12, 18, 9), (22, 13, 6.5)):
             b = Canvas(32, 32); b.ellipse(x, y, r, r, lit)

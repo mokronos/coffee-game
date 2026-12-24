@@ -23,6 +23,9 @@ use bevy::{
 use crate::{
     Eye, Mode, Play,
     anim::Sheets,
+    player::Player,
+    wardrobe::Wardrobe,
+    weather::Air,
     world::{GLOW_LAYER, Map},
 };
 
@@ -54,6 +57,7 @@ pub struct Moment(pub Option<f32>);
 #[derive(ShaderType, Clone, Copy, Debug, PartialEq, Default)]
 struct Shine {
     sky: Vec4,
+    /// Its colour, and how strong the northern lights are.
     sun: Vec4,
     /// Towards the sun for every pixel upwards: east and south. Then how strong the lamps are, and the time.
     slant: Vec4,
@@ -131,6 +135,7 @@ struct Sun {
     colour: Vec3,
     sky: Vec3,
     lamps: f32,
+    lights: f32,
 }
 
 pub fn plugin(app: &mut App) {
@@ -140,7 +145,9 @@ pub fn plugin(app: &mut App) {
         .add_systems(Startup, load)
         .add_systems(PostStartup, spawn)
         .add_systems(Update, (rise, rest.run_if(state_changed::<Mode>)))
-        .add_systems(PostUpdate, (recognise, attend, watch, shine).chain().before(CameraUpdateSystems).before(TransformSystems::Propagate))
+        // Bevy prepares sprites in PostUpdate, and none may vanish while it does.
+        .add_systems(Last, (recognise, attend).chain())
+        .add_systems(PostUpdate, (watch, shine).chain().before(CameraUpdateSystems).before(TransformSystems::Propagate))
         .add_systems(PostUpdate, (copy, cast).chain().after(TransformSystems::Propagate).after(crate::anim::animate).before(VisibilitySystems::CheckVisibility));
 }
 
@@ -152,9 +159,9 @@ fn relief(assets: &AssetServer, name: &str) -> Handle<Image> {
     assets.load_builder().with_settings(settings).load(format!("relief/{name}.png"))
 }
 
-fn load(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) {
+fn load(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>, wardrobe: Res<Wardrobe>) {
     let index: HashMap<String, (bool, f32)> = serde_json::from_str(include_str!("../assets/relief/index.json")).expect("the generated index is valid");
-    let reliefs = index.into_iter().map(|(name, (flat, foot))| (sheets.image(&name).id(), Relief { image: relief(&assets, &name), flat, foot }));
+    let reliefs = index.into_iter().map(|(name, (flat, foot))| (sheets.image(&name).id(), Relief { image: wardrobe.relief(&name).unwrap_or_else(|| relief(&assets, &name)), flat, foot }));
     commands.insert_resource(Reliefs(reliefs.collect()));
 }
 
@@ -238,11 +245,15 @@ fn attend(
 type Changes = (With<Shaded>, Changed<Sprite>);
 
 /// The companions show the same frame.
-fn copy(shaded: Query<(&Sprite, &Children), Changes>, mut companions: Query<&mut Sprite, (Or<(With<Shape>, With<Shadow>)>, Without<Shaded>)>) {
+fn copy(reliefs: Res<Reliefs>, shaded: Query<(&Sprite, &Children), Changes>, mut companions: Query<&mut Sprite, (Or<(With<Shape>, With<Shadow>)>, Without<Shaded>)>) {
     for (sprite, children) in &shaded {
+        let Some(relief) = reliefs.0.get(&sprite.image.id()) else { continue };
         let mut companions = companions.iter_many_mut(children);
         while let Some(companion) = companions.fetch_next() {
             let Ok(mut companion) = companion else { continue };
+            if companion.image != relief.image {
+                companion.image = relief.image.clone();
+            }
             companion.texture_atlas.clone_from(&sprite.texture_atlas);
             companion.flip_x = sprite.flip_x;
             companion.custom_size = sprite.custom_size;
@@ -279,11 +290,14 @@ const HOURS: [[f32; 4]; 9] = [
 ];
 const SUNRISE: f32 = 5.4;
 const SUNSET: f32 = 20.0;
+/// Where the light from the window comes from.
+const INDOORS: Vec2 = Vec2::new(-0.5, 0.7);
 const MOON: Vec2 = Vec2::new(-0.8, 0.7);
 
-fn rise(play: Res<Play>, moment: Res<Moment>, mut sun: ResMut<Sun>) {
+fn rise(play: Res<Play>, moment: Res<Moment>, air: Res<Air>, map: Res<Map>, player: Single<&Player>, mut sun: ResMut<Sun>) {
     let hour = moment.0.unwrap_or(play.hour);
-    let rain = if moment.0.is_some() { 0.0 } else { play.rain() };
+    let weather = &air.sky;
+    let grey = weather.cloud.max(weather.fog);
     let i = HOURS.iter().rposition(|h| h[0] <= hour).unwrap_or(0).min(HOURS.len() - 2);
     let (a, b) = (HOURS[i], HOURS[i + 1]);
     let t = ((hour - a[0]) / (b[0] - a[0])).clamp(0.0, 1.0);
@@ -294,17 +308,27 @@ fn rise(play: Res<Play>, moment: Res<Moment>, mut sun: ResMut<Sun>) {
     // The shadows move in small steps, and only those need work.
     let way = std::f32::consts::PI * (day.clamp(0.04, 0.96) * 400.0).round() / 400.0;
     let (slant, warmth, share) = if up > 0.0 { (Vec2::new(1.75 * way.cos(), 0.5 + 0.35 * way.cos().abs()), Vec3::new(1.3, 1.06, 0.66), 0.62 * up) } else { (MOON, Vec3::new(0.8, 1.0, 1.25), 0.42) };
-    let share = share * (1.0 - rain);
+    let share = share * (1.0 - grey);
+    let warm = Vec3::new(0.3, 0.04, -0.28) * weather.heat + Vec3::new(0.14, 0.05, -0.12) * weather.fluff.max(weather.rainbow);
+    let gloom = (1.0 - grey * Vec3::new(0.3, 0.21, 0.12)) * (1.0 - weather.thunder * Vec3::new(0.52, 0.45, 0.28)) * (1.0 - 0.1 * weather.wet);
+    // A flash comes from its own side and makes shadows of its own.
+    let struck = air.flash > 0.25;
+    let slant = if struck { Vec2::new(air.glare, 0.8) } else { slant };
+    let flash = Vec3::new(0.8, 0.88, 1.1) * air.flash;
     let now = Sun {
         slant,
-        colour: whole * warmth * share * slant.extend(1.0).length(),
-        sky: whole * (1.0 - share * Vec3::new(0.98, 0.9, 0.72)) * (1.0 - rain * Vec3::new(0.34, 0.24, 0.12)),
+        colour: whole * warmth * (1.0 + warm) * share * slant.extend(1.0).length() * if struck { 0.0 } else { 1.0 } + flash * 1.1,
+        sky: whole * (1.0 - share * Vec3::new(0.98, 0.9, 0.72)) * gloom * (1.0 + 0.5 * warm) + flash * 0.35,
         lamps: match hour {
             h if h < 7.0 => (7.0 - h).clamp(0.0, 1.0),
             h => ((h - 17.6) / 1.6).clamp(0.0, 1.0),
-        },
+        }
+        .max(0.8 * weather.thunder)
+        .max(0.45 * weather.fog),
+        lights: weather.lights,
     };
-    sun.set_if_neq(now);
+    let inside = Sun { slant: INDOORS, colour: Vec3::new(0.34, 0.3, 0.22) * (0.3 + 0.7 * up), sky: Vec3::new(0.38, 0.36, 0.5).lerp(Vec3::new(0.74, 0.72, 0.68), up), lamps: now.lamps.max(0.3), lights: 0.0 };
+    sun.set_if_neq(if map.is_inside(player.at) && moment.0.is_none() { inside } else { now });
 }
 
 /// Saves the work while something else fills the screen.
@@ -355,8 +379,8 @@ fn shine(
     near.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut shine = Shine {
         sky: sun.sky.extend(1.0),
-        sun: sun.colour.extend(1.0),
-        slant: Vec4::new(sun.slant.x, sun.slant.y, sun.lamps, if sun.lamps > 0.0 { time.elapsed_secs() } else { 0.0 }),
+        sun: sun.colour.extend(sun.lights),
+        slant: Vec4::new(sun.slant.x, sun.slant.y, sun.lamps, if sun.lamps.max(sun.lights) > 0.0 { time.elapsed_secs() } else { 0.0 }),
         lamps: std::array::from_fn(|i| near.get(i).map_or(Vec4::ZERO, |(_, lamp)| Vec4::new(lamp.x, -lamp.y, lamp.z * 1.7, lamp.w))),
         ..default()
     };

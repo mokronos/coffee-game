@@ -1,6 +1,7 @@
 //! Shows everything that lies around: how it flies, floats, smokes and burns. The rules are in the sim.
 
 use bevy::{platform::collections::HashMap, prelude::*, sprite::Anchor};
+use coffee_text::tr;
 use coffee_sim::{
     material::Material,
     matter::{Change, Land, Loose},
@@ -13,6 +14,7 @@ use crate::{
     fx::{Fx, Puff},
     player::Player,
     light::Lamp,
+    save::Opened,
     sound::Loops,
     world::{Map, nearness, place},
 };
@@ -39,7 +41,7 @@ struct Shown {
 }
 
 pub fn plugin(app: &mut App) {
-    app.init_resource::<Airborne>().add_systems(OnEnter(Mode::World), |map: Res<Map>, mut play: ResMut<Play>| {
+    app.init_resource::<Airborne>().add_observer(|_: On<Opened>, mut airborne: ResMut<Airborne>| airborne.0.clear()).add_systems(OnEnter(Mode::World), |map: Res<Map>, mut play: ResMut<Play>| {
         let fires: Vec<_> = map.things.iter().filter(|t| t.thing == Thing::Campfire).map(|t| t.at.into()).collect();
         play.build_fires(&fires);
     });
@@ -215,11 +217,11 @@ fn campfires(mut commands: Commands, play: Res<Play>, map: Res<Map>, mut fires: 
 /// What can be done with a campfire, and whether it is only for fun.
 pub fn verb(play: &Play, fire: usize) -> (&'static str, bool) {
     match (play.fires[fire].lit, play.firewood().is_some()) {
-        (true, true) => ("Add wood", false),
-        (true, false) => ("Warm up", true),
-        (false, _) if play.has_leftovers(fire) => ("Rake out", false),
-        (false, true) => ("Light", false),
-        (false, false) => ("Needs wood", true),
+        (true, true) => (tr!("fire-add"), false),
+        (true, false) => (tr!("fire-warm"), true),
+        (false, _) if play.has_leftovers(fire) => (tr!("fire-rake"), false),
+        (false, true) => (tr!("fire-light"), false),
+        (false, false) => (tr!("fire-needs-wood"), true),
     }
 }
 
@@ -245,5 +247,5 @@ pub fn stamp(fx: &mut Fx, play: &mut Play, id: u32, at: Vec2) {
     fx.sounds.play("step_dirt");
     fx.puff(Puff::Smoke, at, 4.0, 8);
     fx.puff(Puff::Ember, at, 3.0, 8);
-    fx.text(at, if left == Material::Charcoal { "Charcoal!" } else { "Only scorched" }, GOLD);
+    fx.text(at, if left == Material::Charcoal { tr!("charcoal") } else { tr!("scorched") }, GOLD);
 }

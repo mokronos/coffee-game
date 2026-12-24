@@ -1,5 +1,6 @@
 //! The tools on the coffee bench. They only follow physics; what the result is called is decided in `recipes`.
 
+use coffee_text::{self as text};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -84,7 +85,7 @@ impl Extra {
     }
 
     pub fn name(self) -> &'static str {
-        ["Sugar", "Cinnamon", "Sweet milk", "Ice", "Berries", "Wildflowers", "Glowcap", "Hot water"][self as usize]
+        text::name("extra", self)
     }
 
     fn volume(self) -> f32 {

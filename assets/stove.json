@@ -1,0 +1,100 @@
+{
+ "frames": [
+  {
+   "filename": "stove 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 44,
+    "h": 86
+   },
+   "duration": 111
+  },
+  {
+   "filename": "stove 1.aseprite",
+   "frame": {
+    "x": 44,
+    "y": 0,
+    "w": 44,
+    "h": 86
+   },
+   "duration": 111
+  },
+  {
+   "filename": "stove 2.aseprite",
+   "frame": {
+    "x": 88,
+    "y": 0,
+    "w": 44,
+    "h": 86
+   },
+   "duration": 111
+  },
+  {
+   "filename": "stove 3.aseprite",
+   "frame": {
+    "x": 132,
+    "y": 0,
+    "w": 44,
+    "h": 86
+   },
+   "duration": 111
+  },
+  {
+   "filename": "stove 4.aseprite",
+   "frame": {
+    "x": 176,
+    "y": 0,
+    "w": 44,
+    "h": 86
+   },
+   "duration": 111
+  },
+  {
+   "filename": "stove 5.aseprite",
+   "frame": {
+    "x": 220,
+    "y": 0,
+    "w": 44,
+    "h": 86
+   },
+   "duration": 111
+  },
+  {
+   "filename": "stove 6.aseprite",
+   "frame": {
+    "x": 264,
+    "y": 0,
+    "w": 44,
+    "h": 86
+   },
+   "duration": 111
+  },
+  {
+   "filename": "stove 7.aseprite",
+   "frame": {
+    "x": 308,
+    "y": 0,
+    "w": 44,
+    "h": 86
+   },
+   "duration": 111
+  }
+ ],
+ "meta": {
+  "image": "stove.png",
+  "size": {
+   "w": 352,
+   "h": 86
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "fire",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ]
+ }
+}

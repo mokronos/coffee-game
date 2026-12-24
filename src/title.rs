@@ -1,13 +1,16 @@
 //! The first screen, the pause menu and the settings.
 
-use bevy::prelude::*;
+use std::time::SystemTime;
+
+use coffee_text::{self as text, tr};
+use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::{
     Mode, Play,
     controls::{Control, Controls},
     list::List,
     player::Focus,
-    save,
+    save::{self, Opened, SLOTS, Saves, Slot},
     settings::{STEPS, Settings, TEXT_SPEEDS},
     light::Moment,
     sound::Sounds,
@@ -25,14 +28,16 @@ enum Page {
     Main,
     Settings,
     Keys,
-    StartOver,
+    Slots,
+    PutAway(usize),
 }
 
 #[derive(Clone, Copy, PartialEq)]
 enum Choice {
     Continue,
     New,
-    StartOver,
+    Slot(usize),
+    PutAway(usize),
     Resume,
     ToTitle,
     Quit,
@@ -41,6 +46,7 @@ enum Choice {
     Music,
     Effects,
     Ambience,
+    Language,
     Fullscreen,
     TextSpeed,
     Shake,
@@ -50,27 +56,12 @@ enum Choice {
 #[derive(Component)]
 struct Sheet;
 
-const KEYS: [(&str, &str); 15] = [
-    ("W A S D or arrows", "walk"),
-    ("Shift", "sprint"),
-    ("Space", "dash"),
-    ("E", "use, pick up, talk"),
-    ("Q", "other seed, other furniture, next recipe page"),
-    ("X", "empty the glass of the mill, put furniture or a belt away"),
-    ("B", "furnish the cafe"),
-    ("J", "Alma's notebook"),
-    ("K", "skill trees"),
-    ("R", "roll out a belt at a machine, start and stop it"),
-    ("M", "map"),
-    ("Esc", "back, menu"),
-    ("Space, left mouse", "the one button of most jobs"),
-    ("Mouse", "works in every menu"),
-    ("", "Keys follow your system, so remapped keys work here too."),
-];
+const KEYS: [&str; 15] = ["walk", "sprint", "dash", "use", "other", "pack", "throw", "furnish", "notebook", "skills", "belt", "map", "back", "work", "mouse"];
 
 pub fn plugin(app: &mut App) {
     app.init_resource::<Page>()
-        .add_systems(OnEnter(Mode::Title), |mut moment: ResMut<Moment>, mut focus: ResMut<Focus>| {
+        .add_systems(OnEnter(Mode::Title), |mut moment: ResMut<Moment>, mut focus: ResMut<Focus>, mut saves: ResMut<Saves>| {
+            saves.look();
             moment.0 = Some(EVENING);
             focus.jump((VIEW, 1.0));
         })
@@ -84,118 +75,189 @@ pub fn plugin(app: &mut App) {
     }
 }
 
-fn choices(mode: Mode, page: Page) -> Vec<Choice> {
+fn choices(mode: Mode, page: Page, saves: &Saves) -> Vec<Choice> {
     use Choice::*;
     match page {
         Page::Main if mode == Mode::Paused => vec![Resume, Open(Page::Settings), Open(Page::Keys), ToTitle, Quit],
-        Page::Main if save::exists() => vec![Continue, Open(Page::StartOver), Open(Page::Settings), Open(Page::Keys), Quit],
+        Page::Main if saves.newest().is_some() => vec![Continue, New, Open(Page::Slots), Open(Page::Settings), Open(Page::Keys), Quit],
         Page::Main => vec![New, Open(Page::Settings), Open(Page::Keys), Quit],
-        Page::Settings => vec![Master, Music, Effects, Ambience, Fullscreen, TextSpeed, Arrow, Shake, Open(Page::Main)],
+        Page::Settings => vec![Master, Music, Effects, Ambience, Language, Fullscreen, TextSpeed, Arrow, Shake, Open(Page::Main)],
         Page::Keys => vec![Open(Page::Main)],
-        Page::StartOver => vec![Open(Page::Main), StartOver],
+        Page::Slots => (0..SLOTS).map(Slot).chain([Open(Page::Main)]).collect(),
+        Page::PutAway(slot) => vec![Open(Page::Slots), PutAway(slot)],
     }
 }
 
-fn open(mut commands: Commands, mode: Res<State<Mode>>, mut page: ResMut<Page>, mut list: ResMut<List>) {
+fn open(mut commands: Commands, mode: Res<State<Mode>>, saves: Res<Saves>, mut page: ResMut<Page>, mut list: ResMut<List>) {
     *page = Page::Main;
-    *list = List::new(choices(**mode, Page::Main).len());
+    *list = List::new(choices(**mode, Page::Main, &saves).len());
     let here = DespawnOnExit(**mode);
     let whole = Node { position_type: PositionType::Absolute, width: percent(100), height: percent(100), ..default() };
     commands.spawn((here, Sheet, whole, BackgroundColor(if **mode == Mode::Paused { SHADE } else { Color::NONE })));
 }
 
-fn label(choice: Choice, settings: &Settings) -> (&'static str, String) {
-    let on = |on: bool| if on { "on" } else { "off" }.to_string();
+fn label(page: Page, choice: Choice, settings: &Settings) -> (&'static str, String) {
+    let on = |on: bool| if on { tr!("setting-on") } else { tr!("setting-off") }.to_string();
     let volume = |steps: u8| format!("{}{}", "|".repeat(steps as usize), ".".repeat((STEPS - steps) as usize));
     match choice {
-        Choice::Continue => ("Continue", String::new()),
-        Choice::New => ("Start", String::new()),
-        Choice::StartOver => ("Yes, start a new game", String::new()),
-        Choice::Resume => ("Back to the valley", String::new()),
-        Choice::ToTitle => ("Save and go to the title", String::new()),
-        Choice::Quit => ("Quit", String::new()),
-        Choice::Open(Page::Main) => ("Back", String::new()),
-        Choice::Open(Page::Settings) => ("Settings", String::new()),
-        Choice::Open(Page::Keys) => ("Keys", String::new()),
-        Choice::Open(Page::StartOver) => ("New game", String::new()),
-        Choice::Master => ("Volume", volume(settings.master)),
-        Choice::Music => ("Music", volume(settings.music)),
-        Choice::Effects => ("Sounds", volume(settings.effects)),
-        Choice::Ambience => ("Nature", volume(settings.ambience)),
-        Choice::Fullscreen => ("Fullscreen", on(settings.fullscreen)),
-        Choice::TextSpeed => ("Text", TEXT_SPEEDS[settings.text_speed.min(TEXT_SPEEDS.len() - 1)].0.into()),
-        Choice::Shake => ("Screen shake", on(settings.shake)),
-        Choice::Arrow => ("Arrow to the next step", on(settings.arrow)),
+        Choice::Continue => (tr!("continue"), String::new()),
+        Choice::New => (tr!("new-game"), String::new()),
+        Choice::Slot(_) | Choice::Open(Page::PutAway(_)) => ("", String::new()),
+        Choice::PutAway(_) => (tr!("remove-yes"), String::new()),
+        Choice::Resume => (tr!("resume"), String::new()),
+        Choice::ToTitle => (tr!("to-title"), String::new()),
+        Choice::Quit => (tr!("quit"), String::new()),
+        Choice::Open(Page::Main) => (tr!("back"), String::new()),
+        Choice::Open(Page::Settings) => (tr!("settings"), String::new()),
+        Choice::Open(Page::Keys) => (tr!("keys"), String::new()),
+        Choice::Open(Page::Slots) => (if page == Page::Main { tr!("load-game") } else { tr!("remove-no") }, String::new()),
+        Choice::Master => (tr!("setting-volume"), volume(settings.master)),
+        Choice::Music => (tr!("setting-music"), volume(settings.music)),
+        Choice::Effects => (tr!("setting-sounds"), volume(settings.effects)),
+        Choice::Ambience => (tr!("setting-nature"), volume(settings.ambience)),
+        Choice::Language => (tr!("setting-language"), text::own_name(text::spoken()).into()),
+        Choice::Fullscreen => (tr!("setting-fullscreen"), on(settings.fullscreen)),
+        Choice::TextSpeed => (tr!("setting-text"), text::name("speed", TEXT_SPEEDS[settings.text_speed.min(TEXT_SPEEDS.len() - 1)].0).into()),
+        Choice::Shake => (tr!("setting-shake"), on(settings.shake)),
+        Choice::Arrow => (tr!("setting-arrow"), on(settings.arrow)),
     }
 }
 
-fn choose(
-    controls: Res<Controls>,
-    mode: Res<State<Mode>>,
-    mut page: ResMut<Page>,
-    mut list: ResMut<List>,
-    mut settings: ResMut<Settings>,
-    mut play: ResMut<Play>,
-    mut next: ResMut<NextState<Mode>>,
-    mut exit: MessageWriter<AppExit>,
-    mut sounds: Sounds,
-) {
-    let paused = **mode == Mode::Paused;
-    let all = choices(**mode, *page);
+/// The next pages of the menu, and which game is played.
+#[derive(SystemParam)]
+struct Desk<'w, 's> {
+    commands: Commands<'w, 's>,
+    mode: Res<'w, State<Mode>>,
+    page: ResMut<'w, Page>,
+    list: ResMut<'w, List>,
+    saves: ResMut<'w, Saves>,
+    play: ResMut<'w, Play>,
+    next: ResMut<'w, NextState<Mode>>,
+}
+
+impl Desk<'_, '_> {
+    fn open(&mut self, page: Page) {
+        let row = match (page, *self.page) {
+            (Page::Slots, Page::PutAway(slot)) => slot,
+            (Page::Slots, _) => self.saves.current,
+            _ => 0,
+        };
+        *self.page = page;
+        *self.list = List::new(choices(**self.mode, page, &self.saves).len());
+        self.list.row = row;
+    }
+
+    fn enter(&mut self) {
+        self.next.set(if self.play.intro_seen { Mode::World } else { Mode::Mirror });
+    }
+
+    fn play(&mut self, slot: usize) -> bool {
+        let game = match self.saves.slots[slot] {
+            Slot::Empty => Some(save::new_game()),
+            Slot::Taken { .. } => save::load(slot),
+            Slot::Broken => None,
+        };
+        let Some(game) = game else { return false };
+        self.play.0 = game;
+        self.saves.current = slot;
+        self.commands.trigger(Opened);
+        self.enter();
+        true
+    }
+}
+
+fn choose(controls: Res<Controls>, mut desk: Desk, mut settings: ResMut<Settings>, mut exit: MessageWriter<AppExit>, mut sounds: Sounds) {
+    let page = *desk.page;
+    let all = choices(**desk.mode, page, &desk.saves);
     if controls.just_pressed(Control::Back) {
         sounds.play("ui_no");
-        if *page != Page::Main {
-            *page = Page::Main;
-            *list = List::new(choices(**mode, Page::Main).len());
-        } else if paused {
-            next.set(Mode::World);
+        match page {
+            Page::Main if **desk.mode == Mode::Paused => desk.next.set(Mode::World),
+            Page::PutAway(_) => desk.open(Page::Slots),
+            Page::Main => (),
+            _ => desk.open(Page::Main),
         }
         return;
     }
-    let taken = list.chosen();
+    let taken = desk.list.chosen();
     let sideways = controls.just_pressed(Control::Right) as i8 - controls.just_pressed(Control::Left) as i8;
-    let Some(&choice) = all.get(taken.unwrap_or(list.row)) else { return };
+    let Some(&choice) = all.get(taken.unwrap_or(desk.list.row)) else { return };
+    if let Choice::Slot(slot) = choice
+        && controls.just_pressed(Control::Remove)
+        && !matches!(desk.saves.slots[slot], Slot::Empty)
+    {
+        sounds.play("ui_yes");
+        desk.open(Page::PutAway(slot));
+        return;
+    }
     if taken.is_none() && sideways == 0 {
         return;
     }
     let volume = |steps: u8| if sideways == 0 { (steps + 1) % (STEPS + 1) } else { steps.saturating_add_signed(sideways).min(STEPS) };
+    let mut works = true;
     match choice {
         Choice::Master => settings.master = volume(settings.master),
         Choice::Music => settings.music = volume(settings.music),
         Choice::Effects => settings.effects = volume(settings.effects),
         Choice::Ambience => settings.ambience = volume(settings.ambience),
+        Choice::Language => {
+            let all: Vec<&str> = text::languages().collect();
+            let now = all.iter().position(|code| *code == text::spoken()).unwrap_or(0);
+            settings.language = Some(all[(now + if sideways < 0 { all.len() - 1 } else { 1 }) % all.len()].into());
+        }
         Choice::Fullscreen => settings.fullscreen ^= true,
         Choice::TextSpeed => settings.text_speed = (settings.text_speed + if sideways < 0 { TEXT_SPEEDS.len() - 1 } else { 1 }) % TEXT_SPEEDS.len(),
         Choice::Shake => settings.shake ^= true,
         Choice::Arrow => settings.arrow ^= true,
         _ if taken.is_none() => return,
-        Choice::Open(to) => {
-            *page = to;
-            *list = List::new(choices(**mode, to).len());
-        }
-        Choice::Continue | Choice::Resume => next.set(if play.intro_seen { Mode::World } else { Mode::Story }),
-        Choice::New => next.set(Mode::Story),
-        Choice::StartOver => {
-            save::set_aside("save.previous.json");
-            play.0 = save::new_game();
-            next.set(Mode::Story);
+        Choice::Open(to) => desk.open(to),
+        Choice::Resume => desk.enter(),
+        Choice::Continue => works = desk.saves.newest().is_some_and(|slot| desk.play(slot)),
+        Choice::New => match desk.saves.free() {
+            Some(slot) => works = desk.play(slot),
+            None => desk.open(Page::Slots),
+        },
+        Choice::Slot(slot) => works = desk.play(slot),
+        Choice::PutAway(slot) => {
+            desk.saves.put_away(slot);
+            desk.open(Page::Slots);
         }
         Choice::ToTitle => {
-            save::store(&play);
-            next.set(Mode::Title);
+            desk.saves.store(&desk.play);
+            desk.next.set(Mode::Title);
         }
-        Choice::Quit => {
-            if paused {
-                save::store(&play);
-            }
-            exit.write(AppExit::Success);
-        }
+        Choice::Quit => _ = exit.write(AppExit::Success),
     }
-    sounds.play("ui_yes");
+    sounds.play(if works { "ui_yes" } else { "ui_no" });
 }
 
-fn draw(mut commands: Commands, ui: Ui, mode: Res<State<Mode>>, page: Res<Page>, settings: Res<Settings>, play: Res<Play>, sheet: Single<(Entity, Ref<Sheet>)>) {
-    if !page.is_changed() && !settings.is_changed() && !sheet.1.is_added() {
+fn ago(kept: SystemTime) -> String {
+    match kept.elapsed().map_or(0, |d| d.as_secs()) / 60 {
+        0 => tr!("ago-now").into(),
+        minutes @ 1..60 => tr!("ago-minutes", count = minutes),
+        minutes @ 60..1440 => tr!("ago-hours", count = minutes / 60),
+        minutes => tr!("ago-days", count = minutes / 1440),
+    }
+}
+
+fn show_slot(row: &mut ChildSpawnerCommands, ui: &Ui, saves: &Saves, slot: usize) {
+    let mut cell = |width: f32, text: String, color: Color| _ = row.spawn((Node { width: px(width), ..default() }, children![ui.text(text, 29.0, color)]));
+    cell(52.0, (slot + 1).to_string(), SOFT);
+    match saves.slots[slot] {
+        Slot::Empty => cell(500.0, tr!("slot-empty").into(), SOFT),
+        Slot::Broken => cell(500.0, tr!("slot-broken").into(), SOFT),
+        Slot::Taken { day, coins, level, kept } => {
+            cell(130.0, tr!("day", day = day), CREAM);
+            cell(170.0, tr!("slot-coins", coins = coins), GOLD);
+            cell(150.0, tr!("level", level = level), CREAM);
+            row.spawn(spacer());
+            row.spawn(ui.text(ago(kept), 25.0, SOFT));
+        }
+    }
+}
+
+fn draw(mut commands: Commands, ui: Ui, mode: Res<State<Mode>>, page: Res<Page>, settings: Res<Settings>, saves: Res<Saves>, sheet: Single<(Entity, Ref<Sheet>)>) {
+    if !page.is_changed() && !saves.is_changed() && !settings.is_changed() && !sheet.1.is_added() {
         return;
     }
     let title = **mode == Mode::Title;
@@ -204,14 +266,15 @@ fn draw(mut commands: Commands, ui: Ui, mode: Res<State<Mode>>, page: Res<Page>,
         if title && main {
             cover.spawn(Node { position_type: PositionType::Absolute, top: px(60), left: px(90), flex_direction: FlexDirection::Column, ..default() }).with_children(|head| {
                 head.spawn((ui.text(NAME, 128.0, CREAM), TextShadow { offset: Vec2::splat(6.0), color: INK }));
-                head.spawn((ui.text("A coffee shop at the end of the line", 34.0, GOLD), TextShadow { offset: Vec2::splat(3.0), color: INK }));
+                head.spawn((ui.text(tr!("subtitle"), 34.0, GOLD), TextShadow { offset: Vec2::splat(3.0), color: INK }));
             });
         }
         let width = match *page {
             Page::Main => 430.0,
             Page::Settings => 700.0,
             Page::Keys => 860.0,
-            Page::StartOver => 620.0,
+            Page::Slots => 800.0,
+            Page::PutAway(_) => 620.0,
         };
         let (frame, node) = ui.window(width, 0.0);
         let node = match title {
@@ -222,38 +285,48 @@ fn draw(mut commands: Commands, ui: Ui, mode: Res<State<Mode>>, page: Res<Page>,
         cover.spawn((frame, node)).with_children(|panel| {
             let heading = match *page {
                 Page::Main if title => "",
-                Page::Main => "Taking a break",
-                Page::Settings => "Settings",
-                Page::Keys => "Keys",
-                Page::StartOver => "Start over?",
+                Page::Main => tr!("paused"),
+                Page::Settings => tr!("settings"),
+                Page::Keys => tr!("keys"),
+                Page::Slots => tr!("slots"),
+                Page::PutAway(_) => tr!("remove"),
             };
             if !heading.is_empty() {
                 panel.spawn((ui.text(heading, 40.0, CREAM), Node { margin: px(8).bottom(), ..default() }));
             }
             if *page == Page::Keys {
-                for (key, what) in KEYS {
+                for key in KEYS {
                     panel.spawn(Node { column_gap: px(16), ..default() }).with_children(|row| {
-                        if !key.is_empty() {
-                            row.spawn((Node { width: px(250), ..default() }, children![ui.text(key, 25.0, GOLD)]));
-                        }
-                        row.spawn((Node { flex_grow: 1.0, flex_basis: px(0), ..default() }, children![ui.text(what, 25.0, CREAM)]));
+                        row.spawn((Node { width: px(250), ..default() }, children![ui.text(text::name("key", key), 25.0, GOLD)]));
+                        row.spawn((Node { flex_grow: 1.0, flex_basis: px(0), ..default() }, children![ui.text(text::said("key", key, "what"), 25.0, CREAM)]));
                     });
                 }
+                panel.spawn(ui.text(tr!("key-remapped"), 25.0, CREAM));
             }
-            if *page == Page::StartOver {
-                let day = format!("Your valley has reached day {}. It will be kept in the save folder as save.previous.json.", play.day);
-                panel.spawn((ui.text(day, 27.0, SOFT), Node { margin: px(16).bottom(), ..default() }));
+            if let Page::PutAway(slot) = *page {
+                panel.spawn(Node { align_items: AlignItems::Center, column_gap: px(14), ..default() }).with_children(|row| show_slot(row, &ui, &saves, slot));
+                panel.spawn((ui.text(tr!("remove-file"), 25.0, SOFT), Node { margin: px(14).vertical(), ..default() }));
             }
-            for (i, choice) in choices(**mode, *page).into_iter().enumerate() {
-                let (name, value) = label(choice, &settings);
+            for (i, choice) in choices(**mode, *page, &saves).into_iter().enumerate() {
+                if let Choice::Slot(slot) = choice {
+                    ui.row(panel, i).with_children(|row| show_slot(row, &ui, &saves, slot));
+                    continue;
+                }
+                let (name, value) = label(*page, choice, &settings);
                 ui.row(panel, i).with_children(|row| {
                     row.spawn(ui.text(name, 32.0, CREAM));
                     row.spawn(spacer());
                     row.spawn(ui.text(value, 32.0, GOLD));
                 });
             }
-            if *page == Page::Settings {
-                panel.spawn((ui.text("A/D: change    Esc: back", 22.0, SOFT), Node { margin: px(10).top(), ..default() }));
+            let keys = match *page {
+                Page::Settings => tr!("keys-settings"),
+                Page::Slots => tr!("keys-slots"),
+                Page::Main if !title => tr!("saves-itself"),
+                _ => "",
+            };
+            if !keys.is_empty() {
+                panel.spawn((ui.text(keys, 22.0, SOFT), Node { margin: px(10).top(), ..default() }));
             }
         });
     });

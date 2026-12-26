@@ -13,6 +13,7 @@ use crate::{
     player::Player,
     quiet::{Door, News},
     sound::Sounds,
+    together::{Mate, Party, SEATS, buddy::COLOURS},
     ui::{CREAM, GOLD, INK, SHADE, SOFT, Ui, set_text, spacer},
     weather::Air,
     world::{Area, BUBBLE_LAYER, Map, SpotKind, place},
@@ -45,6 +46,8 @@ enum Mark {
     Unknown(usize),
     Rainbow,
     Guest(usize),
+    /// The friend at this seat.
+    Mate(u8),
 }
 /// What the marks are on, so that they can be put by their middle.
 #[derive(Component)]
@@ -76,6 +79,7 @@ struct Sights<'w, 's> {
     air: Res<'w, Air>,
     player: Single<'w, 's, &'static Player>,
     guests: Query<'w, 's, &'static Guest>,
+    party: Res<'w, Party>,
 }
 
 impl Sights<'_, '_> {
@@ -88,6 +92,7 @@ impl Sights<'_, '_> {
             Mark::Place(i) => Some(self.map.spot(PLACES[i].0, 0).at()).filter(|at| known(*at)),
             Mark::Unknown(i) => Some(&self.map.areas[i]).filter(|area| !self.play.skills.knows(area.name)).map(middle),
             Mark::Rainbow => self.air.rainbow.filter(|_| self.play.awaits_rainbow()),
+            Mark::Mate(seat) => self.party.mates.get(&seat).and_then(Mate::at).map(|at| self.map.outside(at)),
             Mark::Guest(i) => self.guests.iter().filter(|g| g.has_ordered() || g.phase == Phase::Ordering).nth(i).map(|g| g.at),
         }
     }
@@ -137,6 +142,7 @@ fn marks(picture: &mut ChildSpawnerCommands, ui: &Ui, areas: usize, big: bool) {
     };
     (0..GUESTS).for_each(|i| dot(Mark::Guest(i), 10.0, ROSE, true));
     dot(Mark::Target, 12.0, GOLD, false);
+    (0..SEATS as u8).for_each(|seat| dot(Mark::Mate(seat), 12.0, COLOURS[seat as usize], true));
     dot(Mark::Me, 12.0, CREAM, true);
     put(Mark::Rainbow, 12.0, &mut |mark| _ = mark.spawn(ui.icon("rainbow", 1.5)));
 }
@@ -191,7 +197,7 @@ type Marks<'w, 's, F> = Query<'w, 's, (&'static Mark, &'static Half, &'static mu
 fn arrange<F: bevy::ecs::query::QueryFilter>(sights: &Sights, marks: &mut Marks<F>, icons: &mut Query<&mut ImageNode, Without<Picture>>, to: impl Fn(Vec2) -> Vec2, room: Vec2) {
     for (mark, half, mut node, mut visibility, children) in marks {
         let at = sights.at(*mark).map(&to);
-        let stays = matches!(mark, Mark::Me | Mark::Target | Mark::Rainbow);
+        let stays = matches!(mark, Mark::Me | Mark::Mate(_) | Mark::Target | Mark::Rainbow);
         let at = at.map(|at| if stays { at.clamp(Vec2::splat(6.0), room - 6.0) } else { at }).filter(|at| stays || at.cmpgt(Vec2::splat(half.0)).all() && at.cmplt(room - half.0).all());
         visibility.set_if_neq(if at.is_some() { Visibility::Inherited } else { Visibility::Hidden });
         let Some(at) = at else { continue };

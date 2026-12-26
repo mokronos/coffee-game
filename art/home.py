@@ -1,4 +1,4 @@
-"""Inside the cottage: the room, the water bed, the door that opens by itself, the magic mirror, and the night over the valley.
+"""Inside the cottage: the room, a water bed for the player and one for a friend, the door that opens by itself, the magic mirror, and the night over the valley.
 
 The room lies south of the valley on the same map, so far away that nobody sees one from the other.
 """
@@ -12,26 +12,30 @@ from px import RAMPS, Canvas, rgb
 from town import GLOW, TAU, _beam, _planks
 
 # the floor on the map: left, top, right, bottom
-FLOOR = (1152, 2864, 1408, 2984)
+FLOOR = (1104, 2864, 1456, 2984)
 WALL, SIDE, EDGE = 54, 10, 8
 # the way out, in the middle of the front wall
 DOOR = (1266, 1294)
-PICTURE = (760, 440)
+PICTURE = (860, 440)
 MIDDLE = (1280, 2904)
 BED = (92, 104)
 # what stands where: sheet, x, y, tag, its foot (left, top, right, bottom)
 FURNITURE = [
-    ("water_bed", 1206, 2972, "still", (-42, -82, 42, 0)),
-    ("night_stand", 1266, 2886, "glow", (-9, -8, 9, 0)),
-    ("stove", 1336, 2882, "fire", (-18, -14, 18, 0)),
-    ("magic_mirror", 1384, 2882, "gleam", (-13, -7, 13, 0)),
-    ("tea_table", 1352, 2970, None, (-17, -14, 17, 0)),
-    ("house_plant", 1396, 2974, None, (-7, -6, 7, 0)),
+    ("water_bed", 1156, 2972, "still", (-42, -82, 42, 0)),
+    ("water_bed", 1404, 2972, "still", (-42, -82, 42, 0)),
+    ("night_stand", 1213, 2886, "glow", (-9, -8, 9, 0)),
+    ("night_stand", 1347, 2886, "glow", (-9, -8, 9, 0)),
+    ("stove", 1264, 2882, "fire", (-18, -14, 18, 0)),
+    ("magic_mirror", 1307, 2882, "gleam", (-13, -7, 13, 0)),
+    ("tea_table", 1324, 2972, None, (-17, -14, 17, 0)),
+    ("house_plant", 1218, 2974, None, (-7, -6, 7, 0)),
 ]
-RUG = (1318, 2934)
-WINDOW = (1206, 2852)
-SPOTS = {"WaterBed": ((1206, 2972), (1258, 2944)), "Mirror": ((1384, 2882), (1384, 2892)), "Way": ((1280, 2992), (1280, 2978))}
-LAMPS = [(1266, 2860, 70, 26), (1336, 2872, 64, 14), (1280, 2890, 190, 60)]
+BEDS = [(x, y) for sheet, x, y, *_ in FURNITURE if sheet == "water_bed"]
+RUG = (1280, 2934)
+WINDOWS = [(x, 2852) for x, _ in BEDS]
+# what can be used there: kind, where it is, where to stand
+SPOTS = [("WaterBed", 0, (1156, 2972), (1208, 2944)), ("WaterBed", 1, (1404, 2972), (1352, 2944)), ("Mirror", 0, (1307, 2882), (1307, 2892)), ("Way", 0, (1280, 2992), (1280, 2978))]
+LAMPS = [(1213, 2860, 70, 26), (1347, 2860, 70, 26), (1264, 2872, 64, 14), (1280, 2890, 230, 60)]
 
 
 def _shade(colour, k):
@@ -80,8 +84,9 @@ def room():
     for i in range(5):
         c.a[y0:y1, x0 + i, :3] = (c.a[y0:y1, x0 + i, :3] * (0.76 + 0.05 * i)).astype(np.uint8)
     # a shelf with books, and pictures of people from the valley
-    _shelf(c, x0 + 98, y0 - 42)
-    for x, y, w_, h_, sky, land in ((x0 + 11, y0 - 45, 13, 12, "f7c65c", "3f7f62"), (x0 + 146, y0 - 46, 14, 17, "93d3d6", "a04a72")):
+    _shelf(c, x0 + 90, y0 - 42)
+    _shelf(c, x1 - 128, y0 - 42)
+    for x, y, w_, h_, sky, land in ((x0 + 11, y0 - 45, 13, 12, "f7c65c", "3f7f62"), (x1 - 25, y0 - 46, 14, 17, "93d3d6", "a04a72")):
         c.rect(x - 1, y - 1, w_ + 2, h_ + 2, "ink"); c.rect(x, y, w_, h_, "wood4"); c.rect(x + 2, y + 2, w_ - 4, h_ - 4, sky)
         for i in range(w_ - 4):
             up = round(2 + 1.6 * math.sin(i * 0.8 + x)); c.rect(x + 2 + i, y + h_ - 2 - up, 1, up, land)

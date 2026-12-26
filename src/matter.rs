@@ -11,11 +11,12 @@ use coffee_sim::{
 use crate::{
     Mode, Play,
     anim::{Animation, Sheets},
-    fx::{Fx, Puff},
+    fx::{Fx, Puff, Scenery},
     player::Player,
     light::Lamp,
     save::Opened,
     sound::Loops,
+    together::{Happened, Happening, Party, governs, is_alive},
     world::{Map, nearness, place},
 };
 
@@ -41,14 +42,17 @@ struct Shown {
 }
 
 pub fn plugin(app: &mut App) {
-    app.init_resource::<Airborne>().add_observer(|_: On<Opened>, mut airborne: ResMut<Airborne>| airborne.0.clear()).add_systems(OnEnter(Mode::World), |map: Res<Map>, mut play: ResMut<Play>| {
+    app.init_resource::<Airborne>().add_observer(|_: On<Opened>, mut airborne: ResMut<Airborne>| airborne.0.clear()).add_systems(OnEnter(Mode::World), |map: Res<Map>, party: Res<Party>, mut play: ResMut<Play>| {
+        if party.is_visiting() {
+            return;
+        }
         let fires: Vec<_> = map.things.iter().filter(|t| t.thing == Thing::Campfire).map(|t| t.at.into()).collect();
         play.build_fires(&fires);
     });
-    app.add_systems(Update, ((fly, stir).run_if(in_state(Mode::World)), show, campfires).chain());
+    app.add_systems(Update, (stir.run_if(governs), listen, (fly, change, smoke).run_if(is_alive), show, campfires).chain());
 }
 
-fn fly(time: Res<Time>, map: Res<Map>, play: Res<Play>, mut airborne: ResMut<Airborne>, mut fx: Fx) {
+fn fly(time: Res<Time>, map: Res<Map>, play: Res<Play>, mut airborne: ResMut<Airborne>, mut fx: Scenery) {
     airborne.0.retain(|id, (_, t)| {
         *t += time.delta_secs() / FLIGHT;
         if *t < 1.0 {
@@ -68,10 +72,31 @@ fn fly(time: Res<Time>, map: Res<Map>, play: Res<Play>, mut airborne: ResMut<Air
     });
 }
 
-fn stir(time: Res<Time>, map: Res<Map>, player: Single<&Player>, airborne: Res<Airborne>, mut play: ResMut<Play>, mut loops: ResMut<Loops>, mut smoke: Local<f32>, mut fx: Fx) {
-    let news = play.stir(time.delta_secs(), &Land { grid: &map.grid, river: &map.river });
-    for (thing, change) in news {
-        let at = Vec2::new(thing.x, thing.y);
+fn stir(time: Res<Time>, map: Res<Map>, mode: Res<State<Mode>>, mut play: ResMut<Play>, mut party: ResMut<Party>, mut happened: MessageWriter<Happened>) {
+    let news = play.bypass_change_detection().stir(time.delta_secs(), &Land { grid: &map.grid, river: &map.river });
+    if **mode == Mode::World || !news.is_empty() {
+        play.set_changed();
+    }
+    if !news.is_empty() {
+        let changed = Happening::Changed(news.into_iter().map(|(thing, change)| (thing.id, (thing.x, thing.y), change)).collect());
+        party.tell(changed.clone());
+        happened.write(Happened(party.seat(), changed));
+    }
+}
+
+/// What others have thrown.
+fn listen(mut happened: MessageReader<Happened>, mut airborne: ResMut<Airborne>) {
+    for Happened(_, happening) in happened.read() {
+        if let Happening::Thrown { id, from } = happening {
+            airborne.throw(*id, Vec2::from(*from));
+        }
+    }
+}
+
+fn change(mut happened: MessageReader<Happened>, player: Single<&Player>, airborne: Res<Airborne>, mut fx: Scenery) {
+    let changes = happened.read().filter_map(|Happened(_, what)| if let Happening::Changed(changes) = what { Some(changes) } else { None });
+    for &(id, at, change) in changes.flatten() {
+        let at = Vec2::from(at);
         let near = nearness(at, player.at, 300.0);
         match change {
             Change::CaughtFire => {
@@ -84,7 +109,7 @@ fn stir(time: Res<Time>, map: Res<Map>, player: Single<&Player>, airborne: Res<A
             }
             Change::Baked => {
                 fx.sounds.play_at("glint", near, 0.8);
-                fx.text(at, "A brick!", GOLD);
+                fx.text(at, tr!("a-brick"), GOLD);
             }
             Change::WentOut => {
                 fx.sounds.play_at("quench", 0.7 * near, 1.2);
@@ -95,13 +120,16 @@ fn stir(time: Res<Time>, map: Res<Map>, player: Single<&Player>, airborne: Res<A
                     fx.puff(Puff::Steam, at, 0.0, 2);
                 }
             }
-            Change::FedTheFire if !airborne.0.contains_key(&thing.id) => {
+            Change::FedTheFire if !airborne.0.contains_key(&id) => {
                 fx.sounds.play_at("kiln_light", 0.8 * near, 1.0);
                 fx.puff(Puff::Ember, at, 12.0, 22);
             }
             Change::FedTheFire => {}
         }
     }
+}
+
+fn smoke(time: Res<Time>, play: Res<Play>, player: Single<&Player>, mut loops: ResMut<Loops>, mut smoke: Local<f32>, mut fx: Scenery) {
     let fires = play.loose.iter().filter(|l| l.burning).map(|l| Vec2::new(l.x, l.y)).chain(play.fires.iter().filter(|f| f.lit).map(|f| Vec2::new(f.x, f.y)));
     let loud = fires.map(|at| nearness(at, player.at, 170.0)).fold(0.0, f32::max);
     if loud > 0.02 {

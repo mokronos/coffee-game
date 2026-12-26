@@ -37,13 +37,13 @@ impl Line {
 }
 
 /// A crate under way.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 pub struct Crate {
     pub beans: Beans,
     pub gone: f32,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Belt {
     pub line: Line,
     /// Corners from start to end, in map pixels.

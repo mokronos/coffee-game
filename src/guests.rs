@@ -1,3 +1,5 @@
+//! Everybody who comes for coffee. The computer of the host decides what they do, all others show it.
+
 use bevy::prelude::*;
 use coffee_text::tr;
 use coffee_sim::{
@@ -5,14 +7,18 @@ use coffee_sim::{
     recipes::Recipe,
     skills::Perk,
 };
+use serde::{Deserialize, Serialize};
 
 use crate::{
     Mode, Play,
     anim::{Animation, Sheets},
-    fx::{Dice, Fx, Puff},
+    bedtime::Morning,
+    fx::{Dice, Fx, Puff, Scenery},
     interact::Asked,
     player::{Facing, Player},
+    save::Opened,
     talk::{Face, Talk},
+    together::{Happened, Happening, Party, governs, is_alive},
     ui::roast_icon,
     weather::Air,
     world::{BUBBLE_LAYER, Map, SpotKind, place},
@@ -29,12 +35,30 @@ const VISITOR_SHEETS: [&str; 8] = ["visitor0", "visitor1", "visitor2", "visitor3
 /// Villagers in the order of the portrait sheet. The vendor and the visitors follow.
 const FACES: [&str; 6] = ["marlo", "wren", "ilse", "tobi", "pia", "juno"];
 
+/// A guest of another computer may be this far from where it should be.
+const DRIFT: f32 = 10.0;
+
+#[derive(Serialize, Deserialize, Clone)]
 pub enum Who {
-    Villager(&'static Villager),
+    Villager(#[serde(with = "neighbour")] &'static Villager),
     Visitor(Visitor),
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+mod neighbour {
+    use super::{VILLAGERS, Villager};
+    use serde::{Deserialize, Deserializer, Serializer, de::Error};
+
+    pub fn serialize<S: Serializer>(who: &Villager, to: S) -> Result<S::Ok, S::Error> {
+        to.serialize_str(who.id)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<&'static Villager, D::Error> {
+        let id = String::deserialize(from)?;
+        VILLAGERS.iter().find(|v| v.id == id).ok_or_else(|| D::Error::custom("nobody has this name"))
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
 pub enum Phase {
     /// Walking to the counter.
     Arriving,
@@ -47,15 +71,16 @@ pub enum Phase {
     Leaving,
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
 pub enum Request {
     TakeOrder,
     Serve,
     Chat,
 }
 
-#[derive(Component)]
+#[derive(Component, Serialize, Deserialize, Clone)]
 pub struct Guest {
+    id: u32,
     pub who: Who,
     taste: Taste,
     pub phase: Phase,
@@ -64,22 +89,39 @@ pub struct Guest {
     pub path: Vec<Vec2>,
     queue: usize,
     pub seat: Vec2,
+    /// With the player of this computer.
+    #[serde(skip)]
     chatted: bool,
+    #[serde(skip)]
     delight: f32,
+    /// What they were seen doing last.
+    #[serde(skip)]
+    seen: Option<Phase>,
+}
+
+/// Everybody who is there, as the host sees it.
+#[derive(Message)]
+pub struct Present(pub Vec<Guest>);
+
+/// Somebody may take an order or serve. Only the first who asks may.
+#[derive(Message, Serialize, Deserialize, Clone, Copy)]
+pub struct Granted {
+    pub guest: u32,
+    pub request: Request,
 }
 
 #[derive(Component)]
 struct Bubble;
 
-/// The hour at which the next guest sets out.
+/// The hour at which the next guest sets out, and how many there have been.
 #[derive(Resource, Default)]
-struct NextGuest(f32);
+struct NextGuest(f32, u32);
 
 impl Guest {
     pub fn name(&self) -> &'static str {
         match &self.who {
             Who::Villager(v) => v.name(),
-            Who::Visitor(v) => v.name,
+            Who::Visitor(v) => v.name(),
         }
     }
 
@@ -109,6 +151,30 @@ impl Guest {
         matches!(self.phase, Phase::Settling | Phase::Waiting)
     }
 
+    /// What others have to know at once.
+    pub fn state(&self) -> (u32, std::mem::Discriminant<Phase>) {
+        (self.id, std::mem::discriminant(&self.phase))
+    }
+
+    /// Lets somebody take the order or serve, if nobody else already did.
+    pub fn grant(&mut self, map: &Map, Granted { guest, request }: Granted) -> bool {
+        match (request, self.phase) {
+            _ if guest != self.id => return false,
+            (Request::TakeOrder, Phase::Ordering) => {
+                self.phase = Phase::Settling;
+                self.path = map.path(self.at, self.seat);
+            }
+            (Request::Serve, Phase::Waiting) => self.phase = Phase::Drinking(DRINK_SECONDS),
+            _ => return false,
+        }
+        true
+    }
+
+    fn leave(&mut self, map: &Map) {
+        self.phase = Phase::Leaving;
+        self.path = map.path(self.at, map.spot(SpotKind::Entrance, 0).at());
+    }
+
     pub fn request(&self, play: &Play) -> Option<(Request, String)> {
         let name = self.name();
         match self.phase {
@@ -134,13 +200,18 @@ impl Guest {
 }
 
 pub fn plugin(app: &mut App) {
-    app.init_resource::<NextGuest>().add_message::<Asked>().add_systems(Update, (welcome, stroll, answer).chain().run_if(in_state(Mode::World)));
-    for leaving in [Mode::Night, Mode::Title] {
-        app.add_systems(OnExit(leaving), |mut commands: Commands, guests: Query<Entity, With<Guest>>, mut next: ResMut<NextGuest>| {
-            guests.iter().for_each(|guest| commands.entity(guest).despawn());
-            next.0 = 0.0;
-        });
-    }
+    app.init_resource::<NextGuest>()
+        .add_message::<Asked>()
+        .add_message::<Granted>()
+        .add_message::<Present>()
+        .add_systems(Update, (welcome.run_if(governs), meet, stroll.run_if(is_alive), decide.run_if(governs), notice, ask, answer, overhear).chain())
+        .add_observer(|_: On<Morning>, commands: Commands, guests: Query<Entity, With<Guest>>, next: ResMut<NextGuest>| send_home(commands, guests, next))
+        .add_observer(|_: On<Opened>, commands: Commands, guests: Query<Entity, With<Guest>>, next: ResMut<NextGuest>| send_home(commands, guests, next));
+}
+
+fn send_home(mut commands: Commands, guests: Query<Entity, With<Guest>>, mut next: ResMut<NextGuest>) {
+    guests.iter().for_each(|guest| commands.entity(guest).despawn());
+    next.0 = 0.0;
 }
 
 pub fn face_of(villager: &str) -> usize {
@@ -168,17 +239,14 @@ fn welcome(
         return;
     }
     let due = VILLAGERS.iter().find(|v| (v.hour..v.hour + 3.5).contains(&play.hour) && !play.visited.contains(v.id));
-    let (who, sheet) = match due {
+    let who = match due {
         Some(villager) => {
             play.visited.insert(villager.id.into());
-            (Who::Villager(villager), villager.id)
+            Who::Villager(villager)
         }
-        None => {
-            let visitor = Visitor::random(&mut dice.0, &play.cravings());
-            let sheet = VISITOR_SHEETS[visitor.look];
-            (Who::Visitor(visitor), sheet)
-        }
+        None => Who::Visitor(Visitor::random(&mut dice.0, &play.cravings())),
     };
+    next.1 += 1;
     next.0 = play.hour + dice.0.range(0.35, 0.8) * play.reluctance() * (1.0 - charm.min(120.0) / 300.0) * if play.knows_how(Perk::SlowCoffee) { 2.0 } else { 1.0 };
     let at = map.spot(SpotKind::Entrance, 0).at();
     let taste = match &who {
@@ -187,6 +255,7 @@ fn welcome(
         Who::Visitor(v) => v.taste,
     };
     let guest = Guest {
+        id: next.1,
         who,
         taste,
         phase: Phase::Arriving,
@@ -197,22 +266,54 @@ fn welcome(
         seat: dice.0.choose(&seats),
         chatted: false,
         delight: 0.0,
+        seen: None,
     };
-    commands.spawn((guest, sheets.looping(sheet, "idle"), Transform::from_translation(place(at))));
+    enter(&mut commands, &sheets, guest);
 }
 
+fn enter(commands: &mut Commands, sheets: &Sheets, guest: Guest) {
+    let sheet = match &guest.who {
+        Who::Villager(villager) => villager.id,
+        Who::Visitor(visitor) => VISITOR_SHEETS[visitor.look % VISITOR_SHEETS.len()],
+    };
+    let at = Transform::from_translation(place(guest.at));
+    commands.spawn((guest, sheets.looping(sheet, "idle"), at));
+}
+
+/// Takes over from the host who is there.
+fn meet(mut commands: Commands, mut present: MessageReader<Present>, sheets: Res<Sheets>, mut guests: Query<(Entity, &mut Guest)>) {
+    let Some(Present(now)) = present.read().last() else { return };
+    for (entity, mut guest) in &mut guests {
+        let Some(new) = now.iter().find(|new| new.id == guest.id) else {
+            commands.entity(entity).despawn();
+            continue;
+        };
+        let strays = guest.at.distance(new.at) > DRIFT;
+        if strays || guest.state() != new.state() {
+            guest.path.clone_from(&new.path);
+        }
+        if strays {
+            guest.at = new.at;
+        }
+        (guest.phase, guest.waited, guest.seat, guest.queue) = (new.phase, new.waited, new.seat, new.queue);
+    }
+    for new in now.iter().filter(|new| guests.iter().all(|(_, guest)| guest.id != new.id)) {
+        enter(&mut commands, &sheets, new.clone());
+    }
+}
+
+/// Walks and sits, whoever decided it.
 fn stroll(
     time: Res<Time>,
     air: Res<Air>,
     map: Res<Map>,
     mut guests: Query<(Entity, &mut Guest, &mut Transform, &mut Animation, Option<&Children>), Without<Player>>,
-    mut player: Single<&mut Player>,
     bubbles: Query<(), With<Bubble>>,
-    mut fx: Fx,
+    mut fx: Scenery,
 ) {
     let dt = time.delta_secs();
     for (entity, mut guest, mut transform, mut animation, children) in &mut guests {
-        let mut arrived = false;
+        animation.speed = 1.0;
         if let Some(&to) = guest.path.first() {
             let hurry = guest.taste().hurry;
             let wet = if map.is_dry(guest.at) { 0.0 } else { air.sky.rain };
@@ -221,7 +322,6 @@ fn stroll(
             if delta.length() <= reach {
                 guest.at = to;
                 guest.path.remove(0);
-                arrived = guest.path.is_empty();
             } else {
                 guest.at += delta.normalize() * reach;
             }
@@ -229,50 +329,15 @@ fn stroll(
                 animation.play(Facing::towards(delta).of(["walk_down", "walk_up", "walk_left", "walk_right"]));
                 animation.speed = 0.75 * (1.0 + 0.7 * hurry + 0.5 * wet);
             }
-        }
-        if arrived {
-            guest.phase = match guest.phase {
-                Phase::Arriving => {
-                    fx.sounds.play("doorbell");
-                    // Nobody should sleep through a guest.
-                    player.stand_up();
-                    Phase::Ordering
-                }
-                Phase::Settling => Phase::Waiting,
-                Phase::Leaving => {
-                    fx.commands.entity(entity).despawn();
-                    continue;
-                }
-                other => other,
-            };
-            animation.speed = 1.0;
+        } else {
+            match guest.phase {
+                Phase::Ordering => animation.play("idle_up"),
+                Phase::Drinking(_) if guest.delight > 0.0 => animation.play("happy"),
+                Phase::Waiting | Phase::Drinking(_) => animation.play("sit"),
+                _ => {}
+            }
         }
         guest.delight -= dt;
-        match guest.phase {
-            Phase::Ordering => {
-                guest.waited += dt;
-                animation.play("idle_up");
-            }
-            Phase::Waiting => {
-                guest.waited += dt;
-                animation.play("sit");
-            }
-            Phase::Settling => guest.waited += dt,
-            Phase::Drinking(left) => {
-                animation.play(if guest.delight > 0.0 { "happy" } else { "sit" });
-                guest.phase = Phase::Drinking(left - dt);
-                if left <= 0.0 {
-                    guest.phase = Phase::Leaving;
-                    guest.path = map.path(guest.at, map.spot(SpotKind::Entrance, 0).at());
-                }
-            }
-            _ => {}
-        }
-        if guest.waited > PATIENCE_SECONDS && matches!(guest.phase, Phase::Ordering | Phase::Waiting) {
-            fx.say(guest.at, tr!("no-seat"));
-            guest.phase = Phase::Leaving;
-            guest.path = map.path(guest.at, map.spot(SpotKind::Entrance, 0).at());
-        }
         transform.translation = place(guest.at);
 
         let wants_bubble = matches!(guest.phase, Phase::Ordering | Phase::Waiting);
@@ -300,6 +365,46 @@ fn stroll(
     }
 }
 
+/// What everybody does next.
+fn decide(mut commands: Commands, time: Res<Time>, map: Res<Map>, mut guests: Query<(Entity, &mut Guest)>) {
+    let dt = time.delta_secs();
+    for (entity, mut guest) in &mut guests {
+        let arrived = guest.path.is_empty();
+        match guest.phase {
+            Phase::Arriving if arrived => guest.phase = Phase::Ordering,
+            Phase::Settling if arrived => guest.phase = Phase::Waiting,
+            Phase::Leaving if arrived => commands.entity(entity).despawn(),
+            Phase::Drinking(left) if left <= 0.0 => guest.leave(&map),
+            Phase::Drinking(left) => guest.phase = Phase::Drinking(left - dt),
+            Phase::Ordering | Phase::Waiting if guest.waited > PATIENCE_SECONDS => guest.leave(&map),
+            Phase::Ordering | Phase::Waiting | Phase::Settling => guest.waited += dt,
+            _ => {}
+        }
+    }
+}
+
+/// Hears the door, and whoever gives up.
+fn notice(mut guests: Query<&mut Guest>, mut player: Single<&mut Player>, mut fx: Scenery) {
+    for mut guest in &mut guests {
+        let now = guest.phase;
+        let before = guest.bypass_change_detection().seen.replace(now);
+        if before.is_none() || before == Some(now) {
+            continue;
+        }
+        match (before, guest.phase) {
+            (Some(Phase::Arriving), Phase::Ordering) => {
+                fx.sounds.play("doorbell");
+                // Nobody should sleep through a guest.
+                if player.rest.is_some_and(|rest| rest.flies) {
+                    player.stand_up();
+                }
+            }
+            (Some(Phase::Ordering | Phase::Waiting), Phase::Leaving) => fx.say(guest.at, tr!("no-seat")),
+            _ => {}
+        }
+    }
+}
+
 /// Neighbours share a recipe once they like you, travellers when they feel like it.
 fn told(guest: &Guest, play: &mut Play) -> Option<&'static Recipe> {
     match guest.villager() {
@@ -308,17 +413,29 @@ fn told(guest: &Guest, play: &mut Play) -> Option<&'static Recipe> {
     }
 }
 
+fn ask(mut asked: MessageReader<Asked>, mut guests: Query<&mut Guest>, map: Res<Map>, mut party: ResMut<Party>, mut granted: MessageWriter<Granted>) {
+    for &Asked(entity, request) in asked.read() {
+        let Ok(mut guest) = guests.get_mut(entity) else { continue };
+        let wish = Granted { guest: guest.id, request };
+        if request != Request::Chat && party.is_visiting() {
+            party.ask(wish);
+        } else if request == Request::Chat || guest.grant(&map, wish) {
+            granted.write(wish);
+        }
+    }
+}
+
 fn answer(
-    mut asked: MessageReader<Asked>,
+    mut granted: MessageReader<Granted>,
     mut guests: Query<&mut Guest>,
     mut play: ResMut<Play>,
-    map: Res<Map>,
+    mut party: ResMut<Party>,
     mut next: ResMut<NextState<Mode>>,
     mut player: Single<&mut Player>,
     mut fx: Fx,
 ) {
-    for Asked(entity, request) in asked.read() {
-        let Ok(mut guest) = guests.get_mut(*entity) else { continue };
+    for Granted { guest, request } in granted.read() {
+        let Some(mut guest) = guests.iter_mut().find(|g| g.id == *guest) else { continue };
         match request {
             Request::TakeOrder => {
                 let text = match &guest.who {
@@ -328,8 +445,6 @@ fn answer(
                 };
                 fx.commands.insert_resource(guest.line(&play, text));
                 next.set(Mode::Talk);
-                guest.phase = Phase::Settling;
-                guest.path = map.path(guest.at, guest.seat);
             }
             Request::Chat if let Some(gift) = guest.villager().and_then(|v| play.gift_from(v.id)) => {
                 fx.commands.insert_resource(guest.line(&play, gift.text().into()));
@@ -367,12 +482,8 @@ fn answer(
                     let sprite = fx.sheets.still("wares", vessel.frame());
                     fx.lift(guest.at + Vec2::X * 12.0, sprite);
                 }
-                let reaction = match &guest.who {
-                    _ if cold => tr!("cold-coffee"),
-                    Who::Villager(v) => v.reaction(verdict.mood),
-                    Who::Visitor(v) => v.reaction(verdict.mood),
-                };
-                fx.say(guest.at, reaction);
+                react(&mut fx, &mut guest, verdict.mood, cold);
+                party.tell(Happening::Served { guest: guest.id, mood: verdict.mood, cold });
                 let tip = if verdict.tip > 0 { tr!("tip", coins = verdict.tip) } else { String::new() };
                 fx.gain(player.at, "coin", format!("{}  {tip}", verdict.price).trim_end());
                 fx.puff(Puff::Steam, guest.at, 26.0, if cold { 0 } else { 5 });
@@ -381,12 +492,33 @@ fn answer(
                     player.cheer = 0.8;
                 }
                 if verdict.mood == Mood::Delighted {
-                    guest.delight = 1.6;
                     fx.sounds.play("success");
                     (0..4).for_each(|_| fx.icon(guest.at, "heart"));
                 }
-                guest.phase = Phase::Drinking(DRINK_SECONDS);
             }
+        }
+    }
+}
+
+fn react<const MINE: bool>(fx: &mut Fx<MINE>, guest: &mut Guest, mood: Mood, cold: bool) {
+    let reaction = match &guest.who {
+        _ if cold => tr!("cold-coffee"),
+        Who::Villager(v) => v.reaction(mood),
+        Who::Visitor(v) => v.reaction(mood),
+    };
+    fx.say(guest.at, reaction);
+    if mood == Mood::Delighted {
+        guest.delight = 1.6;
+    }
+}
+
+/// What guests say to somebody else who serves them.
+fn overhear(mut happened: MessageReader<Happened>, mut guests: Query<&mut Guest>, mut fx: Scenery) {
+    for Happened(_, happening) in happened.read() {
+        if let Happening::Served { guest, mood, cold } = happening
+            && let Some(mut guest) = guests.iter_mut().find(|g| g.id == *guest)
+        {
+            react(&mut fx, &mut guest, *mood, *cold);
         }
     }
 }

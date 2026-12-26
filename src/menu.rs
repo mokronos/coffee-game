@@ -16,7 +16,7 @@ use crate::{
     bag::Backpack,
     controls::{Control, Controls, YES},
     guests::face_of,
-    list::List,
+    list::{List, fit},
     sound::Sounds,
     ui::{CREAM, GOLD, SOFT, Ui, bean_icon, seed_icon, spacer},
 };
@@ -47,14 +47,14 @@ fn open_market(mut commands: Commands, ui: Ui, play: Res<Play>, mut remark: ResM
     commands.spawn((DespawnOnExit(Mode::Market), Panel, ui.window(1020.0, 740.0)));
 }
 
-fn trade(controls: Res<Controls>, mut list: ResMut<List>, mut remark: ResMut<Remark>, mut play: ResMut<Play>, mut next: ResMut<NextState<Mode>>, mut sounds: Sounds) {
+fn trade(controls: Res<Controls>, list: Res<List>, mut remark: ResMut<Remark>, mut play: ResMut<Play>, mut next: ResMut<NextState<Mode>>, mut sounds: Sounds) {
     if controls.just_pressed(Control::Back) {
         sounds.play("ui_no");
         next.set(Mode::World);
         return;
     }
     let Some(row) = list.chosen() else { return };
-    let ware = play.wares()[row];
+    let Some(&ware) = play.wares().get(row) else { return };
     let done = play.trade(ware);
     sounds.play(if done { "coin" } else { "ui_no" });
     remark.0 = match (done, ware) {
@@ -66,11 +66,10 @@ fn trade(controls: Res<Controls>, mut list: ResMut<List>, mut remark: ResMut<Rem
         (_, Ware::Page(_)) => tr!("basil-page"),
         (_, Ware::Sell(_)) => tr!("basil-sell"),
     };
-    let count = play.wares().len();
-    list.resize(count);
 }
 
-fn show_wares(mut commands: Commands, ui: Ui, list: Res<List>, remark: Res<Remark>, play: Res<Play>, panel: Single<(Entity, Ref<Panel>)>) {
+fn show_wares(mut commands: Commands, ui: Ui, mut list: ResMut<List>, remark: Res<Remark>, play: Res<Play>, panel: Single<(Entity, Ref<Panel>)>) {
+    fit(&mut list, play.wares().len());
     if !(list.is_changed() || play.is_changed() || panel.1.is_added()) {
         return;
     }
@@ -158,7 +157,7 @@ fn open_board(mut commands: Commands, ui: Ui, play: Res<Play>, mut list: ResMut<
     commands.spawn((DespawnOnExit(Mode::Board), Panel, ui.window(880.0, 600.0)));
 }
 
-fn help(controls: Res<Controls>, mut list: ResMut<List>, mut play: ResMut<Play>, mut next: ResMut<NextState<Mode>>, mut sounds: Sounds) {
+fn help(controls: Res<Controls>, list: Res<List>, mut play: ResMut<Play>, mut next: ResMut<NextState<Mode>>, mut sounds: Sounds) {
     if controls.just_pressed(Control::Back) || play.board.is_empty() && controls.any_just_pressed(YES) {
         sounds.play("ui_no");
         next.set(Mode::World);
@@ -168,13 +167,13 @@ fn help(controls: Res<Controls>, mut list: ResMut<List>, mut play: ResMut<Play>,
     if play.fulfil(note) {
         sounds.play("quest");
         sounds.play("coin");
-        list.resize(play.board.len());
     } else {
         sounds.play("ui_no");
     }
 }
 
-fn show_notes(mut commands: Commands, ui: Ui, list: Res<List>, play: Res<Play>, panel: Single<(Entity, Ref<Panel>)>) {
+fn show_notes(mut commands: Commands, ui: Ui, mut list: ResMut<List>, play: Res<Play>, panel: Single<(Entity, Ref<Panel>)>) {
+    fit(&mut list, play.board.len());
     if !(list.is_changed() || play.is_changed() || panel.1.is_added()) {
         return;
     }
@@ -241,7 +240,7 @@ fn open_chest(mut commands: Commands, ui: Ui, play: Res<Play>, mut list: ResMut<
 }
 
 /// Takes one thing at a time along.
-fn fetch(controls: Res<Controls>, mut list: ResMut<List>, mut play: ResMut<Play>, mut pack: ResMut<Backpack>, mut next: ResMut<NextState<Mode>>, mut sounds: Sounds) {
+fn fetch(controls: Res<Controls>, list: Res<List>, mut play: ResMut<Play>, mut pack: ResMut<Backpack>, mut next: ResMut<NextState<Mode>>, mut sounds: Sounds) {
     let all = stored(&play);
     if controls.just_pressed(Control::Back) || all.is_empty() && controls.any_just_pressed(YES) {
         sounds.play("ui_no");
@@ -259,10 +258,10 @@ fn fetch(controls: Res<Controls>, mut list: ResMut<List>, mut play: ResMut<Play>
     } else {
         pack.stow(&mut play, what);
     }
-    list.resize(stored(&play).len());
 }
 
-fn show_chest(mut commands: Commands, ui: Ui, list: Res<List>, play: Res<Play>, panel: Single<(Entity, Ref<Panel>)>) {
+fn show_chest(mut commands: Commands, ui: Ui, mut list: ResMut<List>, play: Res<Play>, panel: Single<(Entity, Ref<Panel>)>) {
+    fit(&mut list, stored(&play).len());
     if !(list.is_changed() || play.is_changed() || panel.1.is_added()) {
         return;
     }

@@ -17,6 +17,7 @@ use crate::{
     light::Moment,
     sound::Sounds,
     talk::Typed,
+    together::{Happened, Happening, Party},
     ui::{CREAM, INK, SOFT, Ui},
     world::{GLOW_LAYER, Map, SpotKind, place},
 };
@@ -49,17 +50,24 @@ struct SkyLantern {
 pub fn plugin(app: &mut App) {
     app.add_systems(OnEnter(Mode::Story), open)
         .add_systems(Update, (turn, happen).chain().run_if(in_state(Mode::Story)))
-        .add_systems(Update, rise)
+        .add_systems(Update, (join, rise))
         .add_systems(OnExit(Mode::Story), close);
 }
 
-fn open(mut commands: Commands, ui: Ui, play: Res<Play>, map: Res<Map>, sheets: Res<Sheets>, mut moment: ResMut<Moment>, mut player: Single<&mut Player>) {
+/// Nobody misses the festival.
+fn join(mut happened: MessageReader<Happened>, mode: Res<State<Mode>>, mut next: ResMut<NextState<Mode>>) {
+    if happened.read().any(|Happened(_, what)| matches!(what, Happening::Festival)) && **mode != Mode::Story {
+        next.set(Mode::Story);
+    }
+}
+
+fn open(mut commands: Commands, ui: Ui, play: Res<Play>, party: Res<Party>, map: Res<Map>, sheets: Res<Sheets>, mut moment: ResMut<Moment>, mut player: Single<&mut Player>) {
     let festival = play.intro_seen;
     commands.insert_resource(Tale { festival, page: 0 });
     moment.0 = Some(DUSK);
     if festival {
         let middle = map.spot(SpotKind::Stones, 0).at();
-        player.at = middle + Vec2::Y * 10.0;
+        player.at = middle + Vec2::new([0.0, -16.0, 16.0, 32.0][party.seat() as usize], 10.0);
         for (i, villager) in VILLAGERS.iter().enumerate() {
             let angle = std::f32::consts::PI * (1.0 + i as f32 / (VILLAGERS.len() - 1) as f32);
             let at = middle + Vec2::from_angle(angle) * Vec2::new(40.0, 22.0) + Vec2::Y * 6.0;

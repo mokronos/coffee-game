@@ -1140,12 +1140,14 @@ def rows(grid, water, path, way, field):
 def furnish_home():
     prop("home_room", home.MIDDLE[0], home.MIDDLE[1] + home.PICTURE[1] // 2, frame=0, solid=False, flat=True)
     prop("round_rug", *home.RUG, frame=0, solid=False, flat=True)
-    prop("home_window", *home.WINDOW, "day", solid=False)
+    for at in home.WINDOWS:
+        prop("home_window", *at, "day", solid=False)
     for sheet, x, y, tag, _ in home.FURNITURE:
         prop(sheet, x, y, tag, None if tag else 0, solid=False)
-    prop("bed_cover", *home.FURNITURE[0][1:3], "asleep", solid=False, sort=home.FURNITURE[0][2] + 2)
-    for kind, (at, to) in home.SPOTS.items():
-        spot(kind, *at, to=to)
+    for x, y in home.BEDS:
+        prop("bed_cover", x, y, "asleep", solid=False, sort=y + 2)
+    for kind, i, at, to in home.SPOTS:
+        spot(kind, *at, i, to=to)
 
 
 def preview(img, grid, out, show_grid=False):

@@ -1,5 +1,5 @@
 //! A scripted player for checking the game without a person:
-//! `COFFEE_DEMO=<folder> COFFEE_PART=<tour|farm|wild|beans|cafe|bench|pots|boiled|iced|screens|world|craft|gadgets|story|paper|festival|areas|growth|belts|pack|forge|hard|touch|solid|solid_too|fire|water|rain|rough|mild|stash|labour|useful|saves|falls|melt|old|soak|speed> cargo dev` plays one part with real key presses,
+//! `COFFEE_DEMO=<folder> COFFEE_PART=<tour|farm|wild|beans|cafe|bench|pots|boiled|iced|screens|world|craft|gadgets|story|paper|festival|areas|growth|belts|pack|forge|hard|touch|solid|solid_too|fire|water|rain|rough|mild|stash|labour|useful|saves|falls|melt|host|friend|third|old|soak|speed> cargo dev` plays one part with real key presses,
 //! saves screenshots, reports text that reaches out of its box, logs frame rate and memory, and quits. Its save lives in the same folder, so use an empty one for each run.
 
 use std::collections::{HashSet, VecDeque};
@@ -49,6 +49,7 @@ use crate::{
 mod film;
 mod house;
 mod labour;
+mod party;
 mod solid;
 mod weather;
 
@@ -60,10 +61,13 @@ struct Script {
     steps: VecDeque<Step>,
     time: f32,
     total: f32,
+    /// No step takes longer than this unless something is broken.
+    limit: f32,
 }
 
-/// No step takes longer than this unless something is broken.
 const LIMIT_SECONDS: f32 = 22.0;
+/// Players also wait for each other.
+const PARTY_LIMIT_SECONDS: f32 = 60.0;
 
 /// What a script must see to play well: how far the hands are off the line, whether the hammer is above the nail, and how many nails are in.
 /// At the mill: how far the wheel is off its pace, whether leaves hang in the gate, and how many skins swim. At the roaster: the heat, whether the roast is medium, and the turns per minute.
@@ -117,17 +121,20 @@ pub fn plugin(app: &mut App) {
         "falls" => falls(),
         "house" => house::house(),
         "looks" => house::looks(),
+        "host" => party::host(),
+        "friend" => party::friend(),
+        "third" => party::third(),
         "old" => old(),
         "soak" => soak(),
         "speed" => speed(),
         _ => tour(),
     };
-    app.insert_resource(Script { steps: steps.into(), time: 0.0, total: 0.0 })
+    app.insert_resource(Script { steps: steps.into(), time: 0.0, total: 0.0, limit: if matches!(part.as_str(), "host" | "friend" | "third") { PARTY_LIMIT_SECONDS } else { LIMIT_SECONDS } })
         .insert_resource(Autopilot)
         .init_resource::<Eyes>()
         .insert_resource(Settings { text_speed: 3, ..default() })
         .add_plugins(FrameTimeDiagnosticsPlugin::default())
-        .add_systems(PreUpdate, run.after(controls::read).before(list::steer))
+        .add_systems(PreUpdate, run.after(controls::read).after(crate::typing::write).before(list::steer))
         .add_systems(Last, measure.run_if(not(resource_exists::<Frames>)));
     if scene.is_some() {
         app.add_plugins(film::plugin);
@@ -151,9 +158,9 @@ fn run(world: &mut World) {
         if step(world, time) {
             script.steps.pop_front();
             script.time = 0.0;
-        } else if script.time > LIMIT_SECONDS {
+        } else if script.time > script.limit {
             error!("demo stuck with {} steps left in {:?}", script.steps.len(), world.resource::<State<Mode>>().get());
-            world.write_message(AppExit::error());
+            script.steps = vec![shot("stuck"), wait(0.6)].into();
         }
     });
 }
@@ -378,25 +385,25 @@ fn falls() -> Vec<Step> {
 fn saves() -> Vec<Step> {
     use Control::*;
     let coins = |amount: u32| act(move |w| w.resource_mut::<Play>().coins = amount);
-    let title = || vec![tap(Back), until(Mode::Paused), wait(0.2), tap(Down), tap(Down), tap(Down), tap(Use), until(Mode::Title), wait(0.4)];
+    let title = || vec![tap(Back), until(Mode::Paused), wait(0.2), tap(Down), tap(Down), tap(Down), tap(Down), tap(Use), until(Mode::Title), wait(0.4)];
     let place = |slot: usize| act(move |w| {
         let current = w.resource::<crate::save::Saves>().current;
-        if current == slot { info!("demo check passed: slot {slot} is played") } else { error!("demo check FAILED: slot {slot} is played, not {current}") }
+        if current == Some(slot) { info!("demo check passed: slot {slot} is played") } else { error!("demo check FAILED: slot {slot} is played, not {current:?}") }
     });
     let mut steps = after_start(vec![wait(1.5), shot("saves_first"), tap(Journal), until(Mode::Notebook), wait(0.4), shot("saves_discoveries"), tap(Back), until(Mode::World), coins(77), wait(16.0), wait(15.0),
         check("it saves itself", |_| crate::save::load(0).is_some_and(|game| game.coins == 77)), coins(88), jump(SpotKind::Forge, 0), wait(0.3)]);
     steps.extend(title());
-    steps.extend([tap(Down), tap(Use)]);
+    steps.extend([tap(Down), tap(Down), tap(Use)]);
     steps.extend(begin());
     steps.extend([wait(0.6), shot("saves_second"), place(1), check("a new game starts from nothing", |p| p.coins < 77), see("a new game starts at home", |p| p.at.distance(Vec2::new(330.0, 660.0)) < 40.0)]);
     steps.extend(title());
-    steps.extend([tap(Down), tap(Down), tap(Use), wait(0.3), shot("saves_slots"), tap(Up), wait(0.1), tap(Use), until(Mode::World), wait(0.4), place(0), check("the first game is still there", |p| p.coins == 88), coins(99), wait(0.1)]);
+    steps.extend([tap(Down), tap(Down), tap(Down), tap(Use), wait(0.3), shot("saves_slots"), tap(Up), wait(0.1), tap(Use), until(Mode::World), wait(0.4), place(0), check("the first game is still there", |p| p.coins == 88), coins(99), wait(0.1)]);
     steps
 }
 
 fn story() -> Vec<Step> {
     use Control::*;
-    let mut steps = vec![until(Mode::Title), wait(1.5), shot("story_title"), tap(Down), tap(Use), wait(0.4), shot("story_settings"), tap(Back), wait(0.3), tap(Use)];
+    let mut steps = vec![until(Mode::Title), wait(1.5), shot("story_title"), tap(Down), tap(Down), tap(Use), wait(0.4), shot("story_settings"), tap(Back), wait(0.3), tap(Use)];
     steps.extend(thats_me());
     for name in ["story_1", "story_2", "story_3", "story_4", "story_5", "story_6"] {
         steps.extend([wait(1.0), shot(name), tap(Use)]);
@@ -1372,13 +1379,14 @@ fn iced() -> Vec<Step> {
 fn screens() -> Vec<Step> {
     use Control::*;
     let asked = || std::env::var("COFFEE_LANGUAGE").expect("demo.sh sets it");
-    let mut steps = vec![until(Mode::Title), wait(0.6), act(move |_| assert_eq!(coffee_text::spoken(), asked())), tap(Down), tap(Use), wait(0.2), shot("screens_settings"), tap(Down), wait(0.2), tap(Down), wait(0.2), tap(Down), wait(0.2), tap(Down), wait(0.2), tap(Right), wait(0.2), shot("screens_other_language"), act(move |_| assert_ne!(coffee_text::spoken(), asked())), tap(Left), wait(0.1), tap(Back), wait(0.1), tap(Down), tap(Down), tap(Use), wait(0.2), shot("screens_keys"), tap(Back), wait(0.2)];
+    let mut steps = vec![until(Mode::Title), wait(0.6), act(move |_| assert_eq!(coffee_text::spoken(), asked())), tap(Down), tap(Use), wait(0.3), shot("screens_together"), tap(Up), wait(0.05), tap(Up), wait(0.05), tap(Up), wait(0.05), tap(Use), wait(0.2), shot("screens_code"), party::letters(|| "abc".into()), wait(0.1), party::enter(), wait(0.2), shot("screens_no_code"), tap(Use), wait(0.1), party::letters(|| coffee_net::Code::generate().to_string()), wait(0.1), party::enter(), wait(0.4), shot("screens_way"), tap(Back), wait(0.2), tap(Back), wait(0.2), tap(Down), tap(Down), tap(Use), wait(0.2), shot("screens_settings"), tap(Down), wait(0.2), tap(Down), wait(0.2), tap(Down), wait(0.2), tap(Down), wait(0.2), tap(Right), wait(0.2), shot("screens_other_language"), act(move |_| assert_ne!(coffee_text::spoken(), asked())), tap(Left), wait(0.1), tap(Back), wait(0.1), tap(Down), tap(Down), tap(Down), tap(Use), wait(0.2), shot("screens_keys"), tap(Back), wait(0.2)];
     steps.extend(start());
     let mut also = |more: Vec<Step>| steps.extend(more);
     let down = |times: usize| (0..times).flat_map(|_| [tap(Down), wait(0.07)]).collect::<Vec<_>>();
     also(vec![
-        tap(Back), until(Mode::Paused), wait(0.2), tap(Down), tap(Down), tap(Use), wait(0.2), shot("screens_pause_keys"), tap(Back), wait(0.1), tap(Down), tap(Use), wait(0.2), shot("screens_pause_settings"), tap(Back), wait(0.1),
-        tap(Down), tap(Down), tap(Down), tap(Use), until(Mode::Title), wait(0.3), tap(Down), tap(Down), tap(Use), wait(0.2), shot("screens_slots"), tap(Remove), wait(0.2), shot("screens_put_away"), tap(Back), wait(0.1), tap(Back), wait(0.2), tap(Use), until(Mode::World),
+        tap(Back), until(Mode::Paused), wait(0.2), tap(Down), tap(Down), tap(Down), tap(Use), wait(0.2), shot("screens_pause_keys"), tap(Back), wait(0.1), tap(Down), tap(Down), tap(Use), wait(0.2), shot("screens_pause_settings"), tap(Back), wait(0.1),
+        tap(Down), tap(Use), wait(0.2), shot("screens_invite"), tap(Use), wait(0.2), shot("screens_invite_open"), tap(Use), wait(0.2), tap(Back), wait(0.1),
+        tap(Down), tap(Down), tap(Down), tap(Down), tap(Use), until(Mode::Title), wait(0.3), tap(Down), tap(Down), tap(Down), tap(Use), wait(0.2), shot("screens_slots"), tap(Remove), wait(0.2), shot("screens_put_away"), tap(Back), wait(0.1), tap(Back), wait(0.2), tap(Use), until(Mode::World),
         // The market while there is still everything to buy.
         act(|w| {
             let mut play = w.resource_mut::<Play>();

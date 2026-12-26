@@ -8,6 +8,8 @@ use bevy::{
 };
 use coffee_sim::rng::Rng;
 
+use crate::together::echo::{Echo, Echoes};
+
 /// Every file in `assets/sounds`, and how loud it sits among the others. The files themselves are all about equally loud.
 const SOUNDS: &[(&str, f32)] = &[
     ("step_grass", 0.34), ("step_stone", 0.62), ("step_wood", 0.43), ("step_dirt", 0.59), ("dash", 0.4), ("water_pour", 0.58),
@@ -99,13 +101,13 @@ pub struct Mood {
     pub ambience: Vec<(&'static str, f32)>,
 }
 
-/// Plays effects. It only holds `Commands`, so it fits into any system.
+/// Plays effects. It only holds `Commands`, so it fits into any system. What the player causes in the valley (`MINE`) is also heard by friends.
 #[derive(SystemParam)]
-pub struct Sounds<'w, 's> {
+pub struct Sounds<'w, 's, const MINE: bool = false> {
     commands: Commands<'w, 's>,
 }
 
-impl Sounds<'_, '_> {
+impl<const MINE: bool> Sounds<'_, '_, MINE> {
     pub fn play(&mut self, name: &str) {
         let steady = name.starts_with("ui_") || name.starts_with("star") || matches!(name, "wish" | "quest");
         self.start(name, 1.0, 1.0, if steady { 0.0 } else { 0.06 });
@@ -117,7 +119,12 @@ impl Sounds<'_, '_> {
 
     fn start(&mut self, name: &str, volume: f32, pitch: f32, spread: f32) {
         match SOUNDS.iter().find(|(known, _)| *known == name) {
-            Some(&(name, _)) => self.commands.queue(move |world: &mut World| strike(world, name, volume, pitch, spread)),
+            Some(&(name, _)) => self.commands.queue(move |world: &mut World| {
+                if MINE && !name.starts_with("ui_") {
+                    world.resource_mut::<Echoes>().push(Echo::Sound { name: name.into(), volume, pitch });
+                }
+                strike(world, name, volume, pitch, spread);
+            }),
             None => warn!("there is no sound called {name}"),
         }
     }

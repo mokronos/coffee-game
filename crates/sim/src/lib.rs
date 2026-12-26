@@ -30,6 +30,7 @@ pub mod recipes;
 pub mod river;
 pub mod rng;
 pub mod roast;
+pub mod share;
 pub mod skills;
 pub mod stash;
 pub mod story;

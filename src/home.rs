@@ -9,8 +9,9 @@ use crate::{
     player::{Facing, Focus, Player, STEP_IN},
     save::Opened,
     sound::Sounds,
+    together::{Mate, Party},
     ui::INK,
-    world::{Map, SpotKind},
+    world::{Map, SpotKind, nearness},
 };
 
 /// How close to the door somebody has to be for it to open, and how close to walk in.
@@ -47,13 +48,15 @@ fn spawn(mut commands: Commands) {
     commands.spawn((Curtain, whole, BackgroundColor(INK.with_alpha(0.0)), GlobalZIndex(8), Visibility::Hidden));
 }
 
-fn swing(time: Res<Time>, map: Res<Map>, mode: Res<State<Mode>>, player: Single<&Player>, door: Single<(&mut Door, &mut Sprite)>, mut sounds: Sounds) {
+fn swing(time: Res<Time>, map: Res<Map>, mode: Res<State<Mode>>, player: Single<&Player>, party: Res<Party>, door: Single<(&mut Door, &mut Sprite)>, mut sounds: Sounds) {
     let (mut door, mut sprite) = door.into_inner();
-    let near = player.at.distance(map.spot(SpotKind::Home, 0).stand()) < OPENS;
+    let step = map.spot(SpotKind::Home, 0).stand();
+    let near = party.mates.values().filter_map(Mate::at).chain([player.at]).any(|at| at.distance(step) < OPENS);
+    let heard = nearness(step, player.at, 200.0).sqrt();
     let before = door.0;
     door.0 = (door.0 + time.delta_secs() * if near { 5.0 } else { -3.5 }).clamp(0.0, 1.0);
     if (before == 0.0 && door.0 > 0.0 || before == 1.0 && door.0 < 1.0) && **mode == Mode::World {
-        sounds.play_at("door", 0.7, if near { 1.1 } else { 0.95 });
+        sounds.play_at("door", 0.7 * heard, if near { 1.1 } else { 0.95 });
     }
     let frame = (door.0 * DOOR_FRAMES).round() as usize;
     if let Some(atlas) = &mut sprite.texture_atlas
@@ -64,14 +67,15 @@ fn swing(time: Res<Time>, map: Res<Map>, mode: Res<State<Mode>>, player: Single<
 }
 
 /// The view from the window follows the hour.
-fn glance(play: Res<Play>, mut window: Single<&mut Animation, With<Window>>) {
-    window.play(match play.hour {
+fn glance(play: Res<Play>, mut windows: Query<&mut Animation, With<Window>>) {
+    let sky = match play.hour {
         h if h < 5.4 => "night",
         h if h < 7.5 => "dawn",
         h if h < 17.8 => "day",
         h if h < 20.4 => "dusk",
         _ => "night",
-    });
+    };
+    windows.iter_mut().for_each(|mut window| window.play(sky));
 }
 
 fn enter(mut commands: Commands, controls: Res<Controls>, map: Res<Map>, passage: Option<Res<Passage>>, mut player: Single<&mut Player>) {

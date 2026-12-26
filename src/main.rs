@@ -33,8 +33,10 @@ mod story;
 mod stream;
 mod talk;
 mod title;
+mod together;
 mod tools;
 mod touch;
+mod typing;
 mod ui;
 mod wardrobe;
 mod weather;
@@ -52,11 +54,13 @@ use bevy::{
 use coffee_text::tr;
 use coffee_sim::{game::Game, skills::Stat, story::Wish};
 
+use save::Opened;
 use talk::{Face, Talk};
+use together::{Happened, Happening, Party, governs, is_alive};
 
 pub const VIEW: Vec2 = Vec2::new(480.0, 270.0);
 
-/// What the player is doing. The valley stands still in every mode but `World`.
+/// What the player is doing. The valley stands still in every mode but `World`, unless a friend is out there.
 #[derive(States, Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Mode {
     #[default]
@@ -138,12 +142,14 @@ fn main() {
     .add_systems(PostStartup, |mut next: ResMut<NextState<Mode>>| next.set(Mode::Title))
     .add_systems(OnExit(Mode::Title), tidy_up)
     .add_systems(OnExit(Mode::Night), tidy_up)
-    .add_systems(Update, pass_time.run_if(in_state(Mode::World)))
+    .init_resource::<Dreams>()
+    .add_observer(|_: On<Opened>, mut dreams: ResMut<Dreams>| dreams.0.clear())
+    .add_systems(Update, pass_time.run_if(is_alive))
     .add_plugins((anim::plugin, ui::plugin, fx::plugin, world::plugin, player::plugin, interact::plugin, guests::plugin))
     .add_plugins((hud::plugin, menu::plugin, talk::plugin, sky::plugin, light::plugin, games::plugin, save::plugin))
     .add_plugins((controls::plugin, list::plugin, settings::plugin, sound::plugin, title::plugin, story::plugin, notebook::plugin, chart::plugin, decorate::plugin, skills::plugin, belts::plugin, tools::plugin, touch::plugin, prompt::plugin))
-    .add_plugins((matter::plugin, bag::plugin, stream::plugin, weather::plugin, discoveries::plugin, quiet::plugin, home::plugin, bedtime::plugin, wardrobe::plugin, mirror::plugin))
-    .add_systems(Update, fulfil.run_if(in_state(Mode::World)));
+    .add_plugins((matter::plugin, bag::plugin, stream::plugin, weather::plugin, discoveries::plugin, quiet::plugin, home::plugin, bedtime::plugin, wardrobe::plugin, mirror::plugin, together::plugin, typing::plugin))
+    .add_systems(Update, (come_true.run_if(governs), rejoice, fulfil.run_if(in_state(Mode::World))).chain());
     #[cfg(feature = "dev")]
     app.add_plugins(demo::plugin);
     app.run();
@@ -179,23 +185,43 @@ fn tidy_up() {
 /// Real seconds that a game hour lasts.
 pub const HOUR_SECONDS: f32 = 42.0;
 
-fn pass_time(time: Res<Time>, mut play: ResMut<Play>) {
-    let slow = 1.0 + play.stat(Stat::Slow);
-    play.pass(time.delta_secs() / HOUR_SECONDS / slow);
+fn pass_time(time: Res<Time>, mode: Res<State<Mode>>, party: Res<Party>, mut play: ResMut<Play>) {
+    let hours = time.delta_secs() / HOUR_SECONDS / (1.0 + play.stat(Stat::Slow));
+    let game = play.bypass_change_detection();
+    if party.is_visiting() { game.live(hours) } else { game.pass(hours) }
+    // Menus only need to know when something else happens than time.
+    if **mode == Mode::World {
+        play.set_changed();
+    }
 }
 
-/// Ticks off Alma's list and says so.
-fn fulfil(mut commands: Commands, mut play: ResMut<Play>, mut next: ResMut<NextState<Mode>>, mut sounds: sound::Sounds) {
+/// Wishes that came true and have not been told yet.
+#[derive(Resource, Default)]
+struct Dreams(Vec<Wish>);
+
+/// Ticks off Alma's list.
+fn come_true(mut play: ResMut<Play>, mut party: ResMut<Party>, mut dreams: ResMut<Dreams>) {
     if !Wish::ALL.into_iter().any(|w| !play.granted.contains(&w) && play.progress(w) >= w.goal()) {
         return;
     }
-    let Some(wish) = play.grant() else { return };
-    let count = play.granted.len();
+    if let Some(wish) = play.grant() {
+        dreams.0.push(wish);
+        party.tell(Happening::Wish(wish));
+    }
+}
+
+fn rejoice(mut happened: MessageReader<Happened>, mut dreams: ResMut<Dreams>) {
+    dreams.0.extend(happened.read().filter_map(|Happened(_, what)| if let Happening::Wish(wish) = what { Some(*wish) } else { None }));
+}
+
+fn fulfil(mut commands: Commands, mut play: ResMut<Play>, mut dreams: ResMut<Dreams>, mut next: ResMut<NextState<Mode>>, mut sounds: sound::Sounds) {
+    let Some(wish) = dreams.0.pop() else { return };
+    play.rejoice();
     sounds.play("wish");
     commands.insert_resource(Talk {
         face: Face::Thing("wish".into()),
         name: wish.name().into(),
-        role: tr!("wish-count", count = count, goal = Wish::ALL.len()),
+        role: tr!("wish-count", count = play.granted.len(), goal = Wish::ALL.len()),
         hearts: None,
         page: None,
         text: tr!("wish-granted", words = wish.granted()),

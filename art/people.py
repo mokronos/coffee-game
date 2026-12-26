@@ -422,6 +422,10 @@ def player():
                 _cup(frame, *((14, 26 + dip) if view == "down" else (20, 26 + dip)))
         out |= _both("carry", 16, frames) if view == "side" else {f"carry_{view}": (16, frames)}
     out["carry_idle"] = (5, [_cup(person(look, "down", bob=BREATH[f], nod=BREATH[(f - 1) % 8] - BREATH[f], arms=((2, 0), (-2, 0)), over=True), 14, 26 + BREATH[f]) for f in range(8)])
+    # with a friend: arms around each other, hands that meet, cups that clink
+    out |= _both("hug", 5, [person(look, "side", ((1, 0), (-1, 0)), BREATH[f], 1, 2, arms=((6, -2 + BREATH[f]), (5, -4)), bend=0.5) for f in range(8)])
+    out |= _both("five", 9, [person(look, "side", ((1.5, u), (-1.5, 0)), -u, 0, n, arms=((x, a), (-2, 0))) for x, a, u, n in ((0, -5, 0, 0), (3, -10, 1, 1), (6, -10, 2, 2), (6, -10, 2, 2), (5, -8, 0, 1), (3, -4, 0, 0), (1, -1, 0, 0))])
+    out |= _both("clink", 8, [_cup(person(look, "side", ((1, 0), (-1, 0)), 0, 0, n, arms=((x, a), (1, 0))), 16 + x, 26 + a) for x, a, n in ((4, -3, 0), (5, -5, 1), (6, -6, 1), (6, -6, 1), (5, -5, 1), (4, -5, 0), (3, -7, 0), (3, -7, 0))])
     return out
 
 

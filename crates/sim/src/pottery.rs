@@ -147,7 +147,7 @@ const FIRING_HOURS: f32 = 4.0;
 /// Wood that turns to charcoal at once when the kiln is shut tight.
 pub const COALING: u32 = 4;
 
-#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct Kiln {
     pub pots: Vec<Vessel>,
     pub hours_left: Option<f32>,

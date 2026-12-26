@@ -11,7 +11,7 @@ use crate::{
     rng::Rng,
 };
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 pub struct Coffee {
     pub drink: Drink,
     pub variety: Variety,
@@ -62,7 +62,7 @@ impl Coffee {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
 pub struct Taste {
     pub drink: Drink,
     /// What they switch to once you can make it.
@@ -77,7 +77,7 @@ pub struct Taste {
     pub generous: f32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Mood {
     Polite,
     Pleased,
@@ -219,7 +219,7 @@ pub const VILLAGERS: [Villager; 6] = [
     },
 ];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Temper {
     Chatty,
     Hurried,
@@ -229,9 +229,10 @@ pub enum Temper {
 }
 
 /// Someone passing through once.
-#[derive(Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Visitor {
-    pub name: &'static str,
+    /// One of `NAMES`.
+    named: usize,
     pub look: usize,
     pub temper: Temper,
     pub taste: Taste,
@@ -262,7 +263,11 @@ impl Visitor {
                 _ => 1.0,
             },
         };
-        Self { name: rng.choose(&NAMES), look: rng.index(LOOKS), temper, taste }
+        Self { named: rng.index(NAMES.len()), look: rng.index(LOOKS), temper, taste }
+    }
+
+    pub fn name(&self) -> &'static str {
+        NAMES[self.named % NAMES.len()]
     }
 
     pub fn order(&self) -> String {

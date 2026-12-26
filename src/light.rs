@@ -161,8 +161,9 @@ fn relief(assets: &AssetServer, name: &str) -> Handle<Image> {
 
 fn load(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>, wardrobe: Res<Wardrobe>) {
     let index: HashMap<String, (bool, f32)> = serde_json::from_str(include_str!("../assets/relief/index.json")).expect("the generated index is valid");
-    let reliefs = index.into_iter().map(|(name, (flat, foot))| (sheets.image(&name).id(), Relief { image: wardrobe.relief(&name).unwrap_or_else(|| relief(&assets, &name)), flat, foot }));
-    commands.insert_resource(Reliefs(reliefs.collect()));
+    let friends = wardrobe.of_friends().filter_map(|(name, picture, image)| index.get(name).map(|&(flat, foot)| (picture.id(), Relief { image, flat, foot })));
+    let reliefs = index.iter().map(|(name, &(flat, foot))| (sheets.image(name).id(), Relief { image: wardrobe.relief(name).unwrap_or_else(|| relief(&assets, name)), flat, foot }));
+    commands.insert_resource(Reliefs(friends.chain(reliefs).collect()));
 }
 
 fn spawn(

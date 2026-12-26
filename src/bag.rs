@@ -12,6 +12,7 @@ use coffee_sim::{
 
 use crate::{
     Eye, Mode, Play,
+    anim::Sheets,
     controls::{Control, Controls},
     fx::{Fx, Puff},
     games::scene::{Hands, at},
@@ -19,6 +20,7 @@ use crate::{
     matter::Airborne,
     player::Player,
     save::Opened,
+    together::{Happened, Happening, Mate, Party},
     tools::Tools,
     ui::{SHADE, SOFT, Ui, set_text},
     world::{GLOW_LAYER, Map, place},
@@ -88,9 +90,10 @@ struct Note;
 #[derive(Component)]
 struct NoteText;
 
-/// On its way from the ground into the pack.
+/// On its way from the ground into the pack of whoever sits there.
 #[derive(Component)]
 struct Flying {
+    to: u8,
     from: Vec2,
     t: f32,
 }
@@ -102,7 +105,7 @@ pub fn plugin(app: &mut App) {
             pack.unwanted.clear();
         })
         .add_systems(Update, (carry, gather, hands_in, throw, tumble).chain().run_if(in_state(Mode::World)))
-        .add_systems(Update, (fly_in, show, cloth))
+        .add_systems(Update, (watch, fly_in, show, cloth))
         .add_systems(OnExit(Mode::World), |mut pack: ResMut<Backpack>| {
             pack.bag.let_go();
             pack.lent = false;
@@ -143,6 +146,7 @@ fn gather(
     mut player: Single<&mut Player>,
     mut pack: ResMut<Backpack>,
     mut play: ResMut<Play>,
+    mut party: ResMut<Party>,
     mut fx: Fx,
 ) {
     pack.next -= time.delta_secs();
@@ -181,11 +185,24 @@ fn gather(
     play.get_used_to("PickUp");
     let pitch = 1.0 + 0.02 * play.pack.len().min(20) as f32;
     fx.sounds.play_at("pickup", 0.8, pitch);
-    let sprite = fx.sheets.tagged("pack_things", what.id());
-    fx.commands.spawn((Flying { from, t: 0.0 }, sprite, Transform::from_translation(place(from))));
+    lift_off(&mut fx.commands, &fx.sheets, party.seat(), what, from);
+    party.tell(Happening::Picked { what, from: from.into() });
 }
 
-fn fly_in(mut commands: Commands, time: Res<Time>, player: Single<&Player>, mut flying: Query<(Entity, &mut Flying, &mut Transform)>) {
+fn lift_off(commands: &mut Commands, sheets: &Sheets, to: u8, what: Material, from: Vec2) {
+    commands.spawn((Flying { to, from, t: 0.0 }, sheets.tagged("pack_things", what.id()), Transform::from_translation(place(from))));
+}
+
+/// Others pick things up as well.
+fn watch(mut commands: Commands, mut happened: MessageReader<Happened>, sheets: Res<Sheets>) {
+    for Happened(seat, happening) in happened.read() {
+        if let Happening::Picked { what, from } = happening {
+            lift_off(&mut commands, &sheets, *seat, *what, Vec2::from(*from));
+        }
+    }
+}
+
+fn fly_in(mut commands: Commands, time: Res<Time>, party: Res<Party>, player: Single<&Player>, mut flying: Query<(Entity, &mut Flying, &mut Transform)>) {
     for (entity, mut thing, mut transform) in &mut flying {
         thing.t += time.delta_secs() / FLIGHT;
         if thing.t >= 1.0 {
@@ -193,15 +210,16 @@ fn fly_in(mut commands: Commands, time: Res<Time>, player: Single<&Player>, mut 
             continue;
         }
         let t = thing.t;
-        let at = thing.from.lerp(player.at + Vec2::Y, t * t * (3.0 - 2.0 * t));
+        let to = party.mates.get(&thing.to).and_then(Mate::at).unwrap_or(player.at);
+        let at = thing.from.lerp(to + Vec2::Y, t * t * (3.0 - 2.0 * t));
         transform.translation = place(at) + Vec3::new(0.0, 16.0 * t + 60.0 * t * (1.0 - t), 1.0);
-        transform.rotation = Quat::from_rotation_z(t * 4.0 * (thing.from.x - player.at.x).signum());
+        transform.rotation = Quat::from_rotation_z(t * 4.0 * (thing.from.x - to.x).signum());
         transform.scale = Vec3::splat(1.0 - 0.45 * t * t);
     }
 }
 
 /// Lets something fly out of the pack or a pocket to a place in the valley.
-fn toss(pack: &mut Backpack, play: &mut Play, airborne: &mut Airborne, map: &Map, player: &Player, what: Material, aim: Vec2, fx: &mut Fx) {
+fn toss(pack: &mut Backpack, play: &mut Play, airborne: &mut Airborne, map: &Map, player: &Player, what: Material, aim: Vec2, party: &mut Party, fx: &mut Fx) {
     let way = (aim - player.at).clamp_length_max(FARTHEST);
     let free = |share: &f32| {
         let at = player.at + way * *share;
@@ -215,10 +233,11 @@ fn toss(pack: &mut Backpack, play: &mut Play, airborne: &mut Airborne, map: &Map
     }
     let id = pack.part_with(play, what, to);
     airborne.throw(id, player.at);
+    party.tell(Happening::Thrown { id, from: player.at.into() });
     fx.sounds.play_at("dash", 0.35, 1.5);
 }
 
-fn throw(controls: Res<Controls>, map: Res<Map>, player: Single<&Player>, mut pack: ResMut<Backpack>, mut play: ResMut<Play>, mut airborne: ResMut<Airborne>, mut fx: Fx) {
+fn throw(controls: Res<Controls>, map: Res<Map>, player: Single<&Player>, mut pack: ResMut<Backpack>, mut play: ResMut<Play>, mut airborne: ResMut<Airborne>, mut party: ResMut<Party>, mut fx: Fx) {
     if !controls.just_pressed(Control::Remove) || player.rest.is_some() || !pack.bag.holds(&play.pack) {
         return;
     }
@@ -235,12 +254,12 @@ fn throw(controls: Res<Controls>, map: Res<Map>, player: Single<&Player>, mut pa
     };
     pack.linger = LINGER;
     let aim = player.at + player.facing.vector() * THROW + player.velocity * 0.2;
-    toss(&mut pack, &mut play, &mut airborne, &map, &player, what, aim, &mut fx);
+    toss(&mut pack, &mut play, &mut airborne, &map, &player, what, aim, &mut party, &mut fx);
     play.get_used_to("Throw");
 }
 
 /// The mouse takes hold of things in the pack and lays them somewhere else, or throws them out.
-fn hands_in(hands: Hands, scroll: Res<AccumulatedMouseScroll>, map: Res<Map>, player: Single<&Player>, camera: Single<&Transform, With<Eye>>, mut pack: ResMut<Backpack>, mut play: ResMut<Play>, mut airborne: ResMut<Airborne>, mut fx: Fx) {
+fn hands_in(hands: Hands, scroll: Res<AccumulatedMouseScroll>, map: Res<Map>, player: Single<&Player>, camera: Single<&Transform, With<Eye>>, mut pack: ResMut<Backpack>, mut play: ResMut<Play>, mut airborne: ResMut<Airborne>, mut party: ResMut<Party>, mut fx: Fx) {
     let Some(pointer) = hands.pointer().filter(|_| pack.shown > 0.5 && pack.bag.holds(&play.pack)) else {
         pack.under_mouse = false;
         return;
@@ -271,7 +290,7 @@ fn hands_in(hands: Hands, scroll: Res<AccumulatedMouseScroll>, map: Res<Map>, pl
     play.pack = pack.bag.contents();
     let seen = pointer - crate::VIEW / 2.0;
     let aim = Vec2::new(camera.translation.x, -camera.translation.y) + seen;
-    toss(&mut pack, &mut play, &mut airborne, &map, &player, what, aim, &mut fx);
+    toss(&mut pack, &mut play, &mut airborne, &map, &player, what, aim, &mut party, &mut fx);
 }
 
 /// The things in there feel every step.

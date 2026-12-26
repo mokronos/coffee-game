@@ -9,9 +9,10 @@ use coffee_sim::{pastimes::Thing, weather::Sky};
 use crate::{
     Eye, Mode, Play, VIEW,
     anim::Sheets,
-    fx::{Dice, Fading, Fx, Puff},
+    fx::{Dice, Fading, Fx, Puff, Scenery},
     light::Moment,
     player::Player,
+    together::{Party, is_alive},
     world::{FLOOR, GLOW_LAYER, Map, SpotKind, place},
 };
 
@@ -136,7 +137,7 @@ pub fn plugin(app: &mut App) {
         .add_systems(PreUpdate, look)
         .add_systems(PostStartup, spawn)
         .add_systems(Update, (drift, veil, blow, soak, arch))
-        .add_systems(Update, (splash, thunder, stars, reach).run_if(in_state(Mode::World)));
+        .add_systems(Update, ((splash, thunder, stars).run_if(is_alive), reach.run_if(in_state(Mode::World))));
 }
 
 fn blows(wind: f32) -> f32 {
@@ -284,7 +285,7 @@ fn soak(air: Res<Air>, mode: Res<State<Mode>>, player: Single<&Player>, mut pudd
     }
 }
 
-fn splash(time: Res<Time>, map: Res<Map>, air: Res<Air>, camera: Single<&Transform, With<Eye>>, mut owed: Local<f32>, mut fx: Fx) {
+fn splash(time: Res<Time>, map: Res<Map>, air: Res<Air>, camera: Single<&Transform, With<Eye>>, mut owed: Local<f32>, mut fx: Scenery) {
     *owed += air.sky.rain * SPLASHES * time.delta_secs();
     while *owed > 1.0 {
         *owed -= 1.0;
@@ -298,7 +299,7 @@ fn splash(time: Res<Time>, map: Res<Map>, air: Res<Air>, camera: Single<&Transfo
 }
 
 /// First the light, then the sound. Close ones hit a tree.
-fn thunder(time: Res<Time>, map: Res<Map>, player: Single<&Player>, mut air: ResMut<Air>, mut storm: ResMut<Storm>, mut play: ResMut<Play>, mut fx: Fx) {
+fn thunder(time: Res<Time>, map: Res<Map>, player: Single<&Player>, mut air: ResMut<Air>, mut storm: ResMut<Storm>, party: Res<Party>, mut play: ResMut<Play>, mut fx: Scenery) {
     let dt = time.delta_secs();
     storm.since += dt;
     let again = storm.since - 0.13;
@@ -345,16 +346,16 @@ fn thunder(time: Res<Time>, map: Res<Map>, player: Single<&Player>, mut air: Res
     if storm.day != play.day {
         (storm.day, storm.branches) = (play.day, 0);
     }
-    if storm.branches < BRANCHES {
+    if storm.branches < BRANCHES && !party.is_visiting() {
         storm.branches += 1;
         play.strike((at + Vec2::new(12.0, 9.0)).into());
     }
 }
 
 /// A crooked line from above the picture down to a place in it, with a few twigs.
-fn bolt(fx: &mut Fx, end: Vec2) {
+fn bolt(fx: &mut Scenery, end: Vec2) {
     let mut at = end;
-    let stroke = |fx: &mut Fx, from: Vec2, to: Vec2, width: f32, fade: f32| {
+    let stroke = |fx: &mut Scenery, from: Vec2, to: Vec2, width: f32, fade: f32| {
         let way = to - from;
         let transform = Transform::from_translation(((from + to) / 2.0).extend(GLOW_LAYER + 5.0)).with_rotation(Quat::from_rotation_z(way.to_angle()));
         fx.commands.spawn((Sprite::from_color(BOLT, Vec2::new(way.length() + 1.0, width)), transform, Fading(fade)));
@@ -406,10 +407,11 @@ fn stars(
     air: Res<Air>,
     camera: Single<&Transform, (With<Eye>, Without<Star>)>,
     player: Single<&Player>,
+    party: Res<Party>,
     mut play: ResMut<Play>,
     mut falling: Query<(Entity, &mut Star, &mut Transform)>,
     mut next: Local<f32>,
-    mut fx: Fx,
+    mut fx: Scenery,
 ) {
     let dt = time.delta_secs();
     for (entity, mut star, mut transform) in &mut falling {
@@ -438,7 +440,7 @@ fn stars(
         return;
     }
     *next = fx.dice.0.range(1.2, 5.0);
-    let landing = play.awaits_meteor().then(|| {
+    let landing = (play.awaits_meteor() && !party.is_visiting()).then(|| {
         let around = Vec2::from_angle(fx.dice.0.range(0.0, TAU)) * fx.dice.0.range(60.0, 105.0);
         player.at + around
     });

@@ -8,7 +8,7 @@ use coffee_sim::skills::Which;
 use crate::{
     Eye, Mode, Play,
     decorate::is_at_home,
-    fx::Fx,
+    fx::Scenery,
     hud::Hud,
     player::Player,
     save::Opened,
@@ -136,7 +136,7 @@ fn build(mut commands: Commands, ui: Ui) {
 }
 
 /// Notices that a tree has reached another level.
-fn grow(play: Res<Play>, mut levels: ResMut<Levels>, mut fx: Fx) {
+fn grow(play: Res<Play>, mut levels: ResMut<Levels>, mut fx: Scenery) {
     let now: Vec<u32> = Which::all().map(|w| play.skills.level(w).level).collect();
     let before = levels.0.replace(now.clone()).unwrap_or(now.clone());
     for (which, _) in Which::all().zip(before.iter().zip(&now)).filter(|(_, (before, now))| now > before) {

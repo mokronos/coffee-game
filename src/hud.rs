@@ -11,7 +11,7 @@ use crate::{
     games::CLOSE,
     player::Player,
     settings::Settings,
-    ui::{CREAM, GOLD, SHADE, Ui, bean_icon, roast_icon, seed_icon, set_text},
+    ui::{CREAM, GOLD, SHADE, SOFT, Ui, bean_icon, roast_icon, seed_icon, set_text},
     weather::Air,
     world::{Map, SpotKind},
 };
@@ -54,6 +54,8 @@ pub fn plugin(app: &mut App) {
 
 fn build(mut commands: Commands, ui: Ui) {
     let corner = |node: Node| Node { position_type: PositionType::Absolute, align_items: AlignItems::Center, column_gap: px(10), padding: UiRect::axes(px(26), px(16)), ..node };
+    let edge = Node { position_type: PositionType::Absolute, bottom: px(2), left: px(4), ..default() };
+    commands.spawn((ui.text(concat!("v", env!("CARGO_PKG_VERSION")), 16.0, SOFT.with_alpha(0.45)), edge, GlobalZIndex(30)));
     commands.spawn((Hud, ui.frame(false), corner(Node { top: px(14), left: px(14), ..default() }))).with_children(|panel| {
         panel.spawn((ClockIcon, ui.icon("sun", 2.0)));
         panel.spawn((Clock, ui.text("", 32.0, CREAM)));

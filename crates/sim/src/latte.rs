@@ -31,7 +31,7 @@ const EDGE_TENSION: f32 = 4.0;
 const DRAWING_FOAM: (f32, f32) = (0.15, 0.45);
 
 /// Cup coordinates run from -1 to 1, y pointing down the screen.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, PartialEq)]
 pub struct Pour {
     pub x: f32,
     pub y: f32,

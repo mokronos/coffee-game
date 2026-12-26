@@ -47,6 +47,13 @@ impl List {
     }
 }
 
+/// Friends take things out of a list while somebody looks at it.
+pub fn fit(list: &mut ResMut<List>, len: usize) {
+    if list.len != len {
+        list.resize(len);
+    }
+}
+
 pub fn plugin(app: &mut App) {
     app.init_resource::<List>().add_systems(PreUpdate, steer.after(controls::read)).add_systems(PostUpdate, highlight);
 }

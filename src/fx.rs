@@ -7,16 +7,18 @@ use bevy::{
     text::{TextBounds, TextLayoutInfo},
 };
 use coffee_sim::rng::Rng;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     anim::Sheets,
     quiet::News,
     sound::Sounds,
+    together::echo::{Echo, Echoes},
     ui::{GOLD, INK, PixelFont},
     world::{BUBBLE_LAYER, FLOOR, place},
 };
 
-#[derive(Clone, Copy)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
 pub enum Puff {
     Dust,
     Water,
@@ -94,8 +96,9 @@ pub struct FxLayer(pub f32);
 #[derive(Resource)]
 pub struct Dice(pub Rng);
 
+/// Whatever the player causes (`MINE`) is also shown to friends who play along.
 #[derive(SystemParam)]
-pub struct Fx<'w, 's> {
+pub struct Fx<'w, 's, const MINE: bool = true> {
     pub commands: Commands<'w, 's>,
     pub sheets: Res<'w, Sheets>,
     font: Res<'w, PixelFont>,
@@ -103,8 +106,12 @@ pub struct Fx<'w, 's> {
     pub shake: ResMut<'w, Shake>,
     pub news: ResMut<'w, News>,
     layer: Res<'w, FxLayer>,
-    pub sounds: Sounds<'w, 's>,
+    echoes: ResMut<'w, Echoes>,
+    pub sounds: Sounds<'w, 's, MINE>,
 }
+
+/// For what the valley does by itself. Everybody sees their own.
+pub type Scenery<'w, 's> = Fx<'w, 's, false>;
 
 pub fn plugin(app: &mut App) {
     app.init_resource::<Shake>()
@@ -113,7 +120,18 @@ pub fn plugin(app: &mut App) {
         .add_systems(Update, (fly, float, make_room, fit_paper, fade, pass, squash).chain());
 }
 
-impl Fx<'_, '_> {
+impl<const MINE: bool> Fx<'_, '_, MINE> {
+    /// The valley goes on behind a close-up.
+    fn layer(&self) -> f32 {
+        if MINE { self.layer.0 } else { 0.0 }
+    }
+
+    fn echo(&mut self, echo: Echo) {
+        if MINE {
+            self.echoes.push(echo);
+        }
+    }
+
     pub fn puff(&mut self, kind: Puff, at: Vec2, height: f32, count: usize) {
         let (colors, size, speed, rise, gravity, life): (&[u32], f32, f32, f32, f32, f32) = match kind {
             Puff::Dust => (&[0xefcf9f, 0xe0b782, 0xcf9d68], 3.0, 26.0, 22.0, 40.0, 0.45),
@@ -133,6 +151,8 @@ impl Fx<'_, '_> {
             Puff::Sweat => (&[0x8fd0e6, 0xe6f8fb], 1.0, 26.0, 40.0, 190.0, 0.5),
             Puff::Ember => (&[0xf58a25, 0xffd34d, 0xd9431f], 2.0, 20.0, 60.0, 40.0, 0.7),
         };
+        self.echo(Echo::Puff { kind, at: at.into(), height, count: count.min(255) as u8 });
+        let layer = self.layer();
         let dice = &mut self.dice.0;
         for _ in 0..count {
             let angle = Vec2::from_angle(dice.range(0.0, std::f32::consts::TAU)) * Vec2::new(1.0, 0.55);
@@ -146,7 +166,7 @@ impl Fx<'_, '_> {
                 gravity,
                 life: life * dice.range(0.6, 1.1),
                 age: 0.0,
-                layer: self.layer.0,
+                layer,
             };
             let transform = Transform::from_translation(place(particle.at) + Vec3::new(0.0, height, particle.layer));
             self.commands.spawn((Sprite::from_color(color, Vec2::splat(size)), transform, particle));
@@ -155,6 +175,7 @@ impl Fx<'_, '_> {
 
     /// Waves on water, or the small splash of a raindrop.
     pub fn ring(&mut self, at: Vec2, tag: &'static str) {
+        self.echo(Echo::Ring { at: at.into() });
         let transform = Transform::from_xyz(at.x, -at.y - 8.0, FLOOR + 0.1);
         self.commands.spawn((self.sheets.looping("splash_ring", tag), transform, Passing(RING)));
     }
@@ -200,6 +221,7 @@ impl Fx<'_, '_> {
     }
 
     pub fn icon(&mut self, at: Vec2, icon: &str) {
+        self.echo(Echo::Icon { at: at.into(), icon: icon.into() });
         let sprite = self.sheets.tagged("icons", icon);
         self.lift(at, sprite);
     }
@@ -211,7 +233,7 @@ impl Fx<'_, '_> {
     }
 
     fn above(&self, at: Vec2, height: f32) -> Transform {
-        let layer = if self.layer.0 > 0.0 { self.layer.0 + 60.0 } else { BUBBLE_LAYER };
+        let layer = if self.layer() > 0.0 { self.layer() + 60.0 } else { BUBBLE_LAYER };
         Transform::from_translation(place(at) + Vec3::new(0.0, height, layer))
     }
 

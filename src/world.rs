@@ -325,7 +325,7 @@ const CURRENT: f32 = 40.0;
 /// Around the floor of the cottage, how high its back wall is, and how close the camera is.
 const ROOM: f32 = 60.0;
 const WALLPAPER: f32 = 52.0;
-const ROOM_ZOOM: f32 = 0.75;
+const ROOM_ZOOM: f32 = 0.8;
 const COLOR_TAGS: [&str; decor::COLORS] = ["red", "teal", "blue", "gold"];
 
 /// Stands something on the map; what is further south is drawn in front.
@@ -395,8 +395,8 @@ fn build(mut commands: Commands, assets: Res<AssetServer>, sheets: Res<Sheets>) 
             "timber" | "ironbark" | "moonwood" => _ = entity.insert((Shows::Timber(next(7)), Canopy { at, size: sheets.size(prop.sheet) })),
             "cottage_door" => _ = entity.insert(home::Door::default()),
             "home_window" => _ = entity.insert(home::Window),
-            "water_bed" => _ = entity.insert(Bed),
-            "bed_cover" => _ = entity.insert((Cover, Visibility::Hidden)),
+            "water_bed" => _ = entity.insert(Bed(at)),
+            "bed_cover" => _ = entity.insert((Cover(at), Visibility::Hidden)),
             "magic_mirror" => _ = entity.insert(Shows::Owned(Upgrade::Mirror)),
             "light_shaft" => _ = entity.insert(Shows::Sunbeam),
             "crate" => _ = entity.insert(Shows::Crate(at.as_ivec2(), prop.frame.unwrap_or(1))),
@@ -602,7 +602,7 @@ fn show_state(
 
 /// The rake beetle walks up and down along the beds.
 fn crawl(time: Res<Time>, mode: Res<State<Mode>>, play: Res<Play>, map: Res<Map>, mut beetles: Query<(&Shows, &mut Transform, &mut Sprite)>) {
-    if **mode != Mode::World || !play.has(Upgrade::AutoRake) {
+    if mode.hides_valley() || !play.has(Upgrade::AutoRake) {
         return;
     }
     let (first, last) = (map.spot(SpotKind::Bed, 0).at(), map.spot(SpotKind::Bed, play.beds.len() - 1).at());

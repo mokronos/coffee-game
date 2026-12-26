@@ -24,6 +24,7 @@ use crate::{
     recipes::{Drink, RECIPES, Recipe, Source},
     brew::{Charge, Cup, Extra},
     rng::Rng,
+    share::Companion,
     skills::{Growth, Perk, Skill, Stat, Which},
     stash::{Cask, Emptied},
     story::Wish,
@@ -132,7 +133,7 @@ pub enum Ware {
     Sell(usize),
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq)]
 pub struct Today {
     pub cups: u32,
     pub earned: u32,
@@ -140,7 +141,7 @@ pub struct Today {
 }
 
 /// Counted over the whole game.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq)]
 pub struct Record {
     pub cups: u32,
     pub best_art: u8,
@@ -149,7 +150,7 @@ pub struct Record {
 }
 
 /// The best cup of one kind, as your own note next to the recipe.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 pub struct Best {
     pub score: f32,
     pub cup: Cup,
@@ -177,7 +178,7 @@ pub struct Game {
     pub cup: Option<Coffee>,
     pub today: Today,
     pub rng: Rng,
-    helper_hours: f32,
+    pub(crate) helper_hours: f32,
     #[serde(default)]
     pub(crate) materials: BTreeMap<Material, u32>,
     /// Forged tools and parts of machines.
@@ -192,7 +193,7 @@ pub struct Game {
     pub loose: Vec<Loose>,
     /// Places where something was picked up today.
     #[serde(default)]
-    gathered: BTreeSet<usize>,
+    pub(crate) gathered: BTreeSet<usize>,
     #[serde(default)]
     pub kiln: Kiln,
     #[serde(default)]
@@ -216,26 +217,26 @@ pub struct Game {
     pub(crate) gifts: BTreeSet<String>,
     /// Things that have been explained once.
     #[serde(default)]
-    known: BTreeSet<String>,
+    pub(crate) known: BTreeSet<String>,
     #[serde(default)]
     pub intro_seen: bool,
     #[serde(default)]
     pub festival_seen: bool,
     /// Recipe pages that have turned up, and how many pieces of each.
     #[serde(default = "first_pages")]
-    pages: BTreeMap<Drink, u8>,
+    pub(crate) pages: BTreeMap<Drink, u8>,
     #[serde(default)]
     pub made: BTreeMap<Drink, Best>,
     /// Hiding places that have been looked into.
     #[serde(default)]
-    searched: BTreeSet<usize>,
+    pub(crate) searched: BTreeSet<usize>,
     #[serde(default)]
     pub skills: Growth,
     /// Nights until felled trees have grown back.
     #[serde(default)]
-    stumps: BTreeMap<usize, u8>,
+    pub(crate) stumps: BTreeMap<usize, u8>,
     #[serde(default)]
-    rubble: BTreeMap<usize, u8>,
+    pub(crate) rubble: BTreeMap<usize, u8>,
     #[serde(default)]
     pub belts: Vec<Belt>,
     /// Been in the hot spring today, which clears the head.
@@ -276,6 +277,9 @@ pub struct Game {
     pub(crate) pulled: Vec<(i32, i32)>,
     #[serde(default)]
     pub look: Look,
+    /// Everybody who has ever played along here, by the key of their computer.
+    #[serde(default)]
+    pub companions: BTreeMap<String, Companion>,
 }
 
 impl Game {
@@ -341,6 +345,7 @@ impl Game {
             boons: Vec::new(),
             pulled: Vec::new(),
             look: Look::default(),
+            companions: BTreeMap::new(),
         }
     }
 
@@ -360,16 +365,21 @@ impl Game {
             self.dry(hours);
         }
         self.kiln.pass(hours);
-        self.wear_off(hours);
         self.burn_fires(hours);
-        if let Some(cup) = &mut self.cup {
-            cup.cool(hours);
-        }
         if self.rain() > 0.3 {
             self.plots.iter_mut().for_each(|p| p.watered = true);
         }
-        self.look_up();
+        self.live(hours);
         self.work(hours);
+    }
+
+    /// What time does to one player and not to the valley.
+    pub fn live(&mut self, hours: f32) {
+        self.wear_off(hours);
+        if let Some(cup) = &mut self.cup {
+            cup.cool(hours);
+        }
+        self.look_up();
     }
 
     /// Everything that machines do by themselves.
@@ -580,17 +590,29 @@ impl Game {
     }
 
     pub fn sleep(&mut self) {
+        self.wake();
+        self.night();
+    }
+
+    /// What a night does to one player.
+    pub fn wake(&mut self) {
+        self.skills.live(12.0);
+        self.bathed = false;
+        self.cup = None;
+        self.boons.clear();
+        self.bather.wake();
+    }
+
+    /// What it does to the valley.
+    pub fn night(&mut self) {
         let wake_up = if self.knows_how(Perk::NightOwl) { 9.0 } else { WAKE_UP };
         self.kiln.pass(MIDNIGHT - self.hour + wake_up);
         if self.knows_how(Perk::NightShift) {
             self.work(4.0);
         }
-        self.skills.live(12.0);
-        self.bathed = false;
         self.day += 1;
         self.hour = wake_up;
         self.open = false;
-        self.cup = None;
         self.today = Today::default();
         self.grow();
         self.tend_fires();
@@ -607,8 +629,6 @@ impl Game {
         }
         self.gathered.clear();
         self.touched.clear();
-        self.boons.clear();
-        self.bather.wake();
         self.visited.clear();
         if self.board.len() < BOARD {
             let new: Vec<usize> = (0..ERRANDS.len()).filter(|i| self.board.iter().all(|&j| ERRANDS[j].who != ERRANDS[*i].who)).collect();
@@ -743,7 +763,8 @@ impl Game {
     }
 
     pub fn can_fulfil(&self, note: usize) -> bool {
-        match ERRANDS[self.board[note]].want {
+        let Some(&errand) = self.board.get(note) else { return false };
+        match ERRANDS[errand].want {
             Want::Material(material, amount) => self.materials(material) >= amount,
             Want::Roasted(variety, level, amount) => self.pantry.stacks(|f| f == Form::Roasted(level)).iter().any(|b| b.variety == variety && b.amount >= amount),
             Want::Vessel(glaze) => self.spare_vessel(glaze).is_some(),
@@ -809,8 +830,12 @@ impl Game {
     pub fn grant(&mut self) -> Option<Wish> {
         let wish = Wish::ALL.into_iter().find(|w| !self.granted.contains(w) && self.progress(*w) >= w.goal())?;
         self.granted.insert(wish);
-        self.skills.live(80.0);
         Some(wish)
+    }
+
+    /// What everybody learns from a wish that has come true.
+    pub fn rejoice(&mut self) {
+        self.skills.live(80.0);
     }
 
     pub fn can_light_lanterns(&self) -> bool {
@@ -857,12 +882,15 @@ impl Game {
 
     /// Red cherries with their quality, and green ones, which are something else.
     pub fn harvest(&mut self, plot: usize, (red, quality): (u32, f32), green: u32) {
-        let Some(bush) = self.plots[plot].bush else { return };
+        let Some(bush) = self.plots[plot].bush.filter(|_| self.plots[plot].is_ripe()) else { return };
         self.plots[plot].harvested();
         self.store(bush.variety, (red, quality), green);
     }
 
     pub fn harvest_wild(&mut self, bush: usize, red: (u32, f32), green: u32) {
+        if self.wild[bush] > 0 {
+            return;
+        }
         self.wild[bush] = WILD_DAYS;
         self.store(Variety::Cloud, red, green);
     }
@@ -1159,7 +1187,7 @@ impl Game {
             Ware::Material(material) => if material == Material::Wood { 4 } else { 5 },
             Ware::Upgrade(upgrade) => upgrade.price(),
             Ware::Page(drink) => drink.recipe().map_or(0, |r| if let Source::Market(price) = r.source { price } else { 0 }),
-            Ware::Sell(i) => self.cupboard[i].price(),
+            Ware::Sell(i) => self.cupboard.get(i).map_or(0, Vessel::price),
         }
     }
 

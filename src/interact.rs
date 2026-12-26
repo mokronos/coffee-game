@@ -27,6 +27,7 @@ use crate::{
     player::{Facing, Player, Rest},
     save::Opened,
     talk::{Face, Talk},
+    together::{Happening, Party, joys::{self, Joy, Joys}},
     tools::{Tools, wanted},
     touch,
     sky::Critter,
@@ -91,6 +92,10 @@ pub enum Action {
     Mend,
     /// The cup in your own hands.
     Drink,
+    /// The same for the friend at this seat.
+    Hand(u8),
+    /// Something nice with the friend at this seat.
+    Joy(u8, Joy),
     /// Something in the valley, just for fun.
     Touch(usize, Thing),
     /// A crate or a sack with something in it.
@@ -139,6 +144,7 @@ impl Action {
             Self::Rake(_) => 0.6,
             Self::Gather(..) | Self::Search(_) | Self::Unload | Self::Stroke(_) | Self::Open(_) | Self::Leave(_) | Self::Cask(_) | Self::Uncask(_) => 0.44,
             Self::Feed(_) | Self::Tend(_) => 0.4,
+            Self::Hand(_) => 0.3,
             Self::LightKiln | Self::OpenKiln | Self::MakeCharcoal | Self::Stamp(_) => 0.3,
             Self::Mend | Self::Pull(_) => 0.6,
             _ => 0.0,
@@ -281,6 +287,8 @@ fn offer(
     guests: Query<(Entity, &Guest)>,
     critters: Query<(Entity, &Critter)>,
     rolling: Res<Rolling>,
+    party: Res<Party>,
+    joys: Res<Joys>,
     mut seed: ResMut<Seed>,
     mut offer: ResMut<Offer>,
 ) {
@@ -289,6 +297,10 @@ fn offer(
         if let Some(next) = (1..=3).map(|k| Variety::ALL[(from + k) % 3]).find(|&v| play.seeds(v) > 0) {
             seed.0 = next;
         }
+    }
+    if joys.is_on() {
+        *offer = Offer::default();
+        return;
     }
     let ahead = player.at + [Vec2::Y, Vec2::NEG_Y, Vec2::NEG_X, Vec2::X][player.facing as usize] * 6.0;
     let mut best = REACH;
@@ -347,6 +359,14 @@ fn offer(
         }
     }
     if offer.action.is_none()
+        && play.cup.is_some()
+        && let Some((seat, mate, at)) = joys::friend(&party, player.at, |_| true)
+    {
+        let name = mate.name.as_str();
+        let (action, label) = if mate.carries() { (Action::Joy(seat, Joy::Clink), tr!("verb-clink", name = name)) } else { (Action::Hand(seat), tr!("verb-hand", name = name)) };
+        *offer = Offer { action: Some(action), label, at, height: 62.0, ..default() };
+    }
+    if offer.action.is_none()
         && let Some(loose) = pick_up()
     {
         *offer = loose;
@@ -366,6 +386,11 @@ fn offer(
         && let Some(quiet) = touch::offer(&map, &play, &player, ahead, &guests, &critters)
     {
         *offer = quiet;
+    }
+    if offer.action.is_none()
+        && let Some((seat, mate, at)) = joys::friend(&party, player.at, |_| true)
+    {
+        *offer = Offer { action: Some(Action::Joy(seat, Joy::Hug)), label: tr!("verb-hug", name = mate.name.as_str()), at, height: 62.0, quiet: true, hint: None };
     }
 }
 
@@ -404,6 +429,7 @@ fn finish(
     things: Query<(Entity, &Shows)>,
     mut critters: Query<&mut Critter>,
     map: Res<Map>,
+    (mut party, mut joys): (ResMut<Party>, ResMut<Joys>),
     mut fx: Fx,
 ) {
     let Some((action, at, left)) = &mut swing.0 else { return };
@@ -490,7 +516,7 @@ fn finish(
         Action::Brew => next.set(Mode::Bench),
         Action::Market => next.set(Mode::Market),
         Action::Sleep => next.set(Mode::Night),
-        Action::Bounce => jump_in(&mut fx.commands, &map, &mut player),
+        Action::Bounce => jump_in(&mut fx.commands, &map, &party, &mut player),
         Action::Mirror => next.set(Mode::Mirror),
         Action::Gather(i, item) => {
             let amount = play.gather(i, item);
@@ -553,7 +579,10 @@ fn finish(
             player.settle(at + Vec2::Y, Rest { pose: "sit", height: 5.0, flies: true });
         }
         Action::Rise => player.stand_up(),
-        Action::Touch(i, Thing::Lantern) => fx.commands.run_system_cached_with(touch::light, (i, at)),
+        Action::Touch(i, Thing::Lantern) => {
+            fx.commands.run_system_cached_with(touch::light, (i, at));
+            party.tell(Happening::Lantern(i));
+        }
         Action::Touch(i, _) => touch::touch(&mut fx, &mut play, &map, &mut player, i, at),
         Action::Open(i) => {
             if let Some(talk) = touch::open(&mut fx, &mut play, &map, i) {
@@ -616,9 +645,20 @@ fn finish(
             }
         },
         Action::Drink => touch::drink(&mut fx, &mut play, &mut player),
+        Action::Hand(seat) => {
+            if let Some(cup) = play.cup.take() {
+                fx.sounds.play("cup_down");
+                fx.icon(at, "heart");
+                party.tell(Happening::Hand(seat, cup));
+            }
+        }
+        Action::Joy(seat, joy) => joys.want(seat, joy),
         Action::PickUp(_) => {}
         Action::Dive => touch::dive(&mut fx, &mut player),
-        Action::Lanterns => next.set(Mode::Story),
+        Action::Lanterns => {
+            party.tell(Happening::Festival);
+            next.set(Mode::Story);
+        }
         Action::Fell(_) | Action::OpenRock(_) => {}
         Action::Bathe => {
             if play.bathe() {

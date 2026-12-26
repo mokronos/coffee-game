@@ -203,7 +203,7 @@ pub fn sky(day: u32, hour: f32) -> Sky {
 }
 
 /// The days on which special things were given away, so that they are given only once.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq)]
 pub struct Omens {
     #[serde(default)]
     meteor: u32,

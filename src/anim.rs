@@ -55,6 +55,10 @@ impl Animation {
         self.tag
     }
 
+    pub fn sheet(&self) -> &'static str {
+        self.sheet
+    }
+
     /// Goes on with the pictures of another sheet.
     pub fn change(&mut self, sheets: &Sheets, sheet: &'static str, sprite: &mut Sprite) {
         if self.sheet != sheet {

@@ -6,8 +6,9 @@ use coffee_sim::rng::Rng;
 use crate::{
     Mode, Play,
     anim::Sheets,
-    fx::{Dice, Fx, Puff},
+    fx::{Dice, Fx, Puff, Scenery},
     player::Player,
+    together::is_alive,
     world::{FLOOR, Map, nearness},
 };
 
@@ -39,7 +40,7 @@ struct Fish {
 }
 
 pub fn plugin(app: &mut App) {
-    app.add_systems(PostStartup, spawn).add_systems(Update, (carry, swim, leap.run_if(in_state(Mode::World)), (steam, spray).run_if(in_state(Mode::World))));
+    app.add_systems(PostStartup, spawn).add_systems(Update, (carry, swim, (leap, spray).run_if(is_alive), steam.run_if(in_state(Mode::World))));
 }
 
 fn somewhere(map: &Map, dice: &mut Rng) -> Vec2 {
@@ -130,7 +131,7 @@ fn swim(time: Res<Time>, map: Res<Map>, player: Single<&Player>, mut dice: ResMu
 }
 
 /// Now and then one jumps for a fly.
-fn leap(time: Res<Time>, player: Single<&Player>, fish: Query<&Fish>, mut next: Local<f32>, mut fx: Fx) {
+fn leap(time: Res<Time>, player: Single<&Player>, fish: Query<&Fish>, mut next: Local<f32>, mut fx: Scenery) {
     *next -= time.delta_secs();
     if *next > 0.0 {
         return;
@@ -155,7 +156,7 @@ fn steam(time: Res<Time>, play: Res<Play>, player: Single<&Player>, mut next: Lo
 }
 
 /// Mist hangs over the foot of the waterfall, and drops jump out of it.
-fn spray(time: Res<Time>, map: Res<Map>, player: Single<&Player>, mut fx: Fx, mut next: Local<f32>) {
+fn spray(time: Res<Time>, map: Res<Map>, player: Single<&Player>, mut fx: Scenery, mut next: Local<f32>) {
     let [top, foot] = map.fall;
     *next -= time.delta_secs();
     if *next > 0.0 || nearness(player.at.clamp(top, foot), player.at, 320.0) <= 0.0 {

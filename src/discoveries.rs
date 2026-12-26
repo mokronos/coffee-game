@@ -9,7 +9,7 @@ use coffee_sim::{
 
 use crate::{
     Mode, Play,
-    fx::Fx,
+    fx::Scenery,
     quiet::Door,
     ui::{GOLD, INK, RUST, Ui},
     world::{Map, SpotKind},
@@ -51,7 +51,7 @@ fn build(mut commands: Commands, map: Res<Map>) {
     commands.insert_resource(Guide(atlas));
 }
 
-fn notice(time: Res<Time<Real>>, play: Res<Play>, guide: Res<Guide>, mut known: ResMut<Known>, mut fx: Fx, mut wait: Local<f32>) {
+fn notice(time: Res<Time<Real>>, play: Res<Play>, guide: Res<Guide>, mut known: ResMut<Known>, mut fx: Scenery, mut wait: Local<f32>) {
     *wait -= time.delta_secs();
     if *wait > 0.0 {
         return;

@@ -1,5 +1,7 @@
 //! Axe and pickaxe: swing back, let go at the right moment, and walk to where it gives way.
 
+use serde::{Deserialize, Serialize};
+
 use crate::{material::Material, rng::Rng};
 
 /// Seconds until the tool is all the way back, for somebody without a streak.
@@ -15,7 +17,7 @@ const SOFT_FOR: u32 = 2;
 /// How likely a rock hides a crystal on any day.
 const CRYSTALS: f32 = 0.35;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Blow {
     /// Let go too early.
     Glancing,
@@ -66,7 +68,7 @@ impl Arm {
 }
 
 /// Where somebody stands around the tree or rock.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Side {
     Front,
     Behind,
@@ -78,7 +80,7 @@ pub enum Side {
 const VISIBLE: [Side; 3] = [Side::Front, Side::Left, Side::Right];
 
 /// What a tree or a rock does to a blade.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 pub struct Grain {
     pub health: f32,
     /// Taken off the force of every blow. What is left goes in.
@@ -116,7 +118,7 @@ pub struct Hit {
 }
 
 /// A tree or a rock that is being worked on.
-#[derive(Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Block {
     pub soft: Side,
     /// Blows it took from the front, from behind, from the left and from the right.

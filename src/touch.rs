@@ -13,17 +13,18 @@ use crate::{
     HOUR_SECONDS, Mode, Play,
     anim::Animation,
     bag::Backpack,
-    fx::{Fx, Puff},
+    fx::{Fx, Puff, Scenery},
     guests::Guest,
     interact::{Action, Offer},
     player::{Player, Rest},
     light::Lamp,
     save::Opened,
     sky::Critter,
+    together::{Happened, Happening},
     talk::{Face, Talk},
     ui::{bean_icon, seed_icon},
     weather::Air,
-    world::{Map, SpotKind},
+    world::{Map, SpotKind, nearness},
 };
 
 const GOLD: Color = Color::srgb(1.0, 0.9, 0.54);
@@ -55,7 +56,7 @@ pub struct PutOut(HashMap<usize, (Entity, Lamp)>);
 struct Swinging(Entity, f32);
 
 pub fn plugin(app: &mut App) {
-    app.init_resource::<PutOut>().add_observer(relight).add_systems(Update, (swing, feel, surface).run_if(in_state(Mode::World)));
+    app.init_resource::<PutOut>().add_observer(relight).add_systems(Update, watch).add_systems(Update, (swing, feel, surface).run_if(in_state(Mode::World)));
 }
 
 fn distance(placed: &Placed, from: Vec2) -> f32 {
@@ -319,7 +320,7 @@ fn react(fx: &mut Fx, map: &Map, player: &mut Player, placed: &Placed) {
 }
 
 /// Lights a lantern, or puts it out until somebody lights it again.
-fn switch(fx: &mut Fx, out: &mut PutOut, i: usize, at: Vec2, lamps: &Query<(Entity, &Lamp, &Transform)>) -> bool {
+fn switch(fx: &mut Scenery, out: &mut PutOut, i: usize, at: Vec2, lamps: &Query<(Entity, &Lamp, &Transform)>) -> bool {
     if let Some((entity, lamp)) = out.0.remove(&i) {
         fx.commands.entity(entity).insert(lamp);
         fx.puff(Puff::Ember, at, 36.0, 6);
@@ -344,9 +345,20 @@ fn relight(_: On<Opened>, mut commands: Commands, map: Res<Map>, mut out: ResMut
     }
 }
 
-pub fn light(In((i, at)): In<(usize, Vec2)>, map: Res<Map>, mut out: ResMut<PutOut>, lamps: Query<(Entity, &Lamp, &Transform)>, mut sprites: Query<&mut Sprite>, mut fx: Fx) {
+/// Others light lanterns too.
+fn watch(mut commands: Commands, map: Res<Map>, mut happened: MessageReader<Happened>) {
+    for Happened(_, happening) in happened.read() {
+        if let Happening::Lantern(i) = happening
+            && let Some(lantern) = map.things.get(*i)
+        {
+            commands.run_system_cached_with(light, (*i, lantern.at));
+        }
+    }
+}
+
+pub fn light(In((i, at)): In<(usize, Vec2)>, map: Res<Map>, mut out: ResMut<PutOut>, lamps: Query<(Entity, &Lamp, &Transform)>, mut sprites: Query<&mut Sprite>, player: Single<&Player>, mut fx: Scenery) {
     let lit = switch(&mut fx, &mut out, i, at, &lamps);
-    fx.sounds.play_at("kiln_light", 0.4, if lit { 1.5 } else { 1.1 });
+    fx.sounds.play_at("kiln_light", 0.4 * nearness(at, player.at, 260.0).sqrt(), if lit { 1.5 } else { 1.1 });
     if let Ok(mut sprite) = sprites.get_mut(map.things[i].entity) {
         sprite.color = if lit { Color::WHITE } else { Color::srgb(0.62, 0.6, 0.7) };
     }

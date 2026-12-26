@@ -25,8 +25,8 @@ pub enum Slot {
 #[derive(Resource)]
 pub struct Saves {
     pub slots: Vec<Slot>,
-    /// The one that is played.
-    pub current: usize,
+    /// The one that is played, unless it is the valley of somebody else.
+    pub current: Option<usize>,
 }
 
 /// Another valley than before lies behind the title.
@@ -35,9 +35,9 @@ pub struct Opened;
 
 impl Saves {
     fn find() -> Self {
-        let mut saves = Self { slots: Vec::new(), current: 0 };
+        let mut saves = Self { slots: Vec::new(), current: None };
         saves.look();
-        saves.current = saves.newest().or(saves.free()).unwrap_or(0);
+        saves.current = saves.newest().or(saves.free()).or(Some(0));
         saves
     }
 
@@ -70,13 +70,15 @@ impl Saves {
     }
 
     pub fn store(&self, play: &Play) {
-        write(&name(self.current), &play.0);
+        if let Some(slot) = self.current {
+            write(&name(slot), &play.0);
+        }
     }
 }
 
 pub fn plugin(app: &mut App) {
     let saves = Saves::find();
-    app.insert_resource(Play(load(saves.current).unwrap_or_else(new_game)))
+    app.insert_resource(Play(saves.current.and_then(load).unwrap_or_else(new_game)))
         .insert_resource(saves)
         .add_systems(Update, now_and_then.run_if(is_playing))
         .add_systems(Last, at_the_end.run_if(is_playing).run_if(on_message::<AppExit>));
@@ -136,6 +138,6 @@ fn now_and_then(time: Res<Time<Real>>, saves: Res<Saves>, play: Res<Play>, mut s
     }
 }
 
-fn at_the_end(saves: Res<Saves>, play: Res<Play>) {
+pub fn at_the_end(saves: Res<Saves>, play: Res<Play>) {
     saves.store(&play);
 }

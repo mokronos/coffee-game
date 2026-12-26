@@ -11,13 +11,13 @@ const TURN_HOURS: f32 = 1.5;
 const SPOIL_AFTER: f32 = TURN_HOURS + 1.0;
 const SPOIL_PER_HOUR: f32 = 0.12;
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 pub struct Bush {
     pub variety: Variety,
     pub growth: u8,
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq)]
 pub struct Plot {
     pub bush: Option<Bush>,
     pub watered: bool,
@@ -64,7 +64,7 @@ pub struct Air {
     pub spoiling: f32,
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq)]
 pub struct Bed {
     pub beans: Option<Beans>,
     pub dryness: f32,

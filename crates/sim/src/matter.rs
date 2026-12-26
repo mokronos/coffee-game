@@ -109,7 +109,7 @@ pub struct Land<'a> {
     pub river: &'a River,
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
 pub enum Change {
     CaughtFire,
     BurnedDown,

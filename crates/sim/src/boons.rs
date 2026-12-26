@@ -16,6 +16,11 @@ pub enum Boon {
     Wish,
     Dance,
     Paint,
+    /// These come from friends.
+    Hug,
+    Five,
+    Cheers,
+    Team,
 }
 
 impl Boon {
@@ -28,6 +33,10 @@ impl Boon {
             Self::Wish => (Stat::Finds, 0.4),
             Self::Dance => (Stat::Gather, 0.35),
             Self::Paint => (Stat::Friends, 0.3),
+            Self::Hug => (Stat::Friends, 0.2),
+            Self::Five => (Stat::Gather, 0.2),
+            Self::Cheers => (Stat::Tips, 0.15),
+            Self::Team => (Stat::Strength, 0.35),
         }
     }
 
@@ -40,6 +49,10 @@ impl Boon {
             Self::Wish => "wish",
             Self::Dance => "glowcap",
             Self::Paint => "brush",
+            Self::Hug => "heart",
+            Self::Five => "hand",
+            Self::Cheers => "espresso",
+            Self::Team => "wood",
         }
     }
 
@@ -51,7 +64,7 @@ impl Boon {
 
 impl Game {
     /// Lasts from now on, however much of it was left.
-    pub(crate) fn enjoy(&mut self, boon: Boon) {
+    pub fn enjoy(&mut self, boon: Boon) {
         self.boons.retain(|(b, _)| *b != boon);
         self.boons.push((boon, HOURS));
     }

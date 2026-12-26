@@ -10,6 +10,8 @@ use bevy::{
     prelude::*,
 };
 
+use crate::{together::Party, typing::Typing};
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Control {
     Up,
@@ -40,15 +42,34 @@ pub enum Control {
     Skills,
     /// I
     Pack,
+    /// Y
+    Yes,
+    /// N
+    No,
+    /// T
+    Chat,
+    /// H
+    Hug,
+    /// 1 to 5
+    Sign(u8),
+}
+
+impl Control {
+    /// The sign with the hand.
+    pub const HIGH_FIVE: Self = Self::Sign(2);
 }
 
 pub type Controls = ButtonInput<Control>;
+
+/// What was pressed while the valley does not listen: in the middle of a line of text, or while the line to the host is cut.
+#[derive(Resource, Default)]
+pub struct Aside(pub Vec<Control>);
 
 /// Says yes in a menu.
 pub const YES: [Control; 3] = [Control::Use, Control::Enter, Control::Space];
 
 pub fn plugin(app: &mut App) {
-    app.init_resource::<Controls>().add_systems(PreUpdate, read.after(InputSystems));
+    app.init_resource::<Controls>().init_resource::<Aside>().add_systems(PreUpdate, read.after(InputSystems));
 }
 
 fn meaning(event: &KeyboardInput) -> Option<Control> {
@@ -81,6 +102,10 @@ fn meaning(event: &KeyboardInput) -> Option<Control> {
             KeyCode::KeyJ => letter("j"),
             KeyCode::KeyK => letter("k"),
             KeyCode::KeyI => letter("i"),
+            KeyCode::KeyY => letter("y"),
+            KeyCode::KeyN => letter("n"),
+            KeyCode::KeyT => letter("t"),
+            KeyCode::KeyH => letter("h"),
             _ => None,
         },
         _ => None,
@@ -100,6 +125,15 @@ fn letter(letter: &str) -> Option<Control> {
         "j" => Some(Control::Journal),
         "k" => Some(Control::Skills),
         "i" => Some(Control::Pack),
+        "y" => Some(Control::Yes),
+        "n" => Some(Control::No),
+        "t" => Some(Control::Chat),
+        "h" => Some(Control::Hug),
+        "1" => Some(Control::Sign(0)),
+        "2" => Some(Control::Sign(1)),
+        "3" => Some(Control::Sign(2)),
+        "4" => Some(Control::Sign(3)),
+        "5" => Some(Control::Sign(4)),
         _ => None,
     }
 }
@@ -108,10 +142,21 @@ pub fn read(
     mut events: MessageReader<KeyboardInput>,
     mut focus_lost: MessageReader<KeyboardFocusLost>,
     mut controls: ResMut<Controls>,
+    mut aside: ResMut<Aside>,
+    typing: Res<Typing>,
+    party: Res<Party>,
     // A key means the same when it is let go as when it was pressed, whatever Shift did in between.
     mut down: Local<HashMap<KeyCode, Control>>,
 ) {
     controls.bypass_change_detection().clear();
+    aside.0.clear();
+    if typing.is_on() || party.is_cut() {
+        aside.0.extend(events.read().filter(|event| event.state.is_pressed()).filter_map(meaning));
+        focus_lost.clear();
+        down.clear();
+        controls.release_all();
+        return;
+    }
     for event in events.read() {
         match event.state {
             ButtonState::Pressed => {

@@ -237,7 +237,7 @@ impl Thing {
 }
 
 /// What a body feels: water, wind, sun and fire.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 #[serde(default)]
 pub struct Bather {
     /// How wet the clothes are, from 0 to 1.

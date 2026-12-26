@@ -96,6 +96,16 @@ Decisions made by the player whose game this is. Check new work against them.
 - Bodies move as one piece: the hips carry the chest, feet stay where they touch the ground, and steps follow the real speed.
 - Wind is calm. Gusts wander across the valley, and plants lean with them instead of shaking on their own clocks.
 
+## Together
+
+Up to four friends share one valley. One of them opens it, the others visit, and nobody needs a server, an account or an open port. In the same network the valley shows up by itself; everywhere else a short code finds it, once. Friends who have been there before walk right in, strangers wait at the door until the host says yes.
+
+- The purse, the pantry, the garden and everything lying around belong to all. Pack, looks and skills are everybody's own and wait in the valley for the next visit.
+- Nobody has to wait for anybody: time goes on while somebody is in a menu or at the coffee bench. Only the night needs everybody in bed. The cottage has two water beds, each wide enough for two.
+- If the line is cut, the valley waits and goes on where it was. If the host leaves, everybody is home again and nothing is lost.
+- Friends talk with a line of text over their heads or with five small signs, and hand each other cups.
+- Some things only work with two: a hug, a high five when both raise a hand, clinking full cups, and felling a tree with two axes in turn. Each does both of them good for a few hours, and none is ever needed.
+
 ## Guidance
 - The arrow to the next step is off by default and stays an option.
 - Small hints belong in dialogue and first pickups, with the direction in words ("south-east of the cafe").

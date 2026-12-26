@@ -558,7 +558,7 @@ pub struct Level {
     pub step: u32,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct Growth {
     lived: f32,
     practised: BTreeMap<Skill, f32>,

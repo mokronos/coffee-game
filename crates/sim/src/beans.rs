@@ -102,7 +102,7 @@ impl Beans {
 }
 
 /// Everything in the bags. Beans of the same kind pool together and average their quality.
-#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct Pantry(Vec<Beans>);
 
 impl Pantry {

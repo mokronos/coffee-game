@@ -38,18 +38,18 @@ impl Keepsake {
 }
 
 /// A crate or a sack that somebody has emptied, by its place on the map.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 pub struct Emptied {
-    at: (i32, i32),
+    pub(crate) at: (i32, i32),
     day: u32,
     /// Something was left in it for the next one.
     left: bool,
 }
 
 /// Beans that rest in a barrel.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 pub struct Cask {
-    at: (i32, i32),
+    pub(crate) at: (i32, i32),
     day: u32,
     beans: Beans,
 }

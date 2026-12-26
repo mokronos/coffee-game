@@ -12,6 +12,7 @@ use crate::{
     fx::{Fading, Fx, Puff, Shake},
     save::Opened,
     settings::Settings,
+    together::Party,
     ui::GOLD,
     world::{FLOOR, Map, SpotKind, place},
 };
@@ -274,7 +275,7 @@ fn spawn(mut commands: Commands, sheets: Res<Sheets>, map: Res<Map>, mut focus: 
     commands.spawn((Player::new(at), sheets.looping("player", "idle"), Transform::from_translation(place(at))));
 }
 
-fn doorstep(map: &Map) -> Vec2 {
+pub fn doorstep(map: &Map) -> Vec2 {
     map.spot(SpotKind::Home, 0).stand() + Vec2::Y * 10.0
 }
 
@@ -515,15 +516,18 @@ fn slide_around_corner(map: &Map, player: &mut Player, input: Vec2, axis: Vec2, 
     }
 }
 
-fn rest(mode: Res<State<Mode>>, player: Single<&Player>, mut time: ResMut<Time<Virtual>>, mut was: Local<bool>) {
-    let resting = player.rest.is_some_and(|rest| rest.flies) && **mode == Mode::World;
-    if *was != resting {
-        *was = resting;
-        time.set_relative_speed(if resting { REST } else { 1.0 });
+/// Time flies once everybody rests, and stands still while the line to the host is cut.
+fn rest(mode: Res<State<Mode>>, party: Res<Party>, player: Single<&Player>, mut time: ResMut<Time<Virtual>>, mut was: Local<(bool, bool)>) {
+    let flies = player.rest.is_some_and(|rest| rest.flies) && **mode == Mode::World && party.all_doze();
+    let now = (flies, party.is_cut());
+    if *was != now {
+        *was = now;
+        time.set_relative_speed(if flies { REST } else { 1.0 });
+        if now.1 { time.pause() } else { time.unpause() }
     }
 }
 
-fn look(time: Res<Time>, sheets: Res<Sheets>, play: Res<Play>, mode: Res<State<Mode>>, window: Single<&Window>, player: Single<(&Player, &mut Animation, &mut Transform, &mut Sprite)>) {
+fn look(time: Res<Time>, clock: Res<Time<Virtual>>, sheets: Res<Sheets>, play: Res<Play>, mode: Res<State<Mode>>, window: Single<&Window>, player: Single<(&Player, &mut Animation, &mut Transform, &mut Sprite)>) {
     let (player, mut animation, mut transform, mut sprite) = player.into_inner();
     let speed = player.velocity.length();
     let facing = player.facing;
@@ -547,7 +551,7 @@ fn look(time: Res<Time>, sheets: Res<Sheets>, play: Res<Play>, mode: Res<State<M
         _ if moves => steps(&mut animation, ["walk_down", "walk_up", "walk_left", "walk_right"]),
         _ => animation.play(facing.of(["idle", "idle_up", "idle_left", "idle_right"])),
     }
-    animation.speed = if player.rest.is_some_and(|rest| rest.flies) { 1.0 / REST } else { 1.0 };
+    animation.speed = 1.0 / clock.relative_speed();
     let wet = play.bather.wet;
     let cold = play.bather.feeling() == Feeling::Cold;
     let (blue, seen) = (0.16 * wet + 0.1 * cold as u8 as f32, player.under <= 0.0 && !player.hidden);
